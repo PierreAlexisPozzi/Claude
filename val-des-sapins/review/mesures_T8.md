@@ -128,3 +128,47 @@ du jeu :
 - Contrôle (`vegetation.spec`) : niveau, taille et carrure des 12 premiers PNJ, et 16 000 bouquets lointains d'avant,
   identiques à T8a (`tests/baselines/rnd-pnj.json`).
 
+### Coût
+Plagne Centre, préréglage Moyen, `perf.spec` lancé seul sur chaque version (mêmes conditions, rendu logiciel : temps
+**indicatifs**) :
+
+| | T8a | T8b | Plafond |
+|---|---|---|---|
+| Ordinateur : appels de dessin | 590 | **580** | 1 700 |
+| Tactile : appels de dessin | 354 | **348** | 400 |
+| Ordinateur : triangles | 7,0 M | 8,0 M | — |
+| Tactile : triangles | 3,7 M | 4,0 M | — |
+| Ordinateur : temps d'image médian | 15 ms | 21 ms | — |
+| Tactile : temps d'image médian | 13 ms | 12 ms | — |
+| Ordinateur : état jouable | 5,9 s | 5,6 s | — |
+
+- Les appels baissent un peu : les arbres ne sont plus éparpillés autour de Plagne Centre, ils sont dans les bois.
+- Triangles et temps d'image montent sur ordinateur : 75 % d'arbres de plus au loin, cartes de rameaux des mélèzes
+  proches, 6 fois plus de rochers.
+- Données servies en plus : 397 Ko (mélèze proche 162 Ko, rameaux 214 Ko, silhouette lointaine 9 Ko, contours dans les
+  tuiles 12 Ko).
+
+### Tests
+- `npm test` : 39 tests au vert, dont le nouveau `vegetation` ; les 2 tests de prototypes T3 restent ignorés, comme
+  avant. La suite complète a été coupée par la limite de durée des tâches de fond pendant `views`, qui a été relancé
+  seul (2/2 au vert, 88 vues sur ordinateur, 19 sur téléphone).
+- Robot identique à la référence : 113/115 pistes, 17 chutes, 17/17 remontées.
+- Les tests de parité (`boot`, `slalom`, `hud`) sont identiques ; seule l'attribution des crédits a changé (référence
+  mise à jour et expliquée dans `tests/baselines/README.md`).
+
+### Limites
+- Essences : le mélange épicéas / mélèzes n'est pas une donnée. OSM ne cartographie pas non plus les clairières ici
+  (aucun anneau intérieur).
+- OSM ne fournit que les bois qui touchent le secteur ; au-delà, l'horizon garde la règle procédurale d'avant
+  (altitude, pente, bruit).
+- À l'horizon, la teinte des mélèzes reste discrète ; la différence la plus visible est le resserrement des forêts sur
+  les bois réels.
+- Vu d'avion (`foret-vue-large`), avant et après se ressemblent : les deux montrent des bois, désormais à leur place.
+- Barres rocheuses : relief visuel posé sur un terrain lissé (mailles de 6,25 m) ; on ne skie pas « dans » une barre,
+  et aucune collision n'est ajoutée.
+- Vus de très près, les rameaux du mélèze restent des cartes planes (en haut à gauche de `foret-melezes`).
+- Morceaux proches mixtes (43 %) : jusqu'à 5 maillages au lieu de 3, sans dépasser le plafond tactile à Plagne Centre ;
+  à surveiller dans les forêts denses de Plagne 1800 (T17).
+- Incident corrigé pendant la tranche : l'allègement des modèles du mélèze avait d'abord retiré les coordonnées de
+  texture (cartes blanches). Corrigé et vérifié à l'image ; toutes les captures « après » ont été refaites.
+
