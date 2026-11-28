@@ -1320,5 +1320,13 @@
   "title": "File d'attente au pied d'un télésiège (T12)",
   "kind": "scene",
   "scene": "file"
+ },
+ {
+  "id": "ui-telephone",
+  "title": "Téléphone : relance proposée après un échec (T14)",
+  "kind": "ui",
+  "ui": {
+   "phone": "echec"
+  }
  }
 ]

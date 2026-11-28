@@ -57,6 +57,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
       if (u.journal) { s.journal(true); (document.querySelector(`[data-tab="${u.journal}"]`) as HTMLElement | null)?.click(); }
       if (u.talk) s.talk(u.talk);
       if (u.shop) s.shop(u.shop);
+      if (u.phone) { s.talk('lucie'); s.dlgChoose(0); s.failMission('Temps écoulé'); }   // T14 : téléphone, relance proposée
     }, v.ui || {});
     await pump(page, 2, 1 / 60);
   } else if (v.kind === 'photo') {   // T7 : mode photo ouvert (panneau, profondeur de champ), puis refermé après la capture
@@ -78,7 +79,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await page.screenshot({ path: file, timeout: 300_000, type: 'jpeg', quality: 88 });
   if (v.kind === 'photo') await page.evaluate(() => (window as any).__ski.photoMode(false));
-  if (v.kind === 'ui') await page.evaluate(() => { const s = (window as any).__ski; s.journal(false); if (s.closeUi) s.closeUi(); else document.getElementById('dlg')!.hidden = true; });
+  if (v.kind === 'ui') await page.evaluate(() => { const s = (window as any).__ski; if (s.phoneOpen) s.phoneOpen(false); s.journal(false); if (s.closeUi) s.closeUi(); else document.getElementById('dlg')!.hidden = true; });
   if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
 }
 
