@@ -26,10 +26,17 @@ export const KEYS = {
   ghosts: 'valdessapins.ghosts',
   quality: 'valdessapins.quality',
   legacyChallenges: 'valdessapins.challenges',
+  /** T9 : porte-monnaie, inventaire, registre des gains déjà versés (clé à part : l'ancienne version ne l'écrase pas). */
+  economy: 'valdessapins.economy',
+  /** T9 : copie unique de la sauvegarde faite juste avant un import (restaurable depuis le carnet). */
+  backup: 'valdessapins.backup',
   schema: 'valdessapins.__schema',
 } as const;
 
 export const PREFIX = 'valdessapins.';
 
-/** Version du schéma de sauvegarde. v1 : migration depuis localStorage (game.html) vers IndexedDB. */
-export const SCHEMA_VERSION = 1;
+/** Version du schéma de sauvegarde.
+ *  v1 : migration depuis localStorage (game.html) vers IndexedDB.
+ *  v2 (T9) : économie dans `valdessapins.economy`, créée par le jeu au premier démarrage (gains passés versés une seule
+ *  fois grâce au registre `paid`) ; aucune donnée existante n'est modifiée. La base IndexedDB reste en version 1. */
+export const SCHEMA_VERSION = 2;

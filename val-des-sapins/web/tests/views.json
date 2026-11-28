@@ -1220,5 +1220,69 @@
   "id": "mode-photo",
   "title": "Mode photo : caméra libre autour du skieur, profondeur de champ, panneau de réglages",
   "kind": "photo"
+ },
+ {
+  "id": "ui-carnet-missions",
+  "title": "Carnet de rider · missions (T9)",
+  "kind": "ui",
+  "ui": {
+   "journal": "missions"
+  }
+ },
+ {
+  "id": "ui-carnet-stats",
+  "title": "Carnet de rider · statistiques (T9)",
+  "kind": "ui",
+  "ui": {
+   "journal": "stats"
+  }
+ },
+ {
+  "id": "ui-dialogue-lucie",
+  "title": "Dialogue avec Lucie, location de skis (T9)",
+  "kind": "ui",
+  "ui": {
+   "talk": "lucie"
+  }
+ },
+ {
+  "id": "ui-dialogue-rene",
+  "title": "Dialogue avec René, conducteur du télésiège (T9)",
+  "kind": "ui",
+  "ui": {
+   "talk": "rene"
+  }
+ },
+ {
+  "id": "ui-carnet-achats",
+  "title": "Carnet · achats : porte-monnaie, matériel, sauvegarde (T9)",
+  "kind": "ui",
+  "ui": {
+   "journal": "achats"
+  }
+ },
+ {
+  "id": "ui-boutique-lucie",
+  "title": "Boutique de Lucie : location et achat de skis (T9)",
+  "kind": "ui",
+  "ui": {
+   "shop": "lucie"
+  }
+ },
+ {
+  "id": "ui-boutique-yanis",
+  "title": "Boutique de Yanis : vestes, casque ou bonnet (T9)",
+  "kind": "ui",
+  "ui": {
+   "shop": "yanis"
+  }
+ },
+ {
+  "id": "ui-forfaits-rene",
+  "title": "Caisse des remontées (René) : forfaits (T9)",
+  "kind": "ui",
+  "ui": {
+   "shop": "rene"
+  }
  }
 ]

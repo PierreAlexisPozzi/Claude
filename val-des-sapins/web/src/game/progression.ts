@@ -11,6 +11,7 @@ import { advanceMission, missionStep, missionTick, missionTimedBreak, missionTri
 import { skiPistes } from './npcs';
 import { PIPE, PISTES, SN, ZN, inPipe, snowAt, zIdx, zoneAt } from './pistes';
 import { P } from './player';
+import { ecoStep, hasPass, settleLive, xpFactor } from './economy';
 import { HALF, TC, gridH, normalAt, obstacles, trees } from './terrain';
 import { rocks } from './assembly';
 import { PLAGNE } from './world-data';
@@ -19,13 +20,14 @@ export let RIDER_LEVELS, LIFT_LEVEL, TIERS, CHRONO_REF, MEDAL_K, chronoPistes, m
 
 export function __set_riderDirty(v) { return (riderDirty = v); }
 
-export function saveRider() { riderDirty = false; try { const { allOpen, ...keep } = RIDER; STORE.setItem(R_KEY, JSON.stringify(keep)); } catch (e) { /* storage blocked */ } }
+export function saveRider() { riderDirty = false; try { const { allOpen, ...keep } = RIDER; STORE.setItem(R_KEY, JSON.stringify(keep)); } catch (e) { /* storage blocked */ } settleLive(); }   // T9 : gains versés à chaque sauvegarde du carnet
 
 export function riderLevel(xp = RIDER.xp) { let l = 0; RIDER_LEVELS.forEach(([, t], i) => { if (xp >= t) l = i; }); return l + 1; }
 
 export function levelProgress() { const l = riderLevel(); if (l >= RIDER_LEVELS.length) return 1; const a = RIDER_LEVELS[l - 1][1], b = RIDER_LEVELS[l][1]; return (RIDER.xp - a) / (b - a); }
 
 export function addXP(n, why) {
+  const f = xpFactor(); if (f !== 1) n = Math.round(n * f);   // T9 : énergie d'un repas (sans repas, l'XP est exactement la même)
   const before = riderLevel(); RIDER.xp += n; const after = riderLevel(); riderDirty = true;
   if (after > before) {
     const opened = Object.entries(LIFT_LEVEL).filter(([, l]) => l > before && l <= after).map(([k]) => k);
@@ -39,7 +41,7 @@ export function addXP(n, why) {
 // lifts: closed until the rider level allows them (or if an old save had already opened them)
 export function lockOf(L) {
   const need = LIFT_LEVEL[L.name];
-  if (!need || RIDER.allOpen || RIDER.legacyLifts.includes(L.name) || riderLevel() >= need) return null;
+  if (!need || RIDER.allOpen || RIDER.legacyLifts.includes(L.name) || riderLevel() >= need || hasPass()) return null;   // T9 : forfait
   return { title: 'Niveau ' + need, goal: 'Atteindre le niveau ' + need + ' (' + levelName(need) + ')' };
 }
 
@@ -124,7 +126,7 @@ export function riderStep(dt) {
   }
   if (P.state === 'air') st.air += dt;
   rLastY = P.state === 'lift' ? null : P.pos.y; rLastX = P.pos.x; rLastZ = P.pos.z;
-  chronoStep(dt); firstTrackStep(dt); missionTick(dt);
+  chronoStep(dt); firstTrackStep(dt); missionTick(dt); ecoStep(dt);
   riderSaveT += dt; if (riderSaveT > 0.5) { riderSaveT = 0; checkDefis(); }
   if (riderDirty && (riderStep.t = (riderStep.t || 0) + dt) > 15) { riderStep.t = 0; saveRider(); }
 }

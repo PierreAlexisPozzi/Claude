@@ -54,6 +54,7 @@ export class LocalStorageBackend implements StorageBackend {
   }
   static read(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } }
   static write(key: string, value: string): boolean { try { localStorage.setItem(key, value); return true; } catch { return false; } }
+  static remove(key: string): void { try { localStorage.removeItem(key); } catch { /* bloqué */ } }
 }
 
 /** Mémoire : dernier repli (stockage bloqué), la partie dure le temps de la visite — comme game.html. */

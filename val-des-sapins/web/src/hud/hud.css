@@ -168,7 +168,7 @@ body.fast #score{opacity:.55}
 .dbtn:hover{filter:brightness(1.08)}
 
 /* ---------- logbook ---------- */
-#jnl,#mapOv{position:fixed;inset:0;background:rgba(5,9,16,.78);display:flex;align-items:center;justify-content:center;padding:max(14px,var(--st)) max(14px,var(--sr)) max(14px,var(--sb)) max(14px,var(--sl));box-sizing:border-box;z-index:25}
+#jnl,#shop,#mapOv{position:fixed;inset:0;background:rgba(5,9,16,.78);display:flex;align-items:center;justify-content:center;padding:max(14px,var(--st)) max(14px,var(--sr)) max(14px,var(--sb)) max(14px,var(--sl));box-sizing:border-box;z-index:25}
 #mapOv{z-index:20}
 .jbox{width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px;padding:18px 18px 14px;box-sizing:border-box;background:var(--plate-strong);border-top:3px solid var(--gold)}
 .jhead{display:flex;gap:14px;align-items:center}
@@ -185,7 +185,11 @@ body.fast #score{opacity:.55}
 .tabs button{font:800 14px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;cursor:pointer;margin-bottom:-1px}
 .tabs button:hover{color:var(--ink)}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
-#jBody{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+#jBody,#shopBody{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+#shopBody h4,#jBody h4{margin:8px 0 0;font:800 12px var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
+.shopitem .mh{flex-wrap:wrap}.shopitem .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.shopitem .dbtn{padding:6px 10px;font-size:13px}
+.shopmsg{margin:0;padding:8px 11px;border-radius:var(--r);background:rgba(255,201,77,.1);border:1px solid rgba(255,201,77,.4);font:600 13.5px var(--body)}
+.saveacts{display:flex;gap:8px;flex-wrap:wrap}
 #jBody h4{margin:8px 0 0;font:800 12px var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
 .mcard{border:1px solid var(--line);border-left:3px solid var(--line-strong);border-radius:var(--r);padding:9px 12px;background:rgba(255,255,255,.03)}
 .mcard.act{border-color:rgba(255,201,77,.45);border-left-color:var(--gold);background:rgba(255,201,77,.07)}.mcard.done{opacity:.6;border-left-color:var(--ok)}

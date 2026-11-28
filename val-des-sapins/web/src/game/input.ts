@@ -11,6 +11,7 @@ import { mapOpen, toggleMap } from './maps';
 import { input, queued } from './player';
 import { canvas } from './render';
 import { touchRelease } from './touch';
+import { closeShop, shopOpen } from './economy';
 
 export let KEYMAP, keyOf, helpTouched, running;
 
@@ -33,6 +34,7 @@ window.addEventListener('keydown', e => {
     if (k === 'e' || k === 'enter' || k === ' ') dlgActs[0] && dlgActs[0][1](); else if (k === 'escape' || k === 'backspace') dlgActs[dlgActs.length - 1][1](); else if (/^[1-9]$/.test(k) && dlgActs[+k - 1]) dlgActs[+k - 1][1]();
     return;
   }
+  if (shopOpen) { const k = (e.key || '').toLowerCase(); if (k === 'escape') { e.preventDefault(); closeShop(); canvas.focus(); } return; }   // T9 : boutique
   if (jnlOpen) { const k = (e.key || '').toLowerCase(); if (k === 'j' || k === 'escape') { e.preventDefault(); toggleJournal(false); } return; }
   if (!running) { if (e.code === 'Enter' && !$('go').disabled) startGame(); return; }
   const k = keyOf(e);
@@ -60,6 +62,7 @@ $('helpT').onclick = () => { helpTouched = true; toggleHelp(); canvas.focus(); }
 $('mapBtn').onclick = () => toggleMap();
 $('jnlBtn').onclick = () => toggleJournal();
 $('jClose').onclick = () => toggleJournal(false);
+$('shopClose').onclick = () => { closeShop(); canvas.focus(); };
 document.querySelectorAll('#jnl [data-tab]').forEach(b => { b.onclick = () => { __set_jnlTab(b.dataset.tab); renderJournal(); }; });
 $('closeMap').onclick = () => toggleMap(false);
 $('camBtn').onclick = () => { __set_camMode((camMode + 1) % 3); canvas.focus(); };

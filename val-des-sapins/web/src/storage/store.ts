@@ -11,7 +11,7 @@ import { IndexedDbBackend, LocalStorageBackend, MemoryBackend } from './backends
 import type { StorageBackend, StoredRecord } from './types';
 import { KEYS, PREFIX, SCHEMA_VERSION } from './types';
 
-export interface SchemaInfo { version: number; migratedFrom: string; at: string; keys: string[] }
+export interface SchemaInfo { version: number; migratedFrom: string; at: string; keys: string[]; steps?: { from: number; to: number; at: string; note: string }[] }
 
 class GameStore {
   private cache = new Map<string, string>();
@@ -50,14 +50,16 @@ class GameStore {
     }
   }
 
-  /** v0 → v1 : copie de localStorage vers IndexedDB, puis réconciliation clé par clé à chaque démarrage. */
+  /** v0 → v1 : copie de localStorage vers IndexedDB, puis réconciliation clé par clé à chaque démarrage.
+   *  v1 → v2 (T9) : étape tracée dans `steps` ; les données ne changent pas (l'économie est créée par le jeu, sur tous
+   *  les stockages, y compris localStorage et mémoire). */
   private async migrate(): Promise<void> {
     if (this.backend.name !== 'indexeddb') return;   // localStorage est déjà la source : rien à migrer
     const b = this.backend;
     const schemaRec = await b.get(KEYS.schema);
-    const schema = schemaRec ? (JSON.parse(schemaRec.value) as SchemaInfo) : null;
+    let schema = schemaRec ? (JSON.parse(schemaRec.value) as SchemaInfo) : null;
     const lsKeys = await new LocalStorageBackend().keys();
-    if (!schema || schema.version < SCHEMA_VERSION) {
+    if (!schema) {
       const copied: string[] = [];
       for (const k of lsKeys) {
         const v = LocalStorageBackend.read(k);
@@ -65,19 +67,25 @@ class GameStore {
         await b.set(k, { value: v, at: Date.now(), mirrored: true });
         copied.push(k);
       }
-      const info: SchemaInfo = { version: SCHEMA_VERSION, migratedFrom: 'localStorage', at: new Date().toISOString(), keys: copied };
-      await b.set(KEYS.schema, { value: JSON.stringify(info), at: Date.now() });
-      this.log.push(`migration v${schema?.version ?? 0} → v${SCHEMA_VERSION} : ${copied.length} clé(s) copiée(s)`);
-      return;
-    }
-    // déjà migré : une écriture plus récente de l'ancienne version (game.html) dans localStorage est reprise
-    for (const k of lsKeys) {
-      const v = LocalStorageBackend.read(k), r = await b.get(k);
-      if (v === null || k === KEYS.schema) continue;
-      if (!r || (r.mirrored && r.value !== v)) {
-        await b.set(k, { value: v, at: Date.now(), mirrored: true });
-        this.log.push('repris de localStorage : ' + k);
+      schema = { version: 1, migratedFrom: 'localStorage', at: new Date().toISOString(), keys: copied, steps: [] };
+      await b.set(KEYS.schema, { value: JSON.stringify(schema), at: Date.now() });
+      this.log.push(`migration v0 → v1 : ${copied.length} clé(s) copiée(s)`);
+    } else {
+      // déjà migré : une écriture plus récente de l'ancienne version (game.html) dans localStorage est reprise
+      for (const k of lsKeys) {
+        const v = LocalStorageBackend.read(k), r = await b.get(k);
+        if (v === null || k === KEYS.schema) continue;
+        if (!r || (r.mirrored && r.value !== v)) {
+          await b.set(k, { value: v, at: Date.now(), mirrored: true });
+          this.log.push('repris de localStorage : ' + k);
+        }
       }
+    }
+    if (schema.version < 2) {
+      const from = schema.version;
+      schema = { ...schema, version: 2, steps: [...(schema.steps ?? []), { from, to: 2, at: new Date().toISOString(), note: 'économie (porte-monnaie, inventaire) dans valdessapins.economy' }] };
+      await b.set(KEYS.schema, { value: JSON.stringify(schema), at: Date.now() });
+      this.log.push(`migration v${from} → v2 : économie`);
     }
   }
 
@@ -97,6 +105,18 @@ class GameStore {
     this.pending.set(key, job);
     void job.finally(() => { if (this.pending.get(key) === job) this.pending.delete(key); });
   }
+
+  /** Suppression (T9 : import d'une sauvegarde qui n'a pas cette clé) ; le miroir localStorage suit. */
+  removeItem(key: string): void {
+    this.cache.delete(key);
+    const prev = this.pending.get(key) ?? Promise.resolve();
+    const job = prev.then(async () => { LocalStorageBackend.remove(key); try { await this.backend.remove(key); } catch (e) { this.log.push('suppression refusée (' + key + ') : ' + (e as Error).message); } });
+    this.pending.set(key, job);
+    void job.finally(() => { if (this.pending.get(key) === job) this.pending.delete(key); });
+  }
+
+  /** Toutes les clés en mémoire (export de la sauvegarde). */
+  keys(): string[] { return [...this.cache.keys()]; }
 
   /** API asynchrone pour le nouveau code (boutique, online…). */
   async get(key: string): Promise<string | null> { await this.ready(); return this.getItem(key); }

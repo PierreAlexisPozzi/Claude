@@ -9,6 +9,7 @@ import { P, input, queued } from './player';
 import { DEFIS, RIDER, RIDER_LEVELS, TIERS, chronoPistes, fmtTime, fmtUnit, levelName, levelProgress, medalTimes, riderLevel } from './progression';
 import { canvas } from './render';
 import { touchRelease } from './touch';
+import { REWARDS, SHOP_OF, journalEconomyHtml, openShop, wireJournalEconomy } from './economy';
 
 export let dlgOpen, dlgActs, dlgWho, jnlOpen, jnlTab;
 
@@ -24,7 +25,9 @@ export function openDialog(d) {
   else if (m && a && a.id === m.id) { text = 'Alors, ça avance ? ' + s.text + '.'; acts = [['J\'y retourne', closeDialog], ['Abandonner la mission', () => { closeDialog(); failMission('Mission abandonnée'); }]]; }
   else if (m && a) text = 'Termine d\'abord ta mission en cours : « ' + missionById(a.id).title + ' ». Ensuite, j\'aurai besoin de toi.';
   else if (m && lvl < m.lvl) text = d.idle + ' J\'aurais bien un service à te demander… reviens quand tu seras ' + levelName(m.lvl) + ' (niveau ' + m.lvl + ').';
-  else if (m) { text = m.intro; rew = '<b>' + m.title + '</b> · +' + m.xp + ' XP' + (m.time ? ' · temps limité ' + fmtTime(m.time) : '') + (RIDER.missions[m.id] === 'failed' ? ' · nouvel essai' : ''); acts = [['Accepter', () => { closeDialog(); startMission(m); }], ['Plus tard', closeDialog]]; }
+  else if (m) { text = m.intro; rew = '<b>' + m.title + '</b> · +' + m.xp + ' XP · +' + REWARDS.mission + ' €' + (m.time ? ' · temps limité ' + fmtTime(m.time) : '') + (RIDER.missions[m.id] === 'failed' ? ' · nouvel essai' : ''); acts = [['Accepter', () => { closeDialog(); startMission(m); }], ['Plus tard', closeDialog]]; }
+  // T9 : commerçants et conducteurs de remontées : boutique (avant-dernier choix, « Au revoir » ou « Plus tard » reste le dernier)
+  if ((SHOP_OF(d.id) || d.lift) && !(s && s.do === 'talk' && s.npc === d.id)) acts.splice(Math.max(0, acts.length - 1), 0, [d.lift ? 'Forfaits' : 'Boutique', () => { closeDialog(); openShop(d); }]);
   $('dlgAv').textContent = d.name[0]; $('dlgAv').style.background = d.jacket; $('dlgName').textContent = d.name; $('dlgRole').textContent = d.role;
   $('dlgText').textContent = text; $('dlgRew').innerHTML = rew; $('dlgRew').hidden = !rew;
   const box = $('dlgActs'); box.innerHTML = ''; dlgActs = acts;
@@ -51,7 +54,7 @@ export function renderJournal() {
       if (a && a.id === m.id) continue;
       const st = RIDER.missions[m.id], g = person(m.giver), locked = lvl < m.lvl;
       const chip = st === 'done' ? '<span class="chip ok">Terminée</span>' : locked ? '<span class="chip lk">Niveau ' + m.lvl + '</span>' : st === 'failed' ? '<span class="chip off">À retenter</span>' : '<span class="chip">Disponible</span>';
-      h += '<div class="mcard' + (st === 'done' ? ' done' : '') + '"><div class="mh"><b>' + esc(m.title) + '</b>' + chip + '</div><p class="sub">' + esc(g.name) + ' · ' + esc(g.role) + ' · +' + m.xp + ' XP' + (m.time ? ' · chrono ' + fmtTime(m.time) : '') + '</p></div>';
+      h += '<div class="mcard' + (st === 'done' ? ' done' : '') + '"><div class="mh"><b>' + esc(m.title) + '</b>' + chip + '</div><p class="sub">' + esc(g.name) + ' · ' + esc(g.role) + ' · +' + m.xp + ' XP · +' + REWARDS.mission + ' €' + (m.time ? ' · chrono ' + fmtTime(m.time) : '') + '</p></div>';
     }
     el.innerHTML = h;
   } else if (jnlTab === 'defis') {
@@ -67,6 +70,8 @@ export function renderJournal() {
     let h = '<table class="ctab"><thead><tr><th>Piste</th><th>Record</th><th>Bronze</th><th>Argent</th><th>Or</th></tr></thead><tbody>';
     for (const p of chronoPistes()) { const r = RIDER.runs[p.name], mt = medalTimes(p); h += '<tr><td><span class="dot' + (p.lvl === 'noire' ? ' noire' : '') + '" style="background:' + p.color + '"></span>' + esc(p.name) + '</td><td>' + (r ? '<b style="color:' + (r.medal >= 0 ? TIERS[r.medal].c : 'var(--ink)') + '">' + fmtTime(r.best) + '</b>' : '—') + '</td>' + mt.map((t, i) => '<td' + (r && r.medal >= i ? ' class="got"' : '') + '>' + fmtTime(t) + '</td>').join('') + '</tr>'; }
     el.innerHTML = h + '</tbody></table><p class="sub">Le chrono démarre en passant la banderole DÉPART et s\'arrête à l\'ARRIVÉE. Il s\'annule si vous quittez la piste plus de 6 s, prenez une remontée ou la motoneige.</p>';
+  } else if (jnlTab === 'achats') {   // T9 : porte-monnaie, matériel, sauvegarde
+    el.innerHTML = journalEconomyHtml(); wireJournalEconomy();
   } else {
     const s = RIDER.stats, rows = [['Vitesse maximale', s.vmax + ' km/h'], ['Distance à ski', fmt(Math.round(s.dist / 100) / 10) + ' km'], ['Dénivelé descendu', fmt(Math.round(s.vert)) + ' m'], ['Poudreuse', fmt(Math.round(s.powder)) + ' m'], ['Temps de vol', Math.round(s.air) + ' s'], ['Figures réussies', s.tricks], ['Meilleure figure', fmt(s.bestTrick) + ' pts'], ['Glisses sur rails et box', s.rails], ['Remontées', s.rides], ['Tunnels', s.tunnels], ['Pistes chronométrées', s.pistes.length + ' / ' + chronoPistes().length], ['Missions accomplies', s.missions + ' / ' + MISSIONS.length]];
     el.innerHTML = '<div class="stats">' + rows.map(([k, v]) => '<div><span>' + k + '</span><b>' + v + '</b></div>').join('') + '</div>';
