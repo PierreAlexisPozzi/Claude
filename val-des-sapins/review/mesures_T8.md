@@ -164,9 +164,9 @@ Plagne Centre, préréglage Moyen, `perf.spec` lancé seul sur chaque version (m
   tuiles 12 Ko).
 
 ### Tests
-- `npm test` : 39 tests au vert sur la version finale, dont le nouveau `vegetation` ; les 2 tests de prototypes T3
+- `npm test` : 38 tests au vert sur la version finale, dont le nouveau `vegetation` ; les 2 tests de prototypes T3
   restent ignorés, comme avant. Exécuté en deux passes à cause de la limite de durée des tâches de fond : `views` seul
-  (2/2, 88 vues sur ordinateur, 19 sur téléphone), puis tous les autres (38 lancés).
+  (2/2, 88 vues sur ordinateur, 19 sur téléphone), puis tous les autres (36 au vert, 2 ignorés).
 - Les captures « après » ont été prises avant l'arrêt des lignes hors-piste aux rochers : seule la position des PNJ en
   hors-piste peut différer ; arbres et rochers sont identiques.
 - Robot identique à la référence : 113/115 pistes, 17 chutes, 17/17 remontées.
