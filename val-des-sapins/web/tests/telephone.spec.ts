@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
 import { openGame, start, pump, expectNoErrors } from './helpers';
 
 test('missions en chaîne : appel, acceptation au téléphone, échec, relance à l’étape ratée', async ({ page }) => {
-  test.setTimeout(6 * 60_000);
+  test.setTimeout(15 * 60_000);
   await openGame(page, 'web');
   await start(page);
   await pump(page, 2);
@@ -39,8 +39,17 @@ test('missions en chaîne : appel, acceptation au téléphone, échec, relance �
     const close = [...$('phActs').querySelectorAll('button')].find((x) => x.textContent === 'Fermer') as HTMLElement; close.click(); out.closed = $('phone').hidden;
     s.phoneOpen(); out.reopened = !$('phone').hidden; out.msgs = s.PHONE.msgs.length;
     out.missionsList = s.MISSIONS.map((m: any) => m.id);
+    // nouvel échec, gardé dans la sauvegarde pour le rechargement
+    s.failMission('Temps écoulé');
     return out;
   });
+  r.saved = await page.evaluate(async () => { const S = (window as any).__vds.STORE; await S.flush(); return JSON.parse(S.getItem('valdessapins.rider') || 'null')?.retry || null; });
+  // rechargement : la relance est reproposée par le téléphone
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__ski && (window as any).__ski.ready, null, { timeout: 600_000, polling: 500 });
+  await start(page); await pump(page, 2);
+  const after = await page.evaluate(() => { const $ = (id: string) => document.getElementById(id)!; return { shown: !$('phone').hidden, text: $('phText').textContent, btns: [...$('phActs').querySelectorAll('button')].map((b) => b.textContent) }; });
+  console.log('après rechargement', JSON.stringify(after), 'sauvegardé', JSON.stringify(r.saved));
   console.log('téléphone', JSON.stringify(r));
   expect(r.phone0).toBe(true);
   expect(r.offer0).toBe('ravito');
@@ -65,5 +74,9 @@ test('missions en chaîne : appel, acceptation au téléphone, échec, relance �
   expect(r.reopened).toBe(true);
   expect(r.msgs).toBe(2);
   expect(r.missionsList).not.toContain('ravito2');   // la liste d'origine (boot.spec) ne change pas
+  expect(r.saved).toEqual({ id: 'ravito2', step: 1 });
+  expect(after.shown).toBe(true);
+  expect(after.text).toMatch(/Livraison du soir.*étape 2 sur 2/);
+  expect(after.btns).toEqual(['Réessayer', 'Fermer']);
   await expectNoErrors(page);
 });

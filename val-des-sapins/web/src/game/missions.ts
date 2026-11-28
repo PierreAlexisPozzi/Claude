@@ -124,6 +124,8 @@ export function missionChrono(p, t) {
 
 export function restoreMission() {
   for (const [id, st] of Object.entries(RIDER.missions)) if (st === 'active' && (!RIDER.active || RIDER.active.id !== id)) RIDER.missions[id] = 'failed';
+  // T14 : relance gardée dans la sauvegarde : le téléphone la repropose au chargement
+  if (RIDER.retry && !RIDER.active) { const m = missionById(RIDER.retry.id); if (m) { const g = person(m.giver); phoneMsg(g.name + ' · ' + g.role, 'On recommence « ' + m.title + ' »' + (RIDER.retry.step > 0 ? ' à l\'étape ' + (RIDER.retry.step + 1) + ' sur ' + m.steps.length : '') + ' ?', [['Réessayer', () => retryMission()]]).mission = m.id; } else RIDER.retry = null; }
   if (RIDER.active) { const m = missionById(RIDER.active.id); if (!m) RIDER.active = null; else { if (m.time) RIDER.active.time = Math.max(RIDER.active.time, 60); enterStep(); } }
   updateMarkers(); refreshTracker(); updateLevelChip();
 }
