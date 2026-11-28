@@ -58,7 +58,8 @@ test (exécutions reproductibles au bit près).
 |---|---|
 | `boot` | état jouable sans erreur, contrat d'identifiants du HUD, crédits visibles ; état initial identique à `game.html` (position, pistes, remontées, PNJ, missions ; depuis T4, moins d'appels de dessin) |
 | `robot` | descente de chaque piste au pilote automatique et montée de chaque remontée ; résultats identiques à `game.html` |
-| `save` | migration localStorage → IndexedDB sans perte (niveau 7 + fantôme), persistance, reprise d'une écriture de l'ancienne version, stockage bloqué sans erreur |
+| `save` | migration localStorage → IndexedDB sans perte (niveau 7 + fantôme), persistance, reprise d'une écriture de l'ancienne version, stockage bloqué sans erreur ; T9 : schéma v1 → v2 (IndexedDB, localStorage seul, stockage bloqué) avec gains passés versés une fois, export / import (fantômes identiques à l'octet, fichiers refusés, copie de secours restaurable) |
+| `economy` | économie (T9) : gains idempotents (médaille, mission, défi, remise à zéro), achats et location, skis (réglages `SKI`), veste et bonnet, énergie sur l'horloge du jeu, forfaits (journée, saison), boutique depuis le dialogue, matériel de série identique à avant T9, aucune requête hors de l'origine |
 | `mobile` | joystick fixe en bas à gauche, schuss au joystick, bouton doré contextuel, mini-carte ronde, aucun flou d'arrière-plan |
 | `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` |
 | `perf` | appels de dessin, triangles, temps de frame, temps jusqu'à l'état jouable à Plagne Centre, ordinateur et tactile, par préréglage ; plafonds bloquants en Moyenne (1 700 / 400) depuis T4 |
@@ -74,6 +75,22 @@ test (exécutions reproductibles au bit près).
 | `vegetation` | paysage (T8) : plus de 80 % des arbres dans les bois d'OSM, mélèzes entre 12 et 50 %, silhouette lointaine commune aux deux essences, morceaux de 350 m inchangés ; aucun arbre ni rocher sur les pistes, sous les remontées, dans les bâtiments, sur les terrasses, près des personnes, dans le snowpark ou au départ ; rochers dans la roche nue et les éboulis, barres rocheuses ; lignes hors-piste sans arbre ni rocher ; suite du générateur partagé inchangée (PNJ et bouquets lointains identiques à T8a) |
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
+
+**Tranche T9 — sauvegarde complète et économie** (mesures : `review/mesures_T9.md`, planches : `review/planche_T9_*.jpg`) :
+- **Sauvegarde v2** : export dans un fichier et import vérifié (carnet, onglet Achats). Une copie de secours est prise
+  avant chaque import, et on peut y revenir. La migration v1 → v2 est testée sur IndexedDB, sur localStorage seul et
+  avec le stockage bloqué. Rien n'est perdu (carnet, fantômes), et localStorage reste un miroir.
+- **Argent** gagné en jouant : missions (60 €), médailles de chrono (10 / 30 / 70 €), paliers de défis (15 / 45 / 105 €),
+  plus 50 € au départ. Les gains déjà acquis sont versés au premier démarrage, et une seule fois (registre `paid`).
+- **Boutiques** des commerçants (bouton Boutique du dialogue) :
+  - skis à louer pour la session ou à acheter (carving, all-mountain, freeride), qui changent le comportement ;
+  - vestes de couleur, bonnet ;
+  - repas qui donnent de l'énergie (plus d'XP pendant quelques minutes) ;
+  - souvenirs à collectionner.
+- **Forfaits** chez les conducteurs de remontées : journée ou saison. Ils ouvrent les remontées encore verrouillées par
+  le niveau.
+- Prix du jeu, fictifs, sans marque. Le matériel de série garde les réglages d'avant : rien ne change tant qu'on
+  n'achète rien. Le module « online » reste désactivé, sans aucune requête hors du jeu.
 
 **Tranche T8b — forêts, mélèzes, rochers, barres rocheuses, horizon** (mesures : `review/mesures_T8.md`, partie 2 ;
 planches : `review/planche_T8b_*.jpg`) :
