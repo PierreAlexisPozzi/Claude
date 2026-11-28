@@ -63,3 +63,27 @@ Construite **hors ligne** par `web/tools/navmesh.mjs` (lancé par `npm run asset
   - caché en forêt à 3 flocons : 2 pisteurs envoyés, pas de nouvelle amende, vigilance à zéro en moins d'une minute,
     pisteurs repartis.
 - `hud.spec` : état « vigilance » (3 flocons) sans chevauchement, dans les trois formats.
+- `vegetation` : les 3 pisteurs s'ajoutent à la fin de la liste des PNJ (179 au lieu de 176), sans tirage du générateur
+  partagé ; la suite des PNJ d'avant reste identique au tirage près.
+
+## Coût et tests
+- Plagne Centre, préréglage Moyen : **580 appels de dessin sur ordinateur, 348 sur tactile**, comme en T9 (plafonds
+  1 700 / 400) ; triangles inchangés (8,06 M / 4,02 M). Les pisteurs sont 3 places de plus dans le squelette instancié
+  des PNJ (aucun appel de dessin en plus). La cabane du poste de secours (5 maillages, un par matière) est hors du champ
+  de la mesure de Plagne Centre ; vue de près, elle ajoute au plus 5 appels.
+- État jouable en 11,0 s sur ordinateur (rendu logiciel, indicatif) : la navmesh et son module ne sont pas chargés au
+  démarrage.
+- `npm test` : **43 tests au vert** (dont `patrol`) : 42 au premier passage, puis `vegetation` relancé seul sur la même
+  version après correction du test (décompte des PNJ, ci-dessus) ; `views` lancé seul ; les 2 tests de prototypes T3
+  restent ignorés. Robot et slalom identiques à la référence.
+- Planches : `planche_T10_poursuite.jpg` (vues nouvelles, sans équivalent avant), `planche_T10_telephone.jpg` (T9 / T10).
+- Vues de référence : 99 sur ordinateur ; 25 sur téléphone sur 30, la capture ayant été arrêtée par la limite de durée
+  des tâches de fond (2 h). Manquent sur téléphone les trois mises en scène des pisteurs, `ui-forfaits-rene` et
+  `jeu-portrait`.
+
+## Limites
+- Les pisteurs ne prennent pas les remontées et ne sortent pas de leur secteur ; à plus de 700 m d'une gare, personne
+  ne part.
+- La navmesh suit le relief brut (pistes damées et abords des bâtiments retouchés dans le jeu, quelques mètres
+  d'écart) ; elle n'est pas reconstruite si le relief du jeu change.
+- Pas de dialogue de négociation ni d'amende contestable ; une seule règle de retombée de la vigilance par situation.
