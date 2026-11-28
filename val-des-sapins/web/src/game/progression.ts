@@ -12,6 +12,7 @@ import { skiPistes } from './npcs';
 import { PIPE, PISTES, SN, ZN, inPipe, snowAt, zIdx, zoneAt } from './pistes';
 import { P } from './player';
 import { HALF, TC, gridH, normalAt, obstacles, trees } from './terrain';
+import { rocks } from './assembly';
 import { PLAGNE } from './world-data';
 
 export let RIDER_LEVELS, LIFT_LEVEL, TIERS, CHRONO_REF, MEDAL_K, chronoPistes, medalTimes, DEFIS, STATS0, RIDER, R_KEY, riderDirty, riderSaveT, levelName, liftLocked, fmtUnit, fmtTime, TRACK_TTL, trackT, simT, LINE, cellFresh, rLastY, rLastX, rLastZ;
@@ -83,6 +84,14 @@ export function lineEnd(why) {
 export function buildFreeLines() {
   const lines = [], nrm = new V3();
   const treeNear = (x, z) => { const cx = Math.floor((x + HALF) / TC), cz = Math.floor((z + HALF) / TC); for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const l = trees.grid.get(cx + dx + (cz + dz) * 1000); if (l && l.some(i => Math.hypot(trees.x[i] - x, trees.z[i] - z) < 5)) return true; } return false; };
+  // T8 : rochers et barres rocheuses (sans collision) : une ligne hors-piste ne passe pas au travers ; rayon tiré de la
+  // matrice de chaque rocher (une dalle de barre rocheuse fait jusqu'à 12 m de long)
+  const RC = 16, rockCells = new Map();
+  for (let i = 0; i < rocks.x.length; i++) {
+    const o = i * 16, m = rocks.mat, r = Math.max(Math.hypot(m[o], m[o + 1], m[o + 2]), Math.hypot(m[o + 8], m[o + 9], m[o + 10]));
+    const k = Math.floor((rocks.x[i] + HALF) / RC) + Math.floor((rocks.z[i] + HALF) / RC) * 1000; let l = rockCells.get(k); if (!l) rockCells.set(k, l = []); l.push([rocks.x[i], rocks.z[i], r]);
+  }
+  const rockNear = (x, z) => { const cx = Math.floor((x + HALF) / RC), cz = Math.floor((z + HALF) / RC); for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const l = rockCells.get(cx + dx + (cz + dz) * 1000); if (l && l.some(([rx, rz, r]) => Math.hypot(rx - x, rz - z) < r + 2.5)) return true; } return false; };
   for (const p of skiPistes()) {
     if (p.samples.length < 90 || p.lvl === 'park') continue;
     for (const side of [1, -1]) for (const off of [45, 60]) {
@@ -91,7 +100,7 @@ export function buildFreeLines() {
       for (let i = 1; i < p.samples.length - 1; i++) {
         const a = p.samples[i - 1], b = p.samples[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = p.samples[i].x + (b.z - a.z) / l * off * side, z = p.samples[i].z - (b.x - a.x) / l * off * side;
         normalAt(x, z, nrm);
-        const ok = Math.abs(x) < HALF - 40 && Math.abs(z) < HALF - 40 && zoneAt(x, z) < 0 && snowAt(x, z) === SN.POUDREUSE && nrm.y > 0.72 && !treeNear(x, z) && obstacles.every(o => Math.hypot(o.x - x, o.z - z) > o.r + 6);
+        const ok = Math.abs(x) < HALF - 40 && Math.abs(z) < HALF - 40 && zoneAt(x, z) < 0 && snowAt(x, z) === SN.POUDREUSE && nrm.y > 0.72 && !treeNear(x, z) && !rockNear(x, z) && obstacles.every(o => Math.hypot(o.x - x, o.z - z) > o.r + 6);
         if (ok) run.push({ x, z }); else flush();
       }
       flush();

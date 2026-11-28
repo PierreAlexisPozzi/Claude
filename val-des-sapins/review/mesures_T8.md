@@ -113,6 +113,11 @@ du jeu :
   - les bois d'OSM qui débordent du secteur restent boisés au-delà de sa limite ;
   - aucune couture visible ;
   - appels de dessin et suite de `rnd` inchangés.
+- Vérification de la couture : vue à la limite du secteur, à l'est (x = 1 400, z ≈ −900), dans un bois d'OSM qui la
+  traverse (`planche_T8b_couture.jpg`). Il y a une marche entre le domaine et le relief lointain, plus bas, avec une
+  forêt peinte gris-vert : **elle existait déjà en T8a, identique**. T8b ne l'ajoute pas mais ne la corrige pas non
+  plus : le critère « aucune couture » n'est donc **pas atteint** de près (à traiter avec le streaming par tuiles,
+  T16). Elle ne se voit pas dans les vues de jeu ni d'horizon.
 - Réalisé :
   - masque de forêt du relief lointain étendu aux bois d'OSM hors du secteur ;
   - teinte gris-brun des peuplements de mélèzes, avec la même règle que dans le domaine ;
@@ -120,6 +125,14 @@ du jeu :
   - épicéa ou mélèze par instance (8 % de mélèzes : l'horizon est surtout en fond de vallée, plus bas).
 - Vue d'horizon recadrée : la caméra était dans un siège du télésiège du Bécoin. Elle est maintenant à 60 m de la gare,
   hors de la ligne. Les vues « avant » ont été reprises avec ce cadrage.
+
+### Lignes hors-piste (Première trace)
+- Elles évitaient déjà les arbres à moins de 5 m ; avec les nouveaux rochers, 13 points de 7 lignes passaient au
+  travers d'une barre rocheuse et 95 sur un bloc (5 avant T8b). Les rochers n'ayant pas de collision, le skieur les
+  aurait traversés. Les lignes s'arrêtent maintenant aussi devant les rochers : **78 lignes** (84 avant), aucun arbre
+  ni rocher sur leur tracé (contrôlé par `vegetation.spec`).
+- Les cibles de mission (personnes, villages, sorties de remontées, départ du snowpark, objets sur les pistes) sont
+  dans des zones dégagées par construction (`isClear`).
 
 ### Générateur partagé
 - `rnd` (graine 9917) sert aussi aux rochers, à l'horizon et aux PNJ. Les anciens tirages sont refaits à l'identique
@@ -141,17 +154,21 @@ Plagne Centre, préréglage Moyen, `perf.spec` lancé seul sur chaque version (m
 | Ordinateur : temps d'image médian | 15 ms | 21 ms | — |
 | Tactile : temps d'image médian | 13 ms | 12 ms | — |
 | Ordinateur : état jouable | 5,9 s | 5,6 s | — |
+| Ordinateur : mémoire JS | 167 Mo | 212 Mo | — |
 
 - Les appels baissent un peu : les arbres ne sont plus éparpillés autour de Plagne Centre, ils sont dans les bois.
-- Triangles et temps d'image montent sur ordinateur : 75 % d'arbres de plus au loin, cartes de rameaux des mélèzes
-  proches, 6 fois plus de rochers.
+- Triangles et temps d'image montent sur ordinateur (+6 ms en rendu logiciel) : 75 % d'arbres de plus au loin, cartes
+  de rameaux des mélèzes proches, 6 fois plus de rochers. La mémoire JS monte de 45 Mo (matrices des arbres, rasters
+  de couverture).
 - Données servies en plus : 397 Ko (mélèze proche 162 Ko, rameaux 214 Ko, silhouette lointaine 9 Ko, contours dans les
   tuiles 12 Ko).
 
 ### Tests
-- `npm test` : 39 tests au vert, dont le nouveau `vegetation` ; les 2 tests de prototypes T3 restent ignorés, comme
-  avant. La suite complète a été coupée par la limite de durée des tâches de fond pendant `views`, qui a été relancé
-  seul (2/2 au vert, 88 vues sur ordinateur, 19 sur téléphone).
+- `npm test` : 39 tests au vert sur la version finale, dont le nouveau `vegetation` ; les 2 tests de prototypes T3
+  restent ignorés, comme avant. Exécuté en deux passes à cause de la limite de durée des tâches de fond : `views` seul
+  (2/2, 88 vues sur ordinateur, 19 sur téléphone), puis tous les autres (38 lancés).
+- Les captures « après » ont été prises avant l'arrêt des lignes hors-piste aux rochers : seule la position des PNJ en
+  hors-piste peut différer ; arbres et rochers sont identiques.
 - Robot identique à la référence : 113/115 pistes, 17 chutes, 17/17 remontées.
 - Les tests de parité (`boot`, `slalom`, `hud`) sont identiques ; seule l'attribution des crédits a changé (référence
   mise à jour et expliquée dans `tests/baselines/README.md`).
@@ -168,7 +185,8 @@ Plagne Centre, préréglage Moyen, `perf.spec` lancé seul sur chaque version (m
   et aucune collision n'est ajoutée.
 - Vus de très près, les rameaux du mélèze restent des cartes planes (en haut à gauche de `foret-melezes`).
 - Morceaux proches mixtes (43 %) : jusqu'à 5 maillages au lieu de 3, sans dépasser le plafond tactile à Plagne Centre ;
-  à surveiller dans les forêts denses de Plagne 1800 (T17).
+  à surveiller dans les forêts denses de Plagne 1800 (T17). Le seuil du test (45 %) est proche de la valeur actuelle :
+  un changement de la règle des essences peut le faire échouer.
 - Incident corrigé pendant la tranche : l'allègement des modèles du mélèze avait d'abord retiré les coordonnées de
   texture (cartes blanches). Corrigé et vérifié à l'image ; toutes les captures « après » ont été refaites.
 
