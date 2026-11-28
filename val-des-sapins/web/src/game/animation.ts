@@ -8,6 +8,7 @@ import { trickTimer } from './hud';
 import { CLOTH_T, FACE_EVT, animateFace, playerHuman, playerHumanSync, skier, skierFTime, skierFlutter, skierShade, skierTint } from './humans';
 import { chairSeats } from './npcs';
 import { chairSwing } from './lifts';
+import { RAG, ragdollBlend, ragdollDrive, ragdollStart, ragdollStop } from './ragdoll';
 import { tunnelLocal } from './pistes';
 import { P, _f, _l, _n, _t, groundBasis, input, steerIn } from './player';
 import { H } from './terrain';
@@ -58,6 +59,10 @@ export function pressPose(T, v) {
 export function updateSkier(dt, time) {
   if (!skier) return;
   const S = skier, T = tgt, sp = P.vel.length();
+  // T13 : ragdoll à l'entrée dans la chute (depuis la pose affichée), relèvement à la sortie
+  if (P.state === 'crash' && RAG.lastState !== 'crash') ragdollStart(S);
+  else if (P.state !== 'crash' && RAG.active) ragdollStop(S);
+  RAG.lastState = P.state;
   S.root.visible = !(P.state === 'lift' && P.lift && P.lift.type === 'gondola');
   resetTarget(T);
   let rate = 14;
@@ -201,7 +206,7 @@ export function updateSkier(dt, time) {
   // l'écart est celui du corps affiché à l'image précédente, déplacé du mouvement du skieur, au nouveau point d'ancrage :
   // seul le saut de la formule d'ancrage entre deux états s'efface, jamais le mouvement lui-même
   if (P.state !== ANIM.state) { if (ANIM.layers && ANIM.state && !camSnap && ANIM.last) ANIM.off = ANIM.last.clone().add(P.pos).sub(ANIM.lastPos).sub(_rootP); ANIM.state = P.state; ANIM.trans = 0.35; }
-  if (ANIM.off) { if (camSnap || ANIM.off.lengthSq() > 25) ANIM.off = null; else { ANIM.off.multiplyScalar(1 - ease(10, dt)); S.root.position.add(ANIM.off); if (ANIM.off.lengthSq() < 1e-6) ANIM.off = null; } }
+  if (ANIM.off) { if (camSnap || ANIM.off.lengthSq() > 25) ANIM.off = null; else { ANIM.off.multiplyScalar(1 - ease(RAG.blend > 0 ? 4.5 : 10, dt)); /* T13 : relèvement depuis le sol plus posé */ S.root.position.add(ANIM.off); if (ANIM.off.lengthSq() < 1e-6) ANIM.off = null; } }
   ANIM.last = (ANIM.last || new V3()).copy(S.root.position); ANIM.lastPos = (ANIM.lastPos || new V3()).copy(P.pos); ANIM.trans = Math.max(0, ANIM.trans - dt);
   if (!rootInit || camSnap) { S.root.quaternion.copy(_quat); rootInit = true; } else S.root.quaternion.slerp(_quat, ease(rate, dt));
   blendPose(dt);
@@ -214,6 +219,7 @@ export function updateSkier(dt, time) {
   layerLook(S, dt);                // T11 : couche additive, la tête regarde dans le virage
   footGround(S, dt);               // T11 : pieds posés sur le relief réel, bassin compensé si une jambe ne peut pas l'atteindre
   S.legs.forEach(solveLeg);
+  if (RAG.active) { ragdollDrive(S, dt); ANIM.last.copy(S.root.position); } else ragdollBlend(dt);   // T13
   if (playerHuman) { playerHuman.U.uFlutter.value = skierFlutter.value; CLOTH_T.value = time; playerHumanSync(dt); const sp = P.vel.length(); FACE_EVT.sad = Math.max(0, FACE_EVT.sad - dt);
     const crash = P.state === 'crash', air = P.state === 'air', big = air && P.air && (P.air.t || 0) > 0.6;   // T8 : expressions liées au jeu
     animateFace(playerHuman, dt, { smile: trickTimer > 0.4 && !crash ? 0.9 : FACE_EVT.sad > 0 ? 0 : 0.22, squint: P.state === 'ski' && sp > 16 ? 0.35 : 0, brows: air && !big ? 0.5 : 0,
