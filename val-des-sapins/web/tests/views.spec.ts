@@ -11,15 +11,32 @@ import { openGame, pump, start, REPO, HAS_LEGACY, TRANCHE, type Target } from '.
 // affiché (pour juger le recul de la caméra)
 // T7 : hour (heure du soleil, sinon celle du départ) ; hold (expression figée ; par défaut, visage neutre et yeux ouverts
 // sur les vues de visage, pour qu'aucun clignement ne tombe sur une capture)
-type View = { id: string; kind: string; from?: number[]; at?: number[]; rel?: Record<string, number>; person?: { id: string; a: number; d: number; dy: number; ly: number }; hour?: number; hold?: Record<string, number>; phone?: boolean; ui?: { journal?: string; talk?: string; shop?: string } };
+type View = { id: string; kind: string; from?: number[]; at?: number[]; rel?: Record<string, number>; person?: { id: string; a: number; d: number; dy: number; ly: number }; hour?: number; hold?: Record<string, number>; phone?: boolean; ui?: { journal?: string; talk?: string; shop?: string; vig?: number }; scene?: string };
 const VIEWS = JSON.parse(fs.readFileSync(path.resolve('tests/views.json'), 'utf8')) as View[];
 const OUT = path.join(REPO, 'review/vues', TRANCHE);
-const PHONE_KINDS = new Set(['terrasse', 'village', 'joueur', 'jeu', 'photo', 'ui']);
+const PHONE_KINDS = new Set(['terrasse', 'village', 'joueur', 'jeu', 'photo', 'ui', 'scene']);
 
 async function shoot(page: Page, v: View, file: string): Promise<void> {
   if (v.kind === 'jeu') {
     await page.evaluate(() => (window as any).__ski.photo(null));
     await pump(page, 30, 1 / 60);   // la caméra de poursuite se recale
+  } else if (v.kind === 'scene') {   // T10 : mises en scène (poursuite des pisteurs, poste de secours), pisteurs figés pour la capture
+    await page.evaluate(async (sc) => {
+      const s = (window as any).__ski, T = s.THREE;
+      s.startGame(); await s.loadNav(); s.PATROL.frozen = false;
+      if (sc === 'poursuite' || sc === 'vigilance') {
+        const p = s.PISTES.find((q: any) => q.real && q.samples.length > 80 && q.samples.some((a: any) => Math.hypot(a.x + 100, a.z - 60) < 200)) || s.PISTES[0], a = p.samples[Math.floor(p.samples.length / 2)];
+        s.teleport(a.x, a.z, 0); s.clear(); s.input.down = true; s.infraction(3.2, 'Trop vite dans la station');
+        let g = null; for (let t = 0; t < 300 && !g; t += 0.5) { s.step(60); g = s.PATROL.agents.find((x: any) => x.patrol.on && Math.hypot(x.x - s.P.pos.x, x.z - s.P.pos.z) < 14); }
+        s.PATROL.frozen = true; s.clear();
+        if (sc === 'poursuite' && g) { const fx = g.x + Math.sin(g.yaw + 1.2) * 7, fz = g.z + Math.cos(g.yaw + 1.2) * 7; s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.2, fz), at: new T.Vector3(g.x, g.y + 1, g.z) }); }
+        else s.photo(null);
+      } else if (sc === 'poste') {
+        const h = s.PATROL.hutAt || s.PATROL.post, r = s.PATROL.hutRot || 0, fx = h.x + Math.sin(r) * 13 + Math.cos(r) * 6, fz = h.z + Math.cos(r) * 13 - Math.sin(r) * 6;   // face à l'enseigne, un peu de biais
+        s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 3, fz), at: new T.Vector3(h.x, s.H(h.x, h.z) + 1.6, h.z) });
+      }
+    }, v.scene);
+    await pump(page, 30, 1 / 60);
   } else if (v.kind === 'ui') {   // T9 : interface ouverte sur la caméra de jeu (carnet, dialogue, boutique)
     await page.evaluate(() => (window as any).__ski.photo(null));
     await pump(page, 30, 1 / 60);
@@ -50,6 +67,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
   await page.screenshot({ path: file, timeout: 300_000, type: 'jpeg', quality: 88 });
   if (v.kind === 'photo') await page.evaluate(() => (window as any).__ski.photoMode(false));
   if (v.kind === 'ui') await page.evaluate(() => { const s = (window as any).__ski; s.journal(false); if (s.closeUi) s.closeUi(); else document.getElementById('dlg')!.hidden = true; });
+  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
 }
 
 async function capture(browser: Browser, target: Target, phone: boolean): Promise<string[]> {

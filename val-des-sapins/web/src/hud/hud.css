@@ -76,6 +76,10 @@ body.touch .panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 /* ---------- centre: chrono, première trace, trick banner ---------- */
 #chrono,#line{position:fixed;top:calc(var(--st) + var(--gut) + 46px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(400px,calc(100vw - 480px));padding:7px 14px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 #chrono{border-top:3px solid var(--gold)}
+/* T10 : vigilance des pisteurs (0 à 5 flocons), à la place du chrono ; le chrono et la Première trace descendent d'un cran */
+#vig{position:fixed;top:calc(var(--st) + var(--gut) + 46px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);padding:5px 12px 6px;display:flex;align-items:center;gap:10px;border-top:3px solid #e0463c;font:700 13px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+#vig .vflakes{font-size:17px;letter-spacing:.14em;color:#9fd8ff}
+body.vig-on #chrono,body.vig-on #line{top:calc(var(--st) + var(--gut) + 90px)}
 .chtop{display:flex;gap:10px;align-items:baseline;max-width:100%;font:700 11px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim);white-space:nowrap}
 #chP{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #chM{flex:none}
@@ -119,7 +123,7 @@ body.touch .panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 .toast span:empty{display:none}
 .toast.out{opacity:0;transform:translateX(14px)}
 .toast.clip{display:none}
-.toast.tier0{border-right-color:#c98a4a}.toast.tier1{border-right-color:#c9d1db}.toast.tier2,.toast.lvl{border-right-color:var(--gold)}.toast.off{border-right-color:var(--bad)}.toast.say{border-right-color:var(--ok)}
+.toast.tier0{border-right-color:#c98a4a}.toast.tier1{border-right-color:#c9d1db}.toast.tier2,.toast.lvl{border-right-color:var(--gold)}.toast.off{border-right-color:var(--bad)}.toast.vig{border-right-color:#e0463c}.toast.say{border-right-color:var(--ok)}
 .toast.lvl b,.toast.tier2 b{color:var(--gold)}
 @keyframes tin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 
@@ -411,3 +415,15 @@ body.touch .tbtn[data-k]::before{display:none}
 #photo .phrow{display:flex;gap:8px;margin-top:4px}#photo .phrow button{flex:1;min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:var(--ink);font:700 13px var(--body);cursor:pointer}
 #photo #phSave{background:#f2c65a;color:#1a1408;border-color:#f2c65a}
 @media (max-height:460px){#photo .phbox{gap:3px;padding:8px 10px;font-size:12px}#photo .phhead span{display:none}}
+@media (max-width:760px){
+  #vig{top:calc(var(--st) + var(--gut) + 172px);padding:4px 10px 5px;font-size:12px}
+  body.vig-on #chrono,body.vig-on #line{top:calc(var(--st) + var(--gut) + 212px)}
+  body.vig-on #track{top:calc(var(--st) + var(--gut) + 278px)}
+  body.vig-on:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + 212px)}
+}
+@media (pointer:coarse) and (max-height:500px){
+  #vig{top:calc(var(--st) + var(--gut));padding:3px 10px 4px;font-size:12px}
+  body.vig-on #chrono,body.vig-on #line{top:calc(var(--st) + var(--gut) + 36px)}
+  body.vig-on #track{top:calc(var(--st) + var(--gut) + 110px)}
+  body.vig-on:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + 36px)}
+}

@@ -16,6 +16,7 @@ import { P } from './player';
 import { buildFreeLines, markTrack } from './progression';
 import { SMALL_LAYER, camera, scene } from './render';
 import { H, normalAt, rnd } from './terrain';
+import { PATROL_N, initPatrol } from './patrol';
 import { BLEND, PLAGNE } from './world-data';
 
 const HAIR = ['#2b1d14', '#4a2f1d', '#6b4a2b', '#a87b4f', '#c9a26b', '#1a1410', '#8a4b2a', '#8f8c86'];   // T7 : cheveux (bruns, blonds, noir, auburn, gris)
@@ -58,7 +59,7 @@ export function initNPCs() {
 
 export function initRig() {
   FREE_LINES = PLAGNE ? buildFreeLines() : [];
-  const TOT = NPC_N + PEOPLE.length + TERRACE_FOLK.length, nA = Math.ceil(TOT / 2), nB = TOT - nA, rig = npcMesh.rig = {}, mat = lambertVC();   // the crowd, the people of the resort, the terraces
+  const TOT = NPC_N + PEOPLE.length + TERRACE_FOLK.length + PATROL_N, nA = Math.ceil(TOT / 2), nB = TOT - nA, rig = npcMesh.rig = {}, mat = lambertVC();   // the crowd, the people of the resort, the terraces
   for (const [name, mult] of RIG_PARTS) {
     const cnt = mult === 'A' ? nA : mult === 'B' ? nB : TOT * mult;
     const m = new THREE.InstancedMesh(BLEND.geo['npcp_' + name], mat, cnt);
@@ -85,6 +86,7 @@ export function initRig() {
   }
   for (const k in rig) if (rig[k].instanceColor) rig[k].instanceColor.needsUpdate = true;
   initPeople();
+  initPatrol();   // T10 : pisteurs (cachés tant qu'aucune poursuite n'est lancée)
 }
 
 // a bone frame: origin o, local +y along 'up', local +z as close as possible to 'fwd'; written into mesh slot j (root space -> world)
@@ -114,7 +116,7 @@ export function assignHumans() {
     for (const H of pool) if (H.k < 0 && keep.size) {
       const k = keep.values().next().value; keep.delete(k); H.k = k;
       const U = H.U, pr = npcs[k].person; U.uJacket.value.set(pr ? pr.jacket : npcs[k].jacket || JACKETS[k % JACKETS.length]); U.uSkinTone.value.set(SKIN_TONES[(k * 7) % SKIN_TONES.length]); U.uIris.value.set(IRIS[(k * 11) % IRIS.length]); U.uHair.value.set(HAIR[(k * 13) % HAIR.length]);   // T7 : yeux et cheveux
-      { let j2 = JACKET2[(k * 5 + 2) % JACKET2.length]; if (j2 === U.uJacket.value.getHexString()) j2 = JACKET2[(k * 5 + 3) % JACKET2.length]; U.uJacket2.value.set('#' + j2); }   // T7 : veste bicolore
+      { let j2 = JACKET2[(k * 5 + 2) % JACKET2.length]; if (j2 === U.uJacket.value.getHexString()) j2 = JACKET2[(k * 5 + 3) % JACKET2.length]; U.uJacket2.value.set(npcs[k].jacket2 || '#' + j2); }   // T7 : veste bicolore ; T10 : pisteurs en rouge et noir
       U.uHelmet.value.set(HELMETS[(k * 5) % HELMETS.length]); U.uBeanie.value.set(BEANIES[(k * 3) % BEANIES.length]);
       setGear(H, npcs[k].gear || (pr && !pr.skis ? 'beanie' : 'helmet'));
     }
@@ -149,7 +151,7 @@ export function updateRig(time) {
   for (let k = 0; k < npcs.length; k++) {
     const n = npcs[k];
     if (n.show === 'none') { rigHide(rig, k); continue; }
-    const sit = n.show === 'sit', skiing = n.mode === 'ski', walking = n.mode === 'walk', tbar = n.mode === 'lift' && !sit;
+    const sit = n.show === 'sit', skiing = n.mode === 'ski' || n.mode === 'patrol', walking = n.mode === 'walk', tbar = n.mode === 'lift' && !sit;
     const ter = n.mode === 'terrace', pose = ter ? n.tf.pose : '', lounge = pose === 'lounge', tsit = lounge || pose === 'chair';   // terrace: deckchair, table chair or standing
     const brd = n.board && !sit;   // on a snowboard: the body faces across the board, which runs along the line of travel
     // root: on the snow (or the seat), heading, ground tilt and turn inclination
@@ -377,7 +379,7 @@ export function updateNPCs(dt, time) {
 // bumping into another skier
 export function npcHit(r) {
   for (const n of npcs) {
-    if (n.show !== 'ski' || n.mode === 'npc') continue;
+    if (n.show !== 'ski' || n.mode === 'npc' || n.mode === 'patrol') continue;   // T10 : un pisteur ne fait pas tomber le joueur, il le contrôle
     const dx = P.pos.x - n.x, dz = P.pos.z - n.z;
     if (dx * dx + dz * dz < r * r && Math.abs(P.pos.y - n.y) < 1.5) return n;
   }

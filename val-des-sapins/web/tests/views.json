@@ -1284,5 +1284,23 @@
   "ui": {
    "shop": "rene"
   }
+ },
+ {
+  "id": "pisteurs-poursuite",
+  "title": "Pisteur à la poursuite du joueur, trois flocons (T10)",
+  "kind": "scene",
+  "scene": "poursuite"
+ },
+ {
+  "id": "ui-vigilance",
+  "title": "Vigilance des pisteurs dans le HUD, trois flocons (T10)",
+  "kind": "scene",
+  "scene": "vigilance"
+ },
+ {
+  "id": "poste-de-secours",
+  "title": "Poste de secours, sommet du Bécoin (T10)",
+  "kind": "scene",
+  "scene": "poste"
  }
 ]

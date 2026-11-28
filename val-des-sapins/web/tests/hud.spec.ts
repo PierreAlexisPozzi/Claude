@@ -87,6 +87,9 @@ async function survey(page: Page, target: Target, size: (typeof SIZES)[number]) 
     await page.evaluate(() => { const s = (window as any).__ski; s.journal(false); s.shop('lucie'); });
     await settle(); shots['boutique'] = await measure(page);
     await page.evaluate(() => (window as any).__ski.closeUi()); await settle();
+    // T10 : vigilance des pisteurs (trois flocons) affichée en jeu
+    await page.evaluate(() => (window as any).__ski.infraction(3.2, 'Contrôle du HUD')); await settle();
+    shots['vigilance'] = await measure(page);
   }
   // T7 : mode photo (absent de game.html) : le panneau tient dans l'écran
   if (target === 'web') {

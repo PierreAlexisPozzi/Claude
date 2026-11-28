@@ -8,6 +8,7 @@ import { $, V3, clamp, fmt, lerp, smoothstep, wrapPi } from './core';
 import { showTrick } from './hud';
 import { missionById } from './missions';
 import { npcHit } from './npcs';
+import { infraction } from './patrol';
 import { emit, emitCloud } from './particles';
 import { tryAction } from './people';
 import { LIFTS, PIPE, SKI, SN, SNOW, inPipe, nearKicker, pipeLocal, rails, snowAt, tunnelLocal, tunnels, zoneAt } from './pistes';
@@ -459,7 +460,7 @@ export function collideObstacles() {
   const sp = P.vel.length();
   const other = npcHit(0.9);
   if (other && P.state !== 'crash') {
-    if (sp > 9) { P.vel.multiplyScalar(0.25); crash('Collision avec un skieur'); return true; }
+    if (sp > 9) { P.vel.multiplyScalar(0.25); crash('Collision avec un skieur'); infraction(1.6, 'Collision avec un skieur'); return true; }   // T10 : vigilance des pisteurs
     const ex = P.pos.x - other.x, ez = P.pos.z - other.z, d = Math.hypot(ex, ez) || 1; P.pos.x = other.x + ex / d * 0.9; P.pos.z = other.z + ez / d * 0.9; P.vel.multiplyScalar(0.7);
   }
   if (P.tunnel) return false;   // trees and chalets above the tube are not in the way

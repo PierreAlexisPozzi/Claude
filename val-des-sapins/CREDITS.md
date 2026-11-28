@@ -11,6 +11,7 @@ Plagne Centre – Aime 2000 de La Plagne : aucun lien avec la station ni avec se
 | meshoptimizer — décodeur (fourni avec three.js) | 1.1 | MIT | <https://github.com/zeux/meshoptimizer> | Décompression des modèles EXT_meshopt_compression |
 | Basis Universal — transcodeur (fourni avec three.js) | — | Apache 2.0 | <https://github.com/BinomialLLC/basis_universal> | Transcodage des textures KTX2 vers les formats GPU (ASTC, BC7, ETC2) |
 | N8AO | 2.1.0 | CC0 1.0 (dépôt) ; ISC (paquet npm) | <https://github.com/N8python/n8ao> | Occlusion ambiante (rendu par défaut depuis T4 : Moyenne sur ordinateur, Haute, Ultra) |
+| recast-navigation (recast-navigation-js) | 0.44.0 (figée) | MIT (enveloppe JS) ; Recast & Detour (© 2009 Mikko Mononen, licence zlib du dépôt recastnavigation) compilés dans le module WASM | <https://github.com/isaac-mason/recast-navigation-js> | Navmesh des pisteurs (T10), construite hors ligne (`web/tools/navmesh.mjs`) et chargée à la première poursuite |
 | Fontsource — Barlow, Barlow Condensed | 5.3.0 | SIL Open Font License 1.1 (polices et paquets) | <https://fontsource.org/fonts/barlow-condensed> · <https://github.com/jpt/barlow> | Polices du HUD, servies avec le jeu |
 
 ## Outils de production (non intégrés au jeu)

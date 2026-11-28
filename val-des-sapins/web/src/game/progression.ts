@@ -12,6 +12,7 @@ import { skiPistes } from './npcs';
 import { PIPE, PISTES, SN, ZN, inPipe, snowAt, zIdx, zoneAt } from './pistes';
 import { P } from './player';
 import { ecoStep, hasPass, settleLive, xpFactor } from './economy';
+import { patrolStep } from './patrol';
 import { HALF, TC, gridH, normalAt, obstacles, trees } from './terrain';
 import { rocks } from './assembly';
 import { PLAGNE } from './world-data';
@@ -126,7 +127,7 @@ export function riderStep(dt) {
   }
   if (P.state === 'air') st.air += dt;
   rLastY = P.state === 'lift' ? null : P.pos.y; rLastX = P.pos.x; rLastZ = P.pos.z;
-  chronoStep(dt); firstTrackStep(dt); missionTick(dt); ecoStep(dt);
+  chronoStep(dt); firstTrackStep(dt); missionTick(dt); ecoStep(dt); patrolStep(dt);
   riderSaveT += dt; if (riderSaveT > 0.5) { riderSaveT = 0; checkDefis(); }
   if (riderDirty && (riderStep.t = (riderStep.t || 0) + dt) > 15) { riderStep.t = 0; saveRider(); }
 }

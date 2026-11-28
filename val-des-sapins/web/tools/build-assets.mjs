@@ -16,6 +16,7 @@ import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
+import { buildNavmesh } from './navmesh.mjs';
 import { buildTiles } from './tiles.mjs';
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,6 +91,9 @@ if (!only.length) {
   const tiles = buildTiles(SRC, OUT);
   manifest.push(...tiles.files);
   console.log(`tuiles : ${tiles.files.length} fichiers, ${(tiles.bytes / 1024).toFixed(0)} Ko`);
+  // T10 : navmesh des pisteurs (recast-navigation), hors manifeste : chargée à la première poursuite
+  const nav = await buildNavmesh();
+  console.log(`navmesh : ${nav.tiles} tuiles, ${(nav.packedBytes / 1024).toFixed(0)} Ko`);
   fs.writeFileSync(path.join(WEB, 'src/assets/manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
   // transcodeur Basis (three.js, Apache 2.0) servi avec le jeu
   const bdir = path.join(WEB, 'public/basis');
