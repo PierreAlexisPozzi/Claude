@@ -20,7 +20,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
   if (v.kind === 'jeu') {
     await page.evaluate(() => (window as any).__ski.photo(null));
     await pump(page, 30, 1 / 60);   // la caméra de poursuite se recale
-  } else if (v.kind === 'scene') {   // T10 : mises en scène (poursuite des pisteurs, poste de secours), pisteurs figés pour la capture
+  } else if (v.kind === 'scene') {   // T10 : mises en scène (poursuite des pisteurs, poste de secours), pisteurs figés pour la capture ; T12 : piétons, serveur, file
     await page.evaluate(async (sc) => {
       const s = (window as any).__ski, T = s.THREE;
       s.startGame(); await s.loadNav(); s.PATROL.frozen = false;
@@ -31,6 +31,18 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
         s.PATROL.frozen = true; s.clear();
         if (sc === 'poursuite' && g) { const fx = g.x + Math.sin(g.yaw + 1.2) * 7, fz = g.z + Math.cos(g.yaw + 1.2) * 7; s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.2, fz), at: new T.Vector3(g.x, g.y + 1, g.z) }); }
         else s.photo(null);
+      } else if (sc === 'pietons' || sc === 'serveur' || sc === 'file') {   // T12 : 20 s de vie de la station, puis marcheurs figés
+        s.WALK.frozen = false; for (let t = 0; t < 20; t += 0.1) s.crowdTick(0.1); s.WALK.frozen = true;
+        if (sc === 'pietons') {
+          const n = s.WALK.peds.find((p: any) => p.carry && p.route && p.moving) || s.WALK.peds.find((p: any) => p.carry && p.route), a = n.yaw + 1.9;
+          s.photo({ from: new T.Vector3(n.x + Math.sin(a) * 4.5, n.y + 1.9, n.z + Math.cos(a) * 4.5), at: new T.Vector3(n.x, n.y + 1.2, n.z) });
+        } else if (sc === 'serveur') {
+          const n = s.WALK.waiters.find((w: any) => w.moving) || s.WALK.waiters[0], a = n.yaw + 1.2;
+          s.photo({ from: new T.Vector3(n.x + Math.sin(a) * 5, n.y + 2.4, n.z + Math.cos(a) * 5), at: new T.Vector3(n.x, n.y + 1.1, n.z) });
+        } else {
+          const L = s.LIFTS.reduce((m: any, q: any) => ((q.q || []).length > (m.q || []).length ? q : m), s.LIFTS[0]), b = L.board, fx = b.x - L.dir.x * 7 + L.side.x * 7, fz = b.z - L.dir.z * 7 + L.side.z * 7;
+          s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.6, fz), at: new T.Vector3(b.x - L.dir.x * 3, b.y + 1, b.z - L.dir.z * 3) });
+        }
       } else if (sc === 'poste') {
         const h = s.PATROL.hutAt || s.PATROL.post, r = s.PATROL.hutRot || 0, fx = h.x + Math.sin(r) * 13 + Math.cos(r) * 6, fz = h.z + Math.cos(r) * 13 - Math.sin(r) * 6;   // face à l'enseigne, un peu de biais
         s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 3, fz), at: new T.Vector3(h.x, s.H(h.x, h.z) + 1.6, h.z) });
@@ -67,7 +79,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
   await page.screenshot({ path: file, timeout: 300_000, type: 'jpeg', quality: 88 });
   if (v.kind === 'photo') await page.evaluate(() => (window as any).__ski.photoMode(false));
   if (v.kind === 'ui') await page.evaluate(() => { const s = (window as any).__ski; s.journal(false); if (s.closeUi) s.closeUi(); else document.getElementById('dlg')!.hidden = true; });
-  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
+  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
 }
 
 async function capture(browser: Browser, target: Target, phone: boolean): Promise<string[]> {

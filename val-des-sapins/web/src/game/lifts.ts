@@ -157,6 +157,19 @@ export function liftClock(dt) {
   }
 }
 
+/** T12 : balancement d'un siège ou d'une cabine autour de la pince (rad, vers l'avant) : pendule de ~2,3 m (2,07 rad/s),
+ *  plus ample à l'embarquement et au débarquement (à-coup de la pince), léger en ligne. Perches : aucun. */
+export function chairSwing(L, i, u, time) {
+  if (L.type === 'tbar') return 0;
+  const T = L.total, a = u < T ? 0.018 + 0.055 * (Math.exp(-Math.abs(u - L.s0) / 6) + Math.exp(-Math.abs(u - (T - (L.endS || 0))) / 6)) : 0.025;
+  return a * Math.sin(time * 2.07 + i * 2.3);
+}
+/** point d'un siège balancé : décalage (latéral, vertical, vers l'avant) dans le repère du siège -> monde */
+export function swungSeat(L, sw, at, lat, y, f, out) {
+  const c = Math.cos(L.yaw), s = Math.sin(L.yaw), yy = y * Math.cos(sw) - f * Math.sin(sw), ff = y * Math.sin(sw) + f * Math.cos(sw);
+  out.x = at.x + c * lat + s * ff; out.z = at.z - s * lat + c * ff; out.y = at.y + yy; return out;
+}
+
 export function updateLiftAnim(time) {
   // only the vehicles in use are drawn: matrices are packed and the instance counts trimmed (hidden instances
   // would otherwise still go through the vertex shader and the shadow passes). T4 : toutes les remontées d'un même
@@ -168,7 +181,7 @@ export function updateLiftAnim(time) {
       let u = ((L.phase || 0) + i * L.spacing) % (2 * T);
       let yaw = L.yaw;
       if (u < T) L.up.pointAt(u, _q); else { L.down.pointAt(u - T, _q); yaw += Math.PI; }
-      _m.position.copy(_q); _m.rotation.set(0, yaw, 0); _m.scale.set(1, 1, 1);
+      _m.position.copy(_q); _m.rotation.set(chairSwing(L, i, u, time), yaw, 0, 'YXZ'); _m.scale.set(1, 1, 1);   // T12 : balancement
       if (L.type === 'tbar' && u >= T) _m.scale.set(1, 0.35, 1);
       _m.updateMatrix();
       const near = Math.abs(_q.x - camera.position.x) + Math.abs(_q.z - camera.position.z) < 320;

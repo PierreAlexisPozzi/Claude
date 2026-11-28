@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 import { AX_X, AX_Y, _q3, _qa } from './animation';
 import { npcGeos } from './assembly';
-import { TERRACE_FOLK } from './buildings';
+import { DECKS, TERRACE_FOLK } from './buildings';
 import { IS_TOUCH, V3, clamp, lerp, smoothstep } from './core';
 import { CLOTH_T, _hv, animateFace, makeHuman, newJoints, poseHuman, setGear } from './humans';
 import { dlgOpen, dlgWho } from './journal';
-import { _m, _q, liftAnim } from './lifts';
+import { _m, _q, chairSwing, liftAnim, swungSeat } from './lifts';
 import { lambertVC, pbr } from './materials';
 import { PEOPLE, initPeople, peopleUpdate } from './people';
 import { LIFTS, PISTES, SN, mogulWeight, snowAt } from './pistes';
@@ -17,6 +17,7 @@ import { buildFreeLines, markTrack } from './progression';
 import { SMALL_LAYER, camera, scene } from './render';
 import { H, normalAt, rnd } from './terrain';
 import { PATROL_N, initPatrol } from './patrol';
+import { PED_N, WAITER_MAX, carrySkis, initWalkers, pedUpdate, placeTray, waiterUpdate, walkerArm } from './walkers';
 import { BLEND, PLAGNE } from './world-data';
 
 const HAIR = ['#2b1d14', '#4a2f1d', '#6b4a2b', '#a87b4f', '#c9a26b', '#1a1410', '#8a4b2a', '#8f8c86'];   // T7 : cheveux (bruns, blonds, noir, auburn, gris)
@@ -59,7 +60,7 @@ export function initNPCs() {
 
 export function initRig() {
   FREE_LINES = PLAGNE ? buildFreeLines() : [];
-  const TOT = NPC_N + PEOPLE.length + TERRACE_FOLK.length + PATROL_N, nA = Math.ceil(TOT / 2), nB = TOT - nA, rig = npcMesh.rig = {}, mat = lambertVC();   // the crowd, the people of the resort, the terraces
+  const TOT = NPC_N + PEOPLE.length + TERRACE_FOLK.length + PATROL_N + PED_N + Math.min(DECKS.length, WAITER_MAX), nA = Math.ceil(TOT / 2), nB = TOT - nA, rig = npcMesh.rig = {}, mat = lambertVC();   // the crowd, the people of the resort, the terraces
   for (const [name, mult] of RIG_PARTS) {
     const cnt = mult === 'A' ? nA : mult === 'B' ? nB : TOT * mult;
     const m = new THREE.InstancedMesh(BLEND.geo['npcp_' + name], mat, cnt);
@@ -87,6 +88,8 @@ export function initRig() {
   for (const k in rig) if (rig[k].instanceColor) rig[k].instanceColor.needsUpdate = true;
   initPeople();
   initPatrol();   // T10 : pisteurs (cachés tant qu'aucune poursuite n'est lancée)
+  initWalkers();  // T12 : piétons du village et serveurs des terrasses (places réservées : TOT)
+  while (npcs.length < TOT) npcs.push({ mode: 'spare', show: 'none', x: 0, y: -999, z: 0, yaw: 0, roll: 0 });   // places non pourvues
 }
 
 // a bone frame: origin o, local +y along 'up', local +z as close as possible to 'fwd'; written into mesh slot j (root space -> world)
@@ -151,7 +154,7 @@ export function updateRig(time) {
   for (let k = 0; k < npcs.length; k++) {
     const n = npcs[k];
     if (n.show === 'none') { rigHide(rig, k); continue; }
-    const sit = n.show === 'sit', skiing = n.mode === 'ski' || n.mode === 'patrol', walking = n.mode === 'walk', tbar = n.mode === 'lift' && !sit;
+    const sit = n.show === 'sit', skiing = n.mode === 'ski' || n.mode === 'patrol', walking = n.mode === 'walk' || ((n.mode === 'ped' || n.mode === 'waiter' || n.mode === 'queue') && n.moving), tbar = n.mode === 'lift' && !sit;
     const ter = n.mode === 'terrace', pose = ter ? n.tf.pose : '', lounge = pose === 'lounge', tsit = lounge || pose === 'chair';   // terrace: deckchair, table chair or standing
     const brd = n.board && !sit;   // on a snowboard: the body faces across the board, which runs along the line of travel
     // root: on the snow (or the seat), heading, ground tilt and turn inclination
@@ -173,7 +176,8 @@ export function updateRig(time) {
     // edged skis on a tilted body: the inside foot rides higher, the outside lower, the hips drop into the turn
     const W = brd ? 0.27 : skiing ? sty.w : 0.12, edge = skiing && !brd ? W * Math.tan(Math.min(0.8, Math.abs(roll))) : 0;
     // ---- pelvis and legs
-    const pelY = tsit ? (lounge ? 0.43 : 0.53) : sit ? 0.12 : 0.12 + 0.86 - flex - edge * 0.7, pelZ = tsit ? -0.08 : sit ? -0.12 : -0.05 - flex * 0.5;
+    const onFoot = n.mode === 'ped' || n.mode === 'waiter';   // T12 : à pied, sans skis : cheville au sol, jambes presque tendues
+    const pelY = tsit ? (lounge ? 0.43 : 0.53) : sit ? 0.12 : (onFoot ? 0.95 : 0.12 + 0.86) - flex - edge * 0.7, pelZ = tsit ? -0.08 : sit ? -0.12 : -0.05 - flex * 0.5;
     rigBone(rig.pelvis, k, R.S.set(0, pelY, pelZ), R.up.set(0, 1, lounge ? -0.9 : tsit ? -0.05 : sit ? -0.1 : 0.15 + flex), F);
     if (J) { J.hipMid.set(0, pelY - 0.05, pelZ); J.up.copy(R.up); J.fwd.copy(F); }
     for (const sd of [0, 1]) {
@@ -189,9 +193,9 @@ export function updateRig(time) {
         rigBone(rig.ski, j, R.A, R.up.set(0, Math.cos(0.35), -Math.sin(0.35)), R.fw.set(0, Math.sin(0.35), Math.cos(0.35)));   // skis hang tips up
         rigBone(rig.boot, j, R.A, R.up, R.fw);
       } else {
-        const step = walking ? 0.22 * Math.sin(t * 5 + sd * Math.PI) : 0, lift = walking ? Math.max(0, Math.sin(t * 5 + sd * Math.PI)) * 0.06 : 0;
+        const step = walking ? (onFoot ? 0.34 : 0.22) * Math.sin(t * 5 + sd * Math.PI) : 0, lift = walking ? Math.max(0, Math.sin(t * 5 + sd * Math.PI)) * (onFoot ? 0.09 : 0.06) : 0;   // T12 : à pied, une vraie foulée
         const ins = Math.sign(roll) * s;   // +1 inside of the turn, -1 outside
-        R.A.set(s * W, 0.12 + lift + ins * edge, step);
+        R.A.set(s * W, (onFoot ? 0.02 : 0.12) + lift + ins * edge, step);
         const dx = R.A.x - R.H.x, dy = R.A.y - R.H.y, dz = R.A.z - R.H.z, d = Math.min(0.875, Math.hypot(dx, dy, dz));
         const a1 = Math.acos(clamp((0.45 * 0.45 + d * d - 0.43 * 0.43) / (2 * 0.45 * d), -1, 1));
         R.W.set(dx, dy, dz).normalize(); R.T.copy(F).addScaledVector(R.W, -F.dot(R.W)).normalize();   // knee goes forward
@@ -235,6 +239,7 @@ export function updateRig(time) {
         ad = new V3().addScaledVector(ty, -0.8).addScaledVector(tz, 0.25 + bal).addScaledVector(tx, s * (front ? 0.55 : 0.35));
         fd = new V3().addScaledVector(ty, -0.35).addScaledVector(tz, 0.6).addScaledVector(tx, s * (front ? 0.55 : 0.2));
       }
+      else if (n.mode === 'ped' || n.mode === 'waiter') [ad, fd] = walkerArm(n, sd, s, t, ty, tz, tx);   // T12
       else if (n.mode === 'npc' && !n.follow) {   // people of the resort: arms down, a wave when you come close
         const wv = sd === 0 && n.wave > 0 ? Math.min(1, n.wave * 2, (1.6 - n.wave) * 3) : 0;
         ad = new V3().addScaledVector(ty, -0.95 + 1.5 * wv).addScaledVector(tz, 0.12).addScaledVector(tx, s * (0.16 + 0.5 * wv));
@@ -250,6 +255,8 @@ export function updateRig(time) {
       }
       ad.normalize(); fd.normalize();
       R.E.copy(Sh).addScaledVector(ad, 0.29); const hand = R.T.copy(R.E).addScaledVector(fd, 0.27);
+      if (n.mode === 'ped' && n.carry && sd === 1) carrySkis(rig, k, Sh, hand, ty, tx, rigBone);              // T12 : skis sur l'épaule
+      if (n.mode === 'waiter' && sd === 0) placeTray(n, hand.clone().applyMatrix4(R.root));                  // T12 : plateau
       rigBone(rig.upperarm, j, Sh, R.up.copy(ad).negate(), tz);
       rigBone(rig.forearm, j, R.E, R.up.copy(fd).negate(), ty);
       if (J) { J.sh[sd].copy(Sh); J.el[sd].copy(R.E); J.hand[sd].copy(hand); J.armFwd[sd].copy(tz); J.foreFwd[sd].copy(ty); J.handDir[sd].copy(fd); J.handFwd[sd].copy(tz); }
@@ -294,6 +301,7 @@ export function updateRig(time) {
     }
   }
   for (const n of npcs) if (n.noSkis && n.show !== 'none') { const k = npcs.indexOf(n); for (const sd of [0, 1]) { rig.ski.setMatrixAt(k * 2 + sd, ZERO_M); rig.pole.setMatrixAt(k * 2 + sd, ZERO_M); } }
+  for (let k = 0; k < npcs.length; k++) { const n = npcs[k]; if ((n.mode === 'ped' || n.mode === 'waiter') && n.show !== 'none') for (const sd of [0, 1]) rig.pole.setMatrixAt(k * 2 + sd, ZERO_M); }   // T12 : à pied, sans bâtons
   for (const k in rig) rig[k].instanceMatrix.needsUpdate = true;
   if (npcMesh.props) for (const k in npcMesh.props) npcMesh.props[k].instanceMatrix.needsUpdate = true;
 }
@@ -312,6 +320,15 @@ export function npcNext(n) {
   if (L) { Object.assign(n, { mode: 'walk', L, tx: L.board.x - L.dir.x * (2 + rnd() * 4) + L.side.x * (rnd() - 0.5) * 3, tz: L.board.z - L.dir.z * (2 + rnd() * 4) + L.side.z * (rnd() - 0.5) * 3 }); return; }
   const list = skiPistes(), p = list[Math.floor(rnd() * list.length)]; npcStartOn(n, p, 0);
 }
+
+/** T12 : place i de la file d'attente d'une remontée : une seule file, 1,25 m entre deux personnes, derrière le point
+ *  d'embarquement (chacun avance tout droit, personne ne double) */
+export function queueSlot(L, i) {
+  const back = 1.6 + i * 1.25;
+  return [L.board.x - L.dir.x * back, L.board.z - L.dir.z * back];
+}
+export const QUEUE = { log: [] };
+function qlog(n, ev, t) { if (QUEUE.log.length < 4000) QUEUE.log.push({ L: n.L.name, k: npcs.indexOf(n), ev, t }); }
 
 export function chairU(L, i, time) { return ((L.phase || 0) + i * L.spacing) % (2 * L.total); }
 
@@ -335,15 +352,23 @@ export function updateNPCs(dt, time) {
       n.roll = clamp(Math.atan(v * v * curv / 9.81) * (STY[n.style] || STY.para).rollK, -0.9, 0.9); n.show = 'ski';
       if (n.free) markTrack(n.x, n.z);
     } else if (n.mode === 'walk') {
-      const dx = n.tx - n.x, dz = n.tz - n.z, d = Math.hypot(dx, dz);
-      if (d < 0.6) { n.mode = 'queue'; continue; }
-      const st = Math.min(d, 3 * dt); n.x += dx / d * st; n.z += dz / d * st; n.y = H(n.x, n.z); n.yaw = Math.atan2(dx, dz); n.roll = 0; n.show = 'ski';
+      // T12 : vers la dernière place de la file d'attente (la cible tirée par npcNext n'est plus suivie, son tirage reste)
+      const q = n.L.q || (n.L.q = []), [sx, sz] = queueSlot(n.L, q.length), dx = sx - n.x, dz = sz - n.z, d = Math.hypot(dx, dz);
+      if (d < 0.6) { q.push(n); n.mode = 'queue'; qlog(n, 'join', time); continue; }
+      const st = Math.min(d, 3 * dt); n.x += dx / d * st; n.z += dz / d * st; n.y = H(n.x, n.z); n.yaw = Math.atan2(dx, dz); n.roll = 0; n.show = 'ski'; n.moving = true;
     } else if (n.mode === 'queue') {
-      // board the next chair / T-bar / cabin passing the loading point
-      const L = n.L, A = liftAnim.find(q => q.L === L);
-      n.yaw = L.yaw; n.show = 'ski';
+      // T12 : file ordonnée ; chacun avance à sa place, seul le premier monte sur le siège, la perche ou la cabine qui passe
+      const L = n.L, q = L.q || (L.q = []); let i = q.indexOf(n); if (i < 0) { q.push(n); i = q.length - 1; }
+      const [sx, sz] = queueSlot(L, i), dx = sx - n.x, dz = sz - n.z, d = Math.hypot(dx, dz);
+      n.moving = d > 0.05;
+      if (n.moving) { const st = Math.min(d, 1.4 * dt); n.x += dx / d * st; n.z += dz / d * st; n.y = H(n.x, n.z); }
+      n.yaw = n.moving && d > 0.3 ? Math.atan2(dx, dz) : L.yaw; n.show = 'ski';
+      if (i > 0 || d > 0.3) continue;
+      const A = liftAnim.find(q => q.L === L);
       const taken = new Set(npcs.filter(o => o.mode === 'lift' && o.L === L).map(o => o.chair));
-      for (let c = 0; A && c < A.count; c++) { const u = chairU(L, c, time); if (Math.abs(u - L.s0) < L.speed * (L.mult || 1) * dt * 1.5 + 0.05 && !taken.has(c)) { n.mode = 'lift'; n.chair = c; break; } }
+      for (let c = 0; A && c < A.count; c++) { const u = chairU(L, c, time); if (Math.abs(u - L.s0) < L.speed * (L.mult || 1) * dt * 1.5 + 0.05 && !taken.has(c)) { n.mode = 'lift'; n.chair = c; n.moving = false; q.shift(); qlog(n, 'board', time); break; } }
+    } else if (n.mode === 'ped') { pedUpdate(n, dt); continue;
+    } else if (n.mode === 'waiter') { waiterUpdate(n, dt); continue;
     } else if (n.mode === 'npc') { peopleUpdate(n, dt, time); continue;
     } else if (n.mode === 'terrace') { continue;
     } else if (n.mode === 'lift') {
@@ -355,7 +380,7 @@ export function updateNPCs(dt, time) {
       }
       L.up.pointAt(u, _q); n.yaw = L.yaw; n.roll = 0;
       if (L.type === 'tbar') { n.x = _q.x; n.z = _q.z; n.y = H(_q.x, _q.z); n.show = 'ski'; }
-      else if (L.type === 'chair') { const c = Math.cos(L.yaw), s = Math.sin(L.yaw), ns = chairSeats(), lx = ((n.chair * 7 + k) % ns - (ns - 1) / 2) * 0.6; n.x = _q.x + c * lx + s * 0.12; n.z = _q.z - s * lx + c * 0.12; n.y = _q.y - 2.3; n.show = 'sit'; }
+      else if (L.type === 'chair') { const ns = chairSeats(), lx = ((n.chair * 7 + k) % ns - (ns - 1) / 2) * 0.6; swungSeat(L, chairSwing(L, n.chair, u, time), _q, lx, -2.3, 0.12, n); n.show = 'sit'; }   // T12 : avec le balancement du siège
       else { n.x = _q.x; n.z = _q.z; n.y = _q.y; n.show = 'none'; }
     }
   }

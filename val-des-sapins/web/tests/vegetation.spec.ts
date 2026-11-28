@@ -45,12 +45,12 @@ test('végétation : forêts OSM, essences, rochers, exclusions, suite de rnd in
       for (let i = 0; i < n; i++) if (Math.abs(T.x[i] - p.x) < 4 && Math.abs(T.z[i] - p.z) < 4 && Math.hypot(T.x[i] - p.x, T.z[i] - p.z) < 0.5 * T.s[i] + 1.3) { freeTree++; break; }
       for (const [x, z, rr] of rk) if (Math.abs(x - p.x) < 12 && Math.abs(z - p.z) < 12 && Math.hypot(x - p.x, z - p.z) < rr + 1.5) { freeRock++; break; }
     }
-    return { freeLines: s.FREE_LINES.length, freeN, freeTree, freeRock, terraces, n, wood, larch, clear, badTrees, badRocks: bad, rocks: Rk.x.length, onRock, rClear, bands: Rk.bands, farSpecies: T.farSpecies, farMeshes: T.farMeshes.length, chunks: chunks.size, mixed, protos: s.NEAR.protos ? s.NEAR.protos.length : 0, npc, npcN: s.npcs.length - s.PATROL.agents.length, patrolN: s.PATROL.agents.length, horizon, extra, hLarch, cover: s.cover.wood };
+    return { freeLines: s.FREE_LINES.length, freeN, freeTree, freeRock, terraces, n, wood, larch, clear, badTrees, badRocks: bad, rocks: Rk.x.length, onRock, rClear, bands: Rk.bands, farSpecies: T.farSpecies, farMeshes: T.farMeshes.length, chunks: chunks.size, mixed, protos: s.NEAR.protos ? s.NEAR.protos.length : 0, npc, npcN: s.npcs.length - s.PATROL.agents.length - s.WALK.peds.length - s.WALK.waiters.length - s.npcs.filter((n: any) => n.mode === 'spare').length, patrolN: s.PATROL.agents.length, horizon, extra, hLarch, cover: s.cover.wood };
   });
   console.log(JSON.stringify({ ...r, npc: undefined }));
   // suite du générateur partagé : PNJ et forêts lointaines de l'horizon identiques à T8a
   expect(r.npc).toEqual(RND.pnj);
-  expect(r.npcN).toBe(RND.pnjN);   // T10 : les 3 pisteurs s'ajoutent à la fin, sans tirage du générateur partagé
+  expect(r.npcN).toBe(RND.pnjN);   // T10 et T12 : pisteurs, piétons et serveurs s'ajoutent à la fin, sans tirage du générateur partagé
   expect(r.patrolN).toBe(3);
   expect(r.horizon).toBe(RND.horizon);                    // bouquets lointains d'avant T8, mêmes tirages
   // horizon : bois d'OSM débordant du secteur, et des mélèzes parmi les bouquets lointains

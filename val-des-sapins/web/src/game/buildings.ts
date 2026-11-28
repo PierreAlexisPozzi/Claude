@@ -13,7 +13,7 @@ import { LIFTS, PISTES, ZN, ZR, clearGrid, pisteHeading, rasterSeg, tunnelLocal,
 import { MAX_ANISO, scene } from './render';
 import { CELL, HALF, VN, gridH, heights, mulberry32, obstacles, rnd } from './terrain';
 
-export let VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID;
+export let DECKS, VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID;
 
 
 export function makeFacade(kind) {
@@ -856,9 +856,9 @@ export function buildDeck(cx, cz, rot, W, D, y, seed, flush = false, maxFolk = I
     if (r() < 0.72) folk.push({ u, v: vz + 0.1, yaw: 0, pose: 'lounge' });
   }
   // tables with chairs, parasols
-  const nT = Math.max(2, Math.floor(W / 6));
+  const nT = Math.max(2, Math.floor(W / 6)), tablesUV = [];
   for (let k = 0; k < nT; k++) {
-    const u = -W / 2 + 2.5 + k * (W - 5) / Math.max(1, nT - 1), v = -0.6 + (r() - 0.5) * 0.8;
+    const u = -W / 2 + 2.5 + k * (W - 5) / Math.max(1, nT - 1), v = -0.6 + (r() - 0.5) * 0.8; tablesUV.push([u, v]);
     const top = new THREE.CylinderGeometry(0.45, 0.45, 0.05, 12); top.translate(u, y + 0.74, v); parts.push({ g: top, c: '#efe9de' });
     boxP(parts, 0.07, 0.72, 0.07, u, y + 0.36, v, '#2b2b2b');
     for (const a of [0, Math.PI]) {
@@ -896,12 +896,15 @@ export function buildDeck(cx, cz, rot, W, D, y, seed, flush = false, maxFolk = I
   const m = new THREE.Mesh(mergeParts(parts), lambertVC()); m.castShadow = true; m.receiveShadow = true; grp.add(m); grp.userData.kind = 'terrace'; grp.userData.W = W; grp.userData.D = D; grp.userData.merge = true; scene.add(grp);   // T5 ter : planchers fusionnés au démarrage (batch.ts)   // repère pour les prototypes (T3)
   const DR = ['mug', 'beer', 'wine', 'mug', 'beer'];
   let nf = 0;
+  const seated = [];   // T12 : clients réellement placés (repère de la terrasse), pour le trajet du serveur
   for (const f of folk) {
     if (TERRACE_FOLK.length >= (IS_TOUCH ? 70 : 150) || nf++ >= maxFolk) break;   // T5 ter : plus de terrasses, clientèle plafonnée
     const [x, z] = at(f.u, f.v);
     TERRACE_FOLK.push({ x, z, y, yaw: rot + f.yaw, pose: f.pose, prop: f.pose === 'fries' ? 'fries' : r() < 0.85 ? DR[Math.floor(r() * DR.length)] : null,
       jacket: JACKETS[Math.floor(r() * JACKETS.length)], fem: r() < 0.5, gear: r() < 0.75 ? 'beanie' : 'helmet', swing: r() * 20 });
+    seated.push([f.u, f.v]);
   }
+  if (seated.length) DECKS.push({ cx, cz, rot, W, D, y, bar: bx, tables: tablesUV, folk: seated });   // T12 : service en terrasse
   // skis and boards planted in the snow in front of the steps
   for (let k = 0; k < 3; k++) { const [x, z] = at((k - 1) * 2.2 + (r() - 0.5), D / 2 + 3.2 + r()); if (zoneAt(x, z) < 0 || true) furnitureAt('skistand', x, z, rot); }
 }
@@ -1028,5 +1031,5 @@ CUR_PAL = null;
    the bar or the parapet, with a mulled wine, a beer, a glass of red or a cone of chips. */
 TERRACE_FOLK = [];
 CUR_FLOOR = null;
-TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = [];
+DECKS = []; TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = [];
 }

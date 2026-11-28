@@ -1302,5 +1302,23 @@
   "title": "Poste de secours, sommet du Bécoin (T10)",
   "kind": "scene",
   "scene": "poste"
+ },
+ {
+  "id": "pietons-skis-epaule",
+  "title": "Piéton du village, skis sur l'épaule (T12)",
+  "kind": "scene",
+  "scene": "pietons"
+ },
+ {
+  "id": "serveur-terrasse",
+  "title": "Serveur en terrasse, plateau à la main (T12)",
+  "kind": "scene",
+  "scene": "serveur"
+ },
+ {
+  "id": "file-attente",
+  "title": "File d'attente au pied d'un télésiège (T12)",
+  "kind": "scene",
+  "scene": "file"
  }
 ]

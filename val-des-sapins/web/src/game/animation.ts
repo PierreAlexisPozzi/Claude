@@ -7,6 +7,7 @@ import { V3, clamp, lerp, smoothstep, wrapPi } from './core';
 import { trickTimer } from './hud';
 import { CLOTH_T, FACE_EVT, animateFace, playerHuman, playerHumanSync, skier, skierFTime, skierFlutter, skierShade, skierTint } from './humans';
 import { chairSeats } from './npcs';
+import { chairSwing } from './lifts';
 import { tunnelLocal } from './pistes';
 import { P, _f, _l, _n, _t, groundBasis, input, steerIn } from './player';
 import { H } from './terrain';
@@ -163,8 +164,9 @@ export function updateSkier(dt, time) {
       T.pelH = 0.47; T.pelZ = -0.42; T.pelPitch = -0.15; T.spPitch = -0.08; T.headP = 0.05;
       T.fL.z = T.fR.z = 0.04; T.fL.pitch = T.fR.pitch = 0.25;
       for (const a of [T.aL, T.aR]) { a.p = -0.95; a.e = -0.55; a.o = 0.18; a.pole = 1.2; }
+      const sw = chairSwing(L, 7, P.liftS, time); _q3.setFromAxisAngle(AX_X, sw); _quat.multiply(_q3);   // T12 : le siège se balance, le joueur avec
       _rootP.set(chairSeats() === 6 ? 0.3 : 0, -2.32 + 0.47, 0.12 + 0.42).applyQuaternion(_quat).add(_t);
-      L.own.position.copy(_t); L.own.rotation.set(0, L.yaw, 0);
+      L.own.position.copy(_t); L.own.rotation.set(sw, L.yaw, 0, 'YXZ');
     } else if (L.type === 'tbar') {
       const gh = H(_t.x, _t.z);
       _rootP.set(_t.x, gh + 0.95, _t.z);
