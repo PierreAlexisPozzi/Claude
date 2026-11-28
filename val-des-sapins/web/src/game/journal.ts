@@ -3,7 +3,7 @@
 
 import { $, IS_TOUCH, fmt } from './core';
 import { trackerDetail } from './hud';
-import { MISSIONS, advanceMission, failMission, missionById, missionStep, startMission } from './missions';
+import { CHAIN, MISSIONS, advanceMission, failMission, missionById, missionStep, offerFor, startMission } from './missions';
 import { person } from './people';
 import { P, input, queued } from './player';
 import { DEFIS, RIDER, RIDER_LEVELS, TIERS, chronoPistes, fmtTime, fmtUnit, levelName, levelProgress, medalTimes, riderLevel } from './progression';
@@ -18,7 +18,7 @@ export function __set_jnlTab(v) { return (jnlTab = v); }
 export function openDialog(d) {
   dlgWho = d;
   for (const k in input) input[k] = false; queued.clear(); P.vel.set(0, 0, 0); if (IS_TOUCH) touchRelease();
-  const lvl = riderLevel(), a = RIDER.active, s = missionStep(), m = MISSIONS.find(q => q.giver === d.id);
+  const lvl = riderLevel(), a = RIDER.active, s = missionStep(), m = offerFor(d.id);   // T14 : la suite de la chaîne une fois la première réussie
   let text = d.idle, rew = '', acts = [['Au revoir', closeDialog]];
   if (s && s.do === 'talk' && s.npc === d.id) { text = s.say; acts = [['Continuer', () => { closeDialog(); advanceMission(' '); }]]; }
   else if (m && RIDER.missions[m.id] === 'done') text = 'Merci encore pour « ' + m.title + ' ». ' + d.idle;
@@ -50,8 +50,9 @@ export function renderJournal() {
   if (jnlTab === 'missions') {
     const a = RIDER.active; let h = '';
     if (a) { const m = missionById(a.id), s = missionStep(); h += '<div class="mcard act"><div class="mh"><b>' + esc(m.title) + '</b><span class="chip go">En cours</span></div><p>' + esc(s.text) + '</p><p class="sub">' + esc(trackerDetail()) + '</p></div>'; }
-    for (const m of MISSIONS) {
+    for (const m of [...MISSIONS, ...CHAIN]) {   // T14 : suites des chaînes à la suite
       if (a && a.id === m.id) continue;
+      if (m.after && RIDER.missions[m.after] !== 'done' && !RIDER.missions[m.id]) { h += '<div class="mcard"><div class="mh"><b>' + esc(m.title) + '</b><span class="chip lk">Suite</span></div><p class="sub">Après « ' + esc(missionById(m.after).title) + ' »</p></div>'; continue; }
       const st = RIDER.missions[m.id], g = person(m.giver), locked = lvl < m.lvl;
       const chip = st === 'done' ? '<span class="chip ok">Terminée</span>' : locked ? '<span class="chip lk">Niveau ' + m.lvl + '</span>' : st === 'failed' ? '<span class="chip off">À retenter</span>' : '<span class="chip">Disponible</span>';
       h += '<div class="mcard' + (st === 'done' ? ' done' : '') + '"><div class="mh"><b>' + esc(m.title) + '</b>' + chip + '</div><p class="sub">' + esc(g.name) + ' · ' + esc(g.role) + ' · +' + m.xp + ' XP · +' + REWARDS.mission + ' €' + (m.time ? ' · chrono ' + fmtTime(m.time) : '') + '</p></div>';

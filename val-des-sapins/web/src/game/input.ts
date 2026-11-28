@@ -6,6 +6,7 @@ import { sfx } from './audio';
 import { __set_camMode, camMode } from './camera';
 import { $ } from './core';
 import { __set_jnlTab, dlgActs, dlgOpen, jnlOpen, jnlTab, renderJournal, toggleJournal } from './journal';
+import { phoneOpen } from './phone';
 import { cycleQuality, startGame } from './loop';
 import { mapOpen, toggleMap } from './maps';
 import { input, queued } from './player';
@@ -48,6 +49,7 @@ window.addEventListener('keydown', e => {
     case 'c': __set_camMode((camMode + 1) % 3); break;
     case 'm': toggleMap(); break;
     case 'j': toggleJournal(); break;
+    case 'p': phoneOpen(); break;   // T14 : téléphone
     case 'Escape': if (PHOTO.open) togglePhoto(false); else if (mapOpen) toggleMap(false); break;
     case 'p': togglePhoto(); break;   // T7 : mode photo
     case 'h': helpTouched = true; toggleHelp(); break;

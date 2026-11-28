@@ -90,6 +90,10 @@ async function survey(page: Page, target: Target, size: (typeof SIZES)[number]) 
     // T10 : vigilance des pisteurs (trois flocons) affichée en jeu
     await page.evaluate(() => (window as any).__ski.infraction(3.2, 'Contrôle du HUD')); await settle();
     shots['vigilance'] = await measure(page);
+    // T14 : téléphone sur les plaques du HUD (mission échouée, proposition de relance), avec la vigilance affichée
+    await page.evaluate(() => { const s = (window as any).__ski; s.talk('lucie'); s.dlgChoose(0); s.failMission('Contrôle du HUD'); }); await settle();
+    shots['téléphone'] = await measure(page);
+    await page.evaluate(() => (window as any).__ski.phoneOpen(false)); await settle();
   }
   // T7 : mode photo (absent de game.html) : le panneau tient dans l'écran
   if (target === 'web') {

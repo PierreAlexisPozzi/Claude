@@ -222,6 +222,7 @@ export function stackHud() {
     return r;
   };
   const tr = push($('track'), placed); if (tr) placed.push(tr);
+  const ph = push($('phone'), placed); if (ph) placed.push(ph);   // T14 : téléphone sous le suivi de mission
   document.body.classList.toggle('busy', !!tr && placed.length > 1);   // phones then keep a single toast
   tb.style.visibility = '';
   let tbr = null;

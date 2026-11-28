@@ -13,18 +13,39 @@ import { RIDER, addXP, fmtTime, medalTimes, riderLevel, saveRider } from './prog
 import { SMALL_LAYER, camera, scene } from './render';
 import { H } from './terrain';
 import { PLAGNE } from './world-data';
+import { phoneDone, phoneMsg } from './phone';
 
-export let PLACES, PLACE_NAMES, MISSIONS, missionById, ITEMS, beam;
+export let PLACES, PLACE_NAMES, MISSIONS, CHAIN, missionById, ITEMS, beam;
 
 
 export function villagePoint(prefix) { const v = villageLabels.find(q => q.name.startsWith(prefix)); return [v.x, v.z]; }
 
 export function missionStep() { const a = RIDER.active; if (!a) return null; const m = missionById(a.id); return m && m.steps[a.step]; }
 
-export function startMission(m) {
-  RIDER.active = { id: m.id, step: 0, time: m.time || 0, got: [], visited: [], count: 0, carve: 0 };
-  RIDER.missions[m.id] = 'active'; enterStep(); saveRider();
-  toast('Mission · ' + m.title, m.steps[0].text + (m.time ? ' · ' + fmtTime(m.time) : ''), 'go');
+export function startMission(m, step = 0) {   // T14 : step > 0 = relance à l'étape ratée
+  RIDER.active = { id: m.id, step, time: m.time || 0, got: [], visited: [], count: 0, carve: 0 };
+  RIDER.missions[m.id] = 'active'; RIDER.retry = null; enterStep(); saveRider();
+  phoneDone((q) => q.mission === m.id);
+  toast((step ? 'Nouvel essai · ' : 'Mission · ') + m.title, m.steps[step].text + (m.time ? ' · ' + fmtTime(m.time) : ''), 'go');
+}
+
+/** T14 : mission proposée par un commerçant : la sienne, puis la suite de la chaîne une fois la première réussie */
+export function offerFor(id) {
+  const base = MISSIONS.find(q => q.giver === id);
+  if (base && RIDER.missions[base.id] !== 'done') return base;
+  return CHAIN.find(q => q.giver === id && RIDER.missions[q.after] === 'done' && RIDER.missions[q.id] !== 'done') || base;
+}
+/** T14 : accepter depuis le téléphone (pas de mission en cours, niveau suffisant) */
+export function acceptFromPhone(m) {
+  if (RIDER.active) { toast('Téléphone', 'Termine d\'abord « ' + missionById(RIDER.active.id).title + ' »', 'off'); return false; }
+  if (riderLevel() < m.lvl) return false;
+  startMission(m); return true;
+}
+/** T14 : relance après un échec, à l'étape ratée, temps remis au plein */
+export function retryMission() {
+  const r = RIDER.retry; if (!r || RIDER.active) return false;
+  const m = missionById(r.id); if (!m) return false;
+  startMission(m, Math.min(r.step, m.steps.length - 1)); return true;
 }
 
 export function enterStep() {
@@ -53,14 +74,20 @@ export function finishMission(m) {
   addXP(m.xp); saveRider(); updateMarkers(); refreshTracker();
   setTimeout(() => toast('Mission accomplie · ' + m.title, (m.done ? m.done + ' · ' : '') + '+' + m.xp + ' XP', 'tier2'), 400);
   sfx.chime && sfx.chime(2);
+  // T14 : mission en chaîne : le commerçant suivant appelle sur le téléphone
+  const nx = CHAIN.find(q => q.after === m.id);
+  if (nx && RIDER.missions[nx.id] !== 'done') { const g = person(nx.giver); phoneMsg(g.name + ' · ' + g.role, nx.call, [['Accepter', () => acceptFromPhone(nx)]]).mission = nx.id; }
 }
 
 export function failMission(why) {
   const a = RIDER.active; if (!a) return; const m = missionById(a.id);
   if (missionStep() && missionStep().do === 'collect') clearItems();
   for (const s of m.steps) if (s.follow) person(s.follow).n.follow = false;
-  RIDER.missions[m.id] = 'failed'; RIDER.active = null; saveRider(); updateMarkers(); refreshTracker(); FACE_EVT.sad = 4;   // T8 : le skieur est déçu
-  toast('Mission échouée · ' + m.title, why + ' · retourne voir ' + person(m.giver).name + ' pour réessayer', 'off');
+  RIDER.missions[m.id] = 'failed'; RIDER.retry = { id: m.id, step: a.step }; RIDER.active = null; saveRider(); updateMarkers(); refreshTracker(); FACE_EVT.sad = 4;   // T8 : le skieur est déçu
+  toast('Mission échouée · ' + m.title, why + ' · retourne voir ' + person(m.giver).name + ' ou réessaie depuis le téléphone', 'off');
+  // T14 : relance depuis le téléphone, à l'étape ratée
+  const g = person(m.giver), msg = { from: g.name + ' · ' + g.role, text: why + '. On recommence « ' + m.title + ' »' + (m.steps.length > 1 && a.step > 0 ? ' à l\'étape ' + (a.step + 1) + ' sur ' + m.steps.length : '') + ' ?' };
+  phoneMsg(msg.from, msg.text, [['Réessayer', () => retryMission()]]).mission = m.id;
 }
 
 export function missionTimedBreak(how) { const a = RIDER.active; if (a && missionById(a.id).time) failMission('Interdit d\'utiliser ' + how + ' pendant une livraison'); }
@@ -134,7 +161,7 @@ export function updateMarkers() {
   for (const d of PEOPLE) {
     let k = '';
     if (s && s.do === 'talk' && s.npc === d.id) k = '?';
-    else if (!a) { const m = MISSIONS.find(q => q.giver === d.id && RIDER.missions[q.id] !== 'done'); if (m) k = lvl >= m.lvl ? '!' : '·'; }
+    else if (!a) { const m = offerFor(d.id); if (m && RIDER.missions[m.id] !== 'done') k = lvl >= m.lvl ? '!' : '·'; }   // T14 : suites des chaînes comprises
     d.markKind = k;
     if (d.mark) { d.mark.visible = !!k && !d.hidden; if (k) d.mark.material.map = markerTex(k); d.mark.material.needsUpdate = true; }
   }
@@ -202,6 +229,23 @@ MISSIONS = [
     intro: 'Je shoote pour le magazine de la station. Envoie-moi une figure d\'au moins 1,2 seconde de vol, à moins de 70 m de mon objectif.',
     steps: [{ do: 'tricks', zone: 'chloe', minAir: 1.2, n: 1, text: 'Une figure de 1,2 s de vol près de Chloé' }], done: 'Chloé : « Dans la boîte ! Elle fera la couverture. »' },
 ];
+/* T14 : missions en chaîne : la suite est proposée (au comptoir et par téléphone) une fois la première réussie */
+CHAIN = [
+  { id: 'ravito2', after: 'ravito', giver: 'marco', title: 'Livraison du soir', lvl: 1, xp: 400, time: 600,
+    call: 'Le chef du Belvédère rappelle : il lui faut la tomme d\'Henri avant le service du soir. Tu t\'en charges ?',
+    intro: 'Le chef du Belvédère a encore besoin de nous : passe prendre la tomme chez Henri, puis livre-la avant le service du soir. 10 minutes.',
+    steps: [{ do: 'talk', npc: 'henri', text: 'Prendre la tomme chez Henri', say: 'Voilà la tomme. File, le chef ne plaisante pas avec l\'heure !' },
+            { do: 'goto', at: 'restaurant', r: 24, text: 'Livrer le restaurant Le Belvédère', say: 'Le chef : « Parfaite pour le service de ce soir. »' }] },
+  { id: 'beaufort2', after: 'beaufort', giver: 'jeanne', title: 'Une part pour le sommet', lvl: 1, xp: 450,
+    call: 'Élodie a goûté le beaufort de Joseph… elle en voudrait une part pour le poste de secours du sommet !',
+    intro: 'Joseph a mis de côté une part de la meule pour les pisteurs. Récupère-la à l\'alpage et monte-la à Élodie, au sommet.',
+    steps: [{ do: 'talk', npc: 'joseph', text: 'Récupérer la part de beaufort chez Joseph', say: 'Pour les pisteurs, je coupe large.' },
+            { do: 'talk', npc: 'elodie', text: 'Monter la part à Élodie, au sommet', say: 'Du beaufort d\'alpage au poste de secours… la journée commence bien.' }] },
+  { id: 'couloir2', after: 'couloir', giver: 'rene', title: 'Le Couloir, en or', lvl: 2, xp: 600,
+    call: 'Joli, ton temps d\'argent. Mais le record de l\'hiver est en or : tu tentes ?',
+    intro: 'L\'argent, c\'est bien. L\'or, c\'est mieux : descends Le Couloir sous le temps d\'or.',
+    steps: [{ do: 'chrono', piste: 'Le Couloir', medal: 2, text: 'Descendre Le Couloir en temps d\'or' }], done: 'René à la radio : « Temps d\'or ! Personne ne l\'avait fait cet hiver. »' },
+];
 PLACES.granges = () => villagePoint('Les Granges');
  PLACE_NAMES.granges = 'Les Granges';
 /* La Plagne: the same people and missions, moved to the real places. The shops of the lower village are in
@@ -229,16 +273,17 @@ if (PLAGNE) {
   const RUN = { 'Retour Village': 'Loup Garou', 'Le Couloir': 'Grande Pente' };
   // timed deliveries: 1.5 x the fastest route of the test bot (runs and lifts it measured), rounded up
   const TIME = { ravito: [600, '6 minutes', '10 minutes'], croissants: [1020, '10 minutes', '17 minutes'], fondue: [300, '4 minutes', '5 minutes'] };
-  for (const m of MISSIONS) {
+  TIME.ravito2 = [900, '10 minutes', '15 minutes'];   // T14 : un arrêt chez Henri en plus du trajet de « ravito »
+  for (const m of [...MISSIONS, ...CHAIN]) {
     const tm = TIME[m.id]; if (tm) { m.time = tm[0]; m.intro = m.intro.split(tm[1]).join(tm[2]); }
-    m.title = m.id === 'couloir' ? 'La Grande Pente' : fix(m.title); m.intro = fix(m.intro); m.done = fix(m.done);
+    m.title = m.id === 'couloir' ? 'La Grande Pente' : m.id === 'couloir2' ? 'La Grande Pente, en or' : fix(m.title); m.intro = fix(m.intro); m.done = fix(m.done); if (m.call) m.call = fix(m.call);
     for (const st of m.steps) { st.text = fix(st.text); st.say = fix(st.say); if (st.piste) st.piste = RUN[st.piste] || st.piste; }
   }
   Object.assign(PLACES, { valhaut: () => villagePoint('Plagne Centre'), granges: () => villagePoint('Plagne 1800'), bellecime: () => villagePoint('Aime 2000'),
     restaurant: () => villagePoint('Plagne Villages'), sommet: () => SPAWN_LIFT().exit });
   Object.assign(PLACE_NAMES, { valhaut: 'Plagne Centre', granges: 'Plagne 1800', bellecime: 'Aime 2000', restaurant: 'Terrasse du Belvédère, Plagne Villages', sommet: 'Sommet du Bécoin' });
 }
-missionById = id => MISSIONS.find(m => m.id === id);
+missionById = id => MISSIONS.find(m => m.id === id) || CHAIN.find(m => m.id === id);
 // collectibles: sausages scattered from top to bottom of the piste, alternating sides
 ITEMS = [];
 // waypoint beam over the nearest target, and the item bob
