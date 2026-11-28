@@ -1,0 +1,65 @@
+# Mesures — tranche T10 (vigilance des pisteurs et poursuites)
+
+Rendu logiciel (SwiftShader) : temps **indicatifs**. Règles et montants : ceux du jeu (aucun règlement réel de
+station n'est repris).
+
+## Vigilance (0 à 5 flocons)
+| Infraction | Vigilance |
+|---|---|
+| Collision avec un skieur (chute) | +1,6 |
+| Passage à moins de 3 m d'un skieur au-delà de 50 km/h | +0,6 (au plus toutes les 4 s) |
+| Plus de 32 km/h dans une station (front de neige, rues) | +0,5 (toutes les 2,5 s) |
+| Motoneige à plus de 30 km/h à moins de 15 m d'un skieur | +0,5 (toutes les 2,5 s) |
+
+- **Indicateur** : 1 à 5 flocons, avec « Les pisteurs te surveillent » ou « Pisteurs à tes trousses ». Il prend la place
+  du chrono, qui descend d'un cran. Il est caché à 0 flocon, ce qui laisse les états figés du HUD intacts.
+- **Retombée** :
+  - sans poursuite, 0,04 flocon par seconde ;
+  - pendant une poursuite, rien tant que les pisteurs t'ont approché à moins de 160 m dans les 2 dernières minutes ;
+  - **caché en forêt**, 0,12 par seconde.
+- **Rien avant le départ** : le robot et le slalom, qui ne démarrent pas la partie, ne sont jamais concernés ; leurs
+  résultats restent identiques.
+
+## Poursuites
+- **Départ** : à partir de 2 flocons, 1 pisteur (2 à 3 flocons, 3 à 4 et plus) part de la gare de remontée la plus proche
+  (entre 90 et 700 m).
+- **Vitesse** : 9 à 15 m/s selon la vigilance, plus en descente, au pas de patineur en montée.
+- **Trajet** : chemin recalculé toutes les 1,2 s sur la navmesh. Les pisteurs contournent les arbres isolés et
+  n'entrent pas dans les bois ; ils attendent en lisière.
+- **Rattrapé** (à moins de 2,2 m) :
+  - amende de 20 € par flocon, prise dans le porte-monnaie sans dette (si le porte-monnaie ne suffit pas, on en reste
+    là) ;
+  - retour au **poste de secours** (cabane en bois, croix blanche sur fond rouge, près de la pisteuse Élodie) ;
+  - rappel des règles par un pisteur ;
+  - vigilance remise à zéro.
+- **Rendu** : les pisteurs sont 3 places de plus dans le squelette instancié des PNJ, avec une veste rouge et noire, sans
+  tirage du générateur partagé.
+- Aucun tirage aléatoire : tout dépend des positions et de l'horloge du jeu.
+
+## Navmesh (recast-navigation 0.44.0, MIT ; Recast & Detour, zlib)
+Construite **hors ligne** par `web/tools/navmesh.mjs` (lancé par `npm run assets`). Rapport : `review/navmesh_T10.json`.
+
+| | Valeur |
+|---|---|
+| Relief triangulé (6,25 m) | 319 418 triangles gardés, 81 990 retirés (bois, roche nue et éboulis d'OSM, bâtiments + 3 m) |
+| Réglages | voxels de 2 m × 0,5 m, pente jusqu'à 42°, tuiles de 64 voxels |
+| Résultat | 416 tuiles, 9 837 polygones |
+| Fichier | `assets/nav/navmesh.bin` : 516 Ko compressés (1,6 Mo bruts), hors manifeste |
+| Construction | 1,6 s (relief) + 2,8 s (Recast) |
+| Requête (Plagne Centre → Aime 2000) | 1,8 ms, 11 points |
+
+- Le module WASM (728 Ko, 220 Ko compressé) et la navmesh ne sont chargés qu'**à la première poursuite**. Le démarrage
+  n'est pas alourdi. En attendant, ou hors ligne sans la navmesh, les pisteurs vont droit vers le joueur et s'arrêtent
+  en lisière des bois.
+- Le relief du jeu est retouché (pistes damées, abords des bâtiments) : jusqu'à quelques mètres d'écart avec le relief
+  brut de la navmesh, absorbés par une tolérance verticale de recherche ; les pisteurs suivent le relief du jeu.
+
+## Contrôles
+- `patrol.spec` :
+  - rien avant le départ ;
+  - navmesh chargée, chemin trouvé, et un point dans un bois a son plus proche voisin navigable hors du bois ;
+  - à 2 flocons, un pisteur rattrape le joueur à l'arrêt en 43 s de jeu : amende de 40 €, porte-monnaie de 100 à 60 €,
+    retour au poste de secours, vigilance à zéro ;
+  - caché en forêt à 3 flocons : 2 pisteurs envoyés, pas de nouvelle amende, vigilance à zéro en moins d'une minute,
+    pisteurs repartis.
+- `hud.spec` : état « vigilance » (3 flocons) sans chevauchement, dans les trois formats.
