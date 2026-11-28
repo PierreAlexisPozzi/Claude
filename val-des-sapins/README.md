@@ -61,6 +61,7 @@ test (exécutions reproductibles au bit près).
 | `save` | migration localStorage → IndexedDB sans perte (niveau 7 + fantôme), persistance, reprise d'une écriture de l'ancienne version, stockage bloqué sans erreur ; T9 : schéma v1 → v2 (IndexedDB, localStorage seul, stockage bloqué) avec gains passés versés une fois, export / import (fantômes identiques à l'octet, fichiers refusés, copie de secours restaurable) |
 | `economy` | économie (T9) : gains idempotents (médaille, mission, défi, remise à zéro), achats et location, skis (réglages `SKI`), veste et bonnet, énergie sur l'horloge du jeu, forfaits (journée, saison), boutique depuis le dialogue, matériel de série identique à avant T9, aucune requête hors de l'origine |
 | `patrol` | pisteurs (T10) : rien avant le départ ; navmesh chargée, chemin trouvé, le point navigable le plus proche d'un bois est hors du bois ; à 2 flocons, un pisteur rattrape le joueur à l'arrêt : amende prise dans le porte-monnaie, retour au poste de secours, vigilance à zéro ; caché en forêt, pas rattrapé et vigilance retombée en moins d'une minute |
+| `anim` | animation du joueur (T11), avant / après sur les mêmes images : écart ski / neige (snowpark, virages, poudreuse à la profondeur voulue), jambes jamais au-delà de 99,5 %, relèvement à 90 % et geste d'épaule du planté gardés, pied levé du patineur, regard dans le virage, fin de chute sans bond |
 | `mobile` | joystick fixe en bas à gauche, schuss au joystick, bouton doré contextuel, mini-carte ronde, aucun flou d'arrière-plan |
 | `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10) |
 | `perf` | appels de dessin, triangles, temps de frame, temps jusqu'à l'état jouable à Plagne Centre, ordinateur et tactile, par préréglage ; plafonds bloquants en Moyenne (1 700 / 400) depuis T4 |
@@ -76,6 +77,20 @@ test (exécutions reproductibles au bit près).
 | `vegetation` | paysage (T8) : plus de 80 % des arbres dans les bois d'OSM, mélèzes entre 12 et 50 %, silhouette lointaine commune aux deux essences, morceaux de 350 m inchangés ; aucun arbre ni rocher sur les pistes, sous les remontées, dans les bâtiments, sur les terrasses, près des personnes, dans le snowpark ou au départ ; rochers dans la roche nue et les éboulis, barres rocheuses ; lignes hors-piste sans arbre ni rocher ; suite du générateur partagé inchangée (PNJ et bouquets lointains identiques à T8a) |
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
+
+**Tranche T11 — pieds sur le relief, bassin compensé, couches additives, transitions** (mesures : `review/mesures_T11.md`,
+planches : `review/planche_T11_*.jpg`) :
+- **IK des pieds** (joueur) : chaque ski est posé sur le relief mesuré sous sa spatule, sa semelle et son talon.
+  - Il prend la pente entre spatule et talon.
+  - Sur neige dure, il repose sur ses points hauts ; en poudreuse, la chaussure est à la profondeur voulue.
+  - La part commune aux deux pieds déplace tout le corps : l'allègement garde sa hauteur.
+  - En virage, le pire écart ski / neige passe de 9,1 à 2,0 cm.
+- **Bassin compensé** : au sommet de l'allègement, la jambe dépassait sa longueur (102,9 %, pied décroché). Elle est
+  désormais à 99,4 % au plus, et le relèvement à 90 % est gardé.
+- **Couche « regard »** : la tête tourne vers l'intérieur du virage, au-delà de 4 m/s.
+- **Transitions** : fin de chute, sortie de remontée, réception. L'écart du corps s'efface en ~0,3 s, sans bond : en fin
+  de chute, le corps sautait de 55 cm en une image.
+- La simulation ne change pas : robot et slalom identiques.
 
 **Tranche T10 — vigilance des pisteurs et poursuites** (mesures : `review/mesures_T10.md`, planches : `review/planche_T10_*.jpg`) :
 - **Vigilance de 0 à 5 flocons**. Elle monte avec les écarts de conduite :
