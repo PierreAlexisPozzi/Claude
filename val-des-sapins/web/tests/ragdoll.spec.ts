@@ -20,6 +20,7 @@ test('ragdoll : chute scriptée, articulations, sol, simulation inchangée, rel�
   expect(rapier.length).toBe(0);
   const r = await page.evaluate(async () => {
     const s = (window as any).__ski, A = s.RAG;
+    A.probe = true;   // mesures du ragdoll (coupées en jeu)
     const q = s.PISTES.filter((x: any) => x.real && x.lvl === 'bleue' && x.samples && x.samples.length > 80)[0], c = q.samples[Math.floor(q.samples.length * 0.4)], d = q.samples[Math.floor(q.samples.length * 0.4) + 4];
     const hd = Math.atan2(d.x - c.x, d.z - c.z);
     const go = () => { s.animReset(); s.teleport(c.x, c.z, hd); s.skierTick(1 / 60); s.camSettle(); s.clear(); s.setVel(Math.sin(hd) * 14, 0, Math.cos(hd) * 14); for (let k = 0; k < 20; k++) { s.step(2); s.skierTick(1 / 60); } };

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { P } from './player';
 import { H } from './terrain';
 
-export const RAG = { enabled: true, state: 'idle', active: false, loadMs: 0, steps: 0, world: null, parts: [], ground: null, blend: 0, saved: null, stats: null, acc: 0 };
+export const RAG = { probe: false, enabled: true, state: 'idle', active: false, loadMs: 0, steps: 0, world: null, parts: [], ground: null, blend: 0, saved: null, stats: null, acc: 0 };
 let R = null;   // module Rapier
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
 
@@ -105,14 +105,16 @@ export function ragdollDrive(S, dt) {
     }
     world.step(); RAG.acc -= 1 / 60; RAG.steps++;
   }
-  // mesures (tests)
-  const st = RAG.stats;
+  // mesures (tests seulement : RAG.probe)
+  const st = RAG.stats, probe = RAG.probe;
+  if (probe) {
   for (const p of RAG.parts) { const t = p.body.translation(), v = p.body.linvel(); st.minClear = Math.min(st.minClear, t.y - H(t.x, t.z)); st.maxSpeed = Math.max(st.maxSpeed, Math.hypot(v.x, v.y, v.z)); }
   for (const J of RAG.joints) {
     const a = bodyMat(J.a, new THREE.Matrix4()), b = bodyMat(J.b, new THREE.Matrix4()), sep = J.la.clone().applyMatrix4(a).distanceTo(J.lb.clone().applyMatrix4(b));
     if (sep > st.maxSep) { st.maxSep = sep; st.sepAt = J.name; }
   }
   { const t = pel.translation(); st.maxFollow = Math.max(st.maxFollow, Math.hypot(t.x - P.pos.x, t.z - P.pos.z)); st.endPelvis = t.y - H(t.x, t.z); st.steps = RAG.steps; }
+  }
   // squelette : racine d'après le bassin, puis chaque nœud d'après son corps (repère local = parent⁻¹ × cible)
   const set = (node, target) => { node.parent.updateWorldMatrix(true, false); _m.copy(node.parent.matrixWorld).invert().multiply(target); _m.decompose(node.position, node.quaternion, node.scale); node.updateMatrixWorld(true); };
   bodyMat(pel, _m2).multiply(RAG.rootOff).decompose(S.root.position, S.root.quaternion, S.root.scale); S.root.updateMatrixWorld(true);
@@ -120,7 +122,7 @@ export function ragdollDrive(S, dt) {
     set(p.node, bodyMat(p.body, new THREE.Matrix4()).multiply(p.off));
     if (p.foot) set(p.foot.node, bodyMat(p.body, new THREE.Matrix4()).multiply(p.foot.off));
   }
-  for (const L of S.legs) { const k = L.knee.rotation.x; st.kneeMin = Math.min(st.kneeMin, k); st.kneeMax = Math.max(st.kneeMax, k); }
+  if (probe) for (const L of S.legs) { const k = L.knee.rotation.x; st.kneeMin = Math.min(st.kneeMin, k); st.kneeMax = Math.max(st.kneeMax, k); }
 }
 
 /** Fin de chute : on garde la pose des membres pour le relèvement, on libère le monde physique. */
