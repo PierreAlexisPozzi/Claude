@@ -241,3 +241,13 @@ Demandé : retravailler les gares des télésièges et télécabines, **le Color
 - **Robot : 113/115 pistes, 17 chutes, 17/17 remontées, identique à `game.html`** (il vérifie l'arrivée au nouveau point
   de sortie du joueur ; la longueur des lignes est inchangée).
 - `ragdoll` à graine fixe : bassin à 0,17 m en fin de chute.
+
+## Vues et planches (T15b + T15c)
+- Vues sur la version finale (`review/vues/T15c/`) : Plagne Centre à l'aube, au crépuscule et de nuit, piste éclairée,
+  hors-piste à la frontale, gares (Colorado aval et amont, Bécoin, Golf, Télémétro), arrivées du Colorado et de la
+  Bergerie. « Avant » des gares et des arrivées : version T15b (`review/vues/T15c-avant/`).
+- **Garde de jour**, lampadaires masqués (`review/vues/T15c-sans-lampes/`), contre T15a : vue à mi-distance, écart
+  moyen 0,003/255 ; vue d'ensemble, 0,16/255. Les écarts ne viennent que d'une gare et des sièges abaissés le long des
+  lignes (vérifié sur l'image des écarts) : le relief et le ciel rendent comme avant le jour.
+- Planches : `planche_T15b_nuit.jpg` (T15a / T15b–c, crépuscule et nuit), `planche_T15b_pistes.jpg` (piste éclairée,
+  frontale), `planche_T15c_gares.jpg` et `planche_T15c_sorties.jpg` (T15b / T15c).
