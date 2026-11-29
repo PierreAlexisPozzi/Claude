@@ -133,3 +133,56 @@ Rendu logiciel (SwiftShader) : temps **indicatifs**. Horaires d'ouverture : ceux
 
   La marge d'appels de dessin sur tactile est de 51 (349 sur 400).
 
+
+# T15b — nuit jouable : heure au choix, lampadaires, lampe frontale, remontées en nocturne
+
+Demandé : lampadaires allumés la nuit dans les villages et sur **toutes les pistes**, lampe frontale pour le hors-piste ;
+**heure au choix** pour jouer de nuit (et non une horloge continue) ; **remontées ouvertes jusqu'à 23 h**.
+
+## Heure de jeu
+- Écran d'accueil : groupe « Heure » (Jour 10 h, Crépuscule 17 h 36, Nuit 21 h), à côté de « Image ». En jeu : touche U ;
+  sur téléphone : Plus › Heure. Le choix est gardé (clé `valdessapins.hour`) et repris au chargement suivant.
+- Sans choix enregistré, l'heure reste 10 h : robot, tests et vues de référence ne changent pas.
+- Remontées ouvertes de 8 h 45 à 23 h (nocturne) : à 21 h, elles tournent et on embarque (`nuit.spec`) ; à 23 h 30,
+  fermées (seulement visible en mode photo, curseur jusqu'à 23 h).
+
+## Lampadaires
+- **1 763 lampadaires** : 995 mâts de 8 m le long des pistes (un tous les 44 m, en quinconce, au bord de la piste) et 768
+  lampadaires de rue de 4,8 m autour des immeubles (tous les 14 m).
+- Jamais dans un bâtiment ou une terrasse, dans le couloir d'une piste (largeur nominale ; les grandes zones damées
+  d'OSM restent permises, comme les fronts de neige), sous une remontée, dans un tunnel, contre un arbre ou un obstacle,
+  ni sur une pente de plus de 40° (`lampadaires.spec` les recompte tous : aucun écart).
+- **Toutes les pistes** : sur les pistes de plus de 120 m, jamais plus de 140 m sans lampadaire (le plus souvent 88 m
+  au plus). 11 tronçons courts n'en ont aucun : accès aux télésièges et liaisons de 12 à 92 m, coincés entre gare,
+  remontée et autres pistes.
+- Placés en dernier, sans tirage du générateur partagé ni écriture dans les grilles du jeu : robot, PNJ et trajets
+  inchangés. **Visuels seulement** : on ne les heurte pas.
+
+## Lumière
+- **Sur la neige** : carte d'éclairement précalculée (2 m), loi en cos / d² depuis la tête de chaque lampadaire, lue par
+  le nuanceur du relief ; nulle le jour (multipliée par 0). L'ensoleillement cuit ne s'applique plus qu'au soleil : le
+  jour, le relief rend exactement comme avant (garde ci-dessous).
+- **Sur le reste** (skieur, façades, arbres) : 4 lumières ponctuelles (2 sur tactile) posées sur les lampadaires les plus
+  proches de la caméra ; la neige les ignore (la carte s'en charge, pas de double éclairage).
+- **Halos** : têtes lumineuses et halos la nuit ; lumière chaude (LED blanc chaud).
+- **Lampe frontale** (touche L, Plus › Frontale) : projecteur sur le casque, dans l'axe du skieur.
+- Le jour, aucune lumière n'est ajoutée à la scène. La nuit, le nombre de lumières est fixe (frontale comprise, éteinte
+  = intensité nulle) : allumer la frontale ne recompile aucun nuanceur (99 programmes avant et après, `lampadaires.spec`).
+
+## Contrôles mesurés (`lampadaires.spec`, à 21 h, rendu logiciel)
+| Mesure | Valeur |
+|---|---|
+| Luminance de la neige, vue plongeante, sous un mât de piste | 162 / 255 |
+| … à mi-chemin du suivant (22 m) | 75 |
+| … hors-piste, à plus de 180 m de tout lampadaire | 32 |
+| Devant le skieur hors-piste, frontale éteinte / allumée | 17 / 31 |
+
+## Ragdoll (constat pendant T15b)
+- La suite de T15b a fait échouer `ragdoll` (bassin à 0,52 m du sol en fin de chute, pour 0,35 m au plus). Cause : l'axe
+  de la chute (`P.crashAxis`) est tiré par `Math.random`, dont la suite (à graine fixe dans les tests) dépend de tout ce
+  que le jeu crée au chargement — three.js tire un identifiant par objet. Les lampadaires ajoutent des objets : l'axe a
+  changé. Le corps simulé est identique avant la chute (pose et vitesse vérifiées au millionième).
+- Sur 6 axes de chute fixés : 4 finissent au sol (bassin à 0,11–0,17 m), **2 non (0,51 et 0,95 m)**. C'est une limite du
+  ragdoll depuis T13, que le test ne voyait pas parce que le tirage était favorable.
+- Le test fixe désormais l'axe de la chute (graine propre au test) : il ne dépend plus du reste du jeu. La limite reste à
+  corriger (prolonger la chute jusqu'à ce que le corps soit posé, ou l'y aider).

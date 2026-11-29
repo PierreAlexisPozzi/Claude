@@ -63,9 +63,12 @@ test (exécutions reproductibles au bit près).
 | `patrol` | pisteurs (T10) : rien avant le départ ; navmesh chargée, chemin trouvé, le point navigable le plus proche d'un bois est hors du bois ; à 2 flocons, un pisteur rattrape le joueur à l'arrêt : amende prise dans le porte-monnaie, retour au poste de secours, vigilance à zéro ; caché en forêt, pas rattrapé et vigilance retombée en moins d'une minute |
 | `anim` | animation du joueur (T11), avant / après sur les mêmes images : écart ski / neige (snowpark, virages, poudreuse à la profondeur voulue), jambes jamais au-delà de 99,5 %, relèvement à 90 % et geste d'épaule du planté gardés, pied levé du patineur, regard dans le virage, fin de chute sans bond |
 | `trajets` | marche (T12) : files d'attente dans l'ordre d'arrivée et espacées, piétons jamais dans une zone interdite ni contre quelqu'un, chacun arrive à une porte ; serveurs sur leur terrasse, loin des clients, qui servent ; sièges balancés bornés, passagers à leur place |
-| `ragdoll` | chute scriptée (T13) : Rapier chargé à la première chute seulement, articulations tenues, genoux dans leurs limites, sans explosion, corps posé au sol près du skieur simulé ; glissade identique avec ou sans ragdoll ; relèvement sans bond |
+| `ragdoll` | chute scriptée (T13) : Rapier chargé à la première chute seulement, articulations tenues, genoux dans leurs limites, sans explosion, corps posé au sol près du skieur simulé ; glissade identique avec ou sans ragdoll ; relèvement sans bond ; T15b : axe de la chute à graine fixe (le tirage dépendait de tout ce que le jeu crée au chargement) |
 | `telephone` | missions en chaîne (T14) : appel du commerçant, acceptation au téléphone, échec puis relance à l'étape ratée (temps remis au plein), relance reproposée après rechargement, suites annoncées au carnet |
-| `nuit` | crépuscule et nuit (T15a) : jour inchangé à 10 h (ambiance, brume, fond), poids de crépuscule et de nuit, ambiance de clair de lune, ciel de nuit non noir, nuanceur du ciel compilé sans erreur ; remontées arrêtées et embarquement refusé hors horaires ; appels de dessin la nuit |
+| `nuit` | crépuscule et nuit (T15a) : jour inchangé à 10 h (ambiance, brume, fond), poids de crépuscule et de nuit, ambiance de clair de lune, ciel de nuit non noir, nuanceur du ciel compilé sans erreur ; T15b : remontées en nocturne à 21 h, arrêtées et embarquement refusé à 23 h 30 ; appels de dessin la nuit |
+| `lampadaires` | lampadaires (T15b) : aucun mât dans un bâtiment, une piste, sous une remontée, dans un tunnel ou contre un arbre ; écart le long des pistes ; éteints et sans lumière ajoutée le jour ; à 21 h, neige plus claire sous un mât qu'à mi-chemin et qu'en hors-piste (mesuré sur l'image), frontale qui éclaire, aucun nuanceur recompilé, nombre de lumières fixe ; coût et nuanceurs dans chaque préréglage |
+| `gares` | gares (T15c) : style par appareil (Colorado, pinces fixes, télécabines) ; assise à 0,3–0,9 m du quai à l'embarquement et au débarquement, jamais sous la neige le long du raccord |
+| `sorties` | sorties (T15c) : après une vraie montée, joueur au point d'arrivée, gare hors de l'axe de la caméra, une sortie devant, bandeau des sorties avec flèches |
 | `mobile` | joystick fixe en bas à gauche, schuss au joystick, bouton doré contextuel, mini-carte ronde, aucun flou d'arrière-plan |
 | `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10), téléphone (T14) |
 | `perf` | appels de dessin, triangles, temps de frame, temps jusqu'à l'état jouable à Plagne Centre, ordinateur et tactile, par préréglage ; plafonds bloquants en Moyenne (1 700 / 400) depuis T4 |
@@ -82,15 +85,31 @@ test (exécutions reproductibles au bit près).
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
 
+**Tranche T15, deuxième partie — nuit jouable, gares et sorties des remontées** (mesures : `review/mesures_T15.md`,
+planches : `review/planche_T15b_*.jpg`, `review/planche_T15c_*.jpg`) :
+- **Heure au choix** : Jour (10 h), Crépuscule (17 h 36) ou Nuit (21 h), sur l'écran d'accueil (groupe « Heure »), touche
+  U en jeu, Plus › Heure sur téléphone ; le choix est gardé. Sans choix, 10 h (robot et tests inchangés).
+- **Remontées en nocturne** jusqu'à 23 h (8 h 45 – 23 h).
+- **Lampadaires** : 1 763, sur toutes les pistes (mâts de 8 m tous les 44 m, en quinconce) et autour des immeubles
+  (lampadaires de rue tous les 14 m), allumés la nuit : halos, lumière chaude sur la neige (carte d'éclairement
+  précalculée), lumières ponctuelles sur les plus proches pour le skieur et les façades. Visuels seulement.
+- **Lampe frontale** : touche L (Plus › Frontale sur téléphone), pour le hors-piste.
+- **Gares** : le télésiège du **Colorado** d'après les photos du reportage de remontees-mecaniques.net (gares Omega à
+  couverture basse, bande rouge, massif de béton, capot de motorisation en aval) ; autres télésièges débrayables, télésièges
+  à pinces fixes (Golf, Boulevard) et télécabines retravaillés de façon générique. Sièges et cabines au niveau du quai en
+  gare (ils étaient à plus de 4 m du sol).
+- **Sortie des télésièges et télécabines** : on arrive à l'écart de la gare, tourné vers les pistes à prendre, que le
+  bandeau d'arrivée liste avec leur direction (← ↖ ↑ ↗ →).
+- **Limites** : lampadaires sans collision ; ragdoll pas toujours posé au sol en fin de chute (2 axes de chute sur 6,
+  limite T13 révélée par T15b) ; gares autres que le Colorado sans photos de référence.
+
 **Tranche T15, première partie — crépuscule, nuit, remontées fermées** (mesures : `review/mesures_T15.md`, planches :
 `review/planche_T15_*.jpg`) :
 - **Selon l'heure du soleil** : ciel de crépuscule (lueur du couchant) et de nuit (bleu nuit, étoiles), ambiance de clair
   de lune, brume bleu nuit. De jour, rien ne change (valeurs exactes à 10 h).
-- **Remontées** ouvertes de 8 h 45 à 17 h (horaires du jeu) ; fermées, elles s'arrêtent et refusent l'embarquement.
-- **Où le voir** : en jouant, l'heure reste 10 h. Le **mode photo** (P, ou Plus puis Photo sur téléphone) règle
-  l'heure de 5 h à 23 h (8 h à 18 h avant) : aube, crépuscule et nuit. Le mode photo fige le monde ; les remontées
-  fermées ne se verront qu'avec l'horloge continue.
-- **À venir (T15b)** : la journée qui avance en jouant, la météo, les lampadaires.
+- **Remontées** ouvertes de 8 h 45 à 17 h (23 h depuis T15b) ; fermées, elles s'arrêtent et refusent l'embarquement.
+- **Où le voir** : le **mode photo** (P, ou Plus puis Photo sur téléphone) règle l'heure de 5 h à 23 h (8 h à 18 h
+  avant) ; depuis T15b, on joue aussi de nuit (heure au choix).
 - **Limites** : sur téléphone, les immeubles éloignés restent sombres la nuit (déjà le cas avant T15a, cause non
   isolée) ; les PNJ ne tiennent pas compte de la fermeture des remontées (sans effet tant que l'heure ne tourne pas).
 

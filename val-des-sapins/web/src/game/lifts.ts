@@ -115,8 +115,9 @@ export function buildLiftMeshes(L) {
   if (!L.own) { L.own = new THREE.Mesh(dgeo, lambertVC()); L.own.castShadow = true; }
   L.own.visible = false; scene.add(L.own);
   // stations, assembled piece by piece
+  planDrops(L);   // T15c
   for (const [p, isTop] of [[L.B, false], [L.T, true]]) {
-    const g = gridH(p.x, p.z), cableY = (isTop ? L.up.pts[L.up.pts.length - 1] : L.up.pts[0]).y;
+    const g = gridH(p.x, p.z), cableY = (isTop ? L.up.pts[L.up.pts.length - 1] : L.up.pts[0]).y - (isTop ? profAt(L.profT, 0) : profAt(L.profB, 0));
     const grp = stationAssembly(L, isTop, cableY - g, { x: p.x, z: p.z, g }).toGroup(30);
     grp.position.set(p.x, g, p.z); grp.rotation.y = L.yaw; POOLS.fixed.add(grp);   // réserve partagée (batch.ts)
   }
@@ -171,6 +172,34 @@ export function swungSeat(L, sw, at, lat, y, f, out) {
   out.x = at.x + c * lat + s * ff; out.z = at.z - s * lat + c * ff; out.y = at.y + yy; return out;
 }
 
+/** T15c : abaissement des sièges et cabines aux gares. Le câble reste à la hauteur de la ligne (même tracé, même durée
+ *  de trajet) ; près des gares, les véhicules descendent pour que l'assise soit à ~0,5 m du quai (plancher des cabines à
+ *  ~0,35 m). Plein abaissement sur 10 m de chaque gare, raccord en douceur jusqu'à 36 m ; réduit là où le relief monte
+ *  trop vite après la gare (au moins 0,3 m sous l'assise). */
+const DROP_OUT = 36, SEAT = { chair: 2.32 + 0.5, gondola: 3.45 + 0.35 };
+// plein abaissement jusqu'à 1 m après l'embarquement (ou avant le débarquement), puis raccord en 12 m : à la sortie de la
+// gare, le siège remonte plus vite que la pente
+const rampAt = (d, a) => d <= a + 1 ? 1 : d >= a + 13 ? 0 : (t => 1 - t * t * (3 - 2 * t))((d - a - 1) / 12);
+export function planDrops(L) {
+  L.dropB = L.dropT = 0; L.profB = L.profT = null; if (L.type === 'tbar') return;
+  const need = SEAT[L.type], clr = L.type === 'chair' ? 2.32 + 0.4 : 3.45 + 0.25, T = L.up.total, p = new V3();
+  for (const end of ['B', 'T']) {
+    const a = end === 'B' ? L.s0 : L.endS, at = (d) => { L.up.pointAt(end === 'B' ? d : T - d, p); return p.y - gridH(p.x, p.z); };
+    const D = Math.max(0, at(a) - need), prof = new Float32Array(DROP_N + 1);   // abaissement voulu : assise à 0,5 m au quai
+    for (let k = 0; k <= DROP_N; k++) prof[k] = Math.max(0, Math.min(D * rampAt(k * DROP_STEP, a), at(k * DROP_STEP) - clr));   // jamais à moins de 0,4 m de la neige
+    for (let it = 0; it < 2; it++) for (let k = 1; k < DROP_N; k++) prof[k] = Math.min(prof[k], (prof[k - 1] + prof[k] + prof[k + 1]) / 3 + 0.02);   // sans à-coup
+    if (end === 'B') { L.profB = prof; L.dropB = prof[Math.round(a / DROP_STEP)]; } else { L.profT = prof; L.dropT = prof[Math.round(a / DROP_STEP)]; }
+  }
+}
+const DROP_STEP = 0.5, DROP_N = Math.round(DROP_OUT / DROP_STEP);
+const profAt = (prof, d) => { if (!prof || d >= DROP_OUT) return 0; const x = Math.max(0, d) / DROP_STEP, k = Math.floor(x), t = x - k; return prof[k] * (1 - t) + prof[Math.min(DROP_N, k + 1)] * t; };
+/** abaissement à l'abscisse u (u < T : montée depuis le bas ; u ≥ T : descente depuis le haut) */
+export function liftDrop(L, u) {
+  if (!L.profB) return 0;
+  const T = L.total, s = u < T ? u : u - T, dB = u < T ? s : T - s, dT = u < T ? T - s : s;
+  return profAt(L.profB, dB) + profAt(L.profT, dT);
+}
+
 export function updateLiftAnim(time) {
   // only the vehicles in use are drawn: matrices are packed and the instance counts trimmed (hidden instances
   // would otherwise still go through the vertex shader and the shadow passes). T4 : toutes les remontées d'un même
@@ -182,6 +211,7 @@ export function updateLiftAnim(time) {
       let u = ((L.phase || 0) + i * L.spacing) % (2 * T);
       let yaw = L.yaw;
       if (u < T) L.up.pointAt(u, _q); else { L.down.pointAt(u - T, _q); yaw += Math.PI; }
+      _q.y -= liftDrop(L, u);   // T15c : sièges et cabines au niveau du quai en gare
       _m.position.copy(_q); _m.rotation.set(chairSwing(L, i, u, time), yaw, 0, 'YXZ'); _m.scale.set(1, 1, 1);   // T12 : balancement
       if (L.type === 'tbar' && u >= T) _m.scale.set(1, 0.35, 1);
       _m.updateMatrix();

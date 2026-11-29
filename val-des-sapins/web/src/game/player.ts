@@ -9,6 +9,7 @@ import { showTrick } from './hud';
 import { missionById } from './missions';
 import { npcHit } from './npcs';
 import { NIGHT, fmtHour, liftsOpen } from './night';
+import { exitsText } from './exits';
 import { infraction } from './patrol';
 import { emit, emitCloud } from './particles';
 import { tryAction } from './people';
@@ -16,6 +17,7 @@ import { LIFTS, PIPE, SKI, SN, SNOW, inPipe, nearKicker, pipeLocal, rails, snowA
 import { RIDER, lockOf, riderEvent, riderStep } from './progression';
 import { ALT0, H, HALF, TC, normalAt, obstacles, perlin, trees } from './terrain';
 import { skierSkis, sled, stepSled, toggleSled } from './vehicles';
+import { liftDrop } from './lifts';
 
 export let input, stick, jumpHold, queued, P, STEP, _n, _f, _l, _g, _t, events, FORCE, _cu, _ct;
 
@@ -559,7 +561,7 @@ export function stepLift(dt) {
   P.liftS += L.speed * mult * dt;
   if (P.liftS >= L.total - L.endS) { unload(L); return; }
   L.up.pointAt(P.liftS, _t);
-  if (L.type === 'tbar') P.pos.set(_t.x, H(_t.x, _t.z), _t.z); else P.pos.copy(_t);
+  if (L.type === 'tbar') P.pos.set(_t.x, H(_t.x, _t.z), _t.z); else P.pos.copy(_t).setY(_t.y - liftDrop(L, P.liftS));   // T15c
   P.yaw = L.yaw;
 }
 
@@ -575,10 +577,11 @@ export function skipLift() {
 export function unload(L) {
   L.own.visible = false;
   P.state = 'ski'; P.lift = null; P.tunnel = null;
-  P.pos.set(L.exit[0], 0, L.exit[1]); P.pos.y = H(P.pos.x, P.pos.z);
-  P.yaw = L.exitYaw; P.vel.set(Math.sin(P.yaw) * 3, 0, Math.cos(P.yaw) * 3); __set_camSnap(true);
+  // T15c : point d'arrivée du joueur à l'écart de la gare, tourné vers les pistes à prendre (exits.ts)
+  const o = L.out || L.exit; P.pos.set(o[0], 0, o[1]); P.pos.y = H(P.pos.x, P.pos.z);
+  P.yaw = L.out ? L.outYaw : L.exitYaw; P.vel.set(Math.sin(P.yaw) * 3, 0, Math.cos(P.yaw) * 3); __set_camSnap(true);
   normalAt(P.pos.x, P.pos.z, _n); P.vel.addScaledVector(_n, -P.vel.dot(_n));
-  showTrick('Arrivée · ' + fmt(P.pos.y + ALT0) + ' m', L.name);
+  showTrick('Arrivée · ' + fmt(P.pos.y + ALT0) + ' m · ' + L.name, L.exits && L.exits.length ? exitsText(L) : L.name);
 }
 
 export function respawnNearestLift() {
@@ -598,8 +601,8 @@ export function teleportLift(i) { const L = LIFTS[i]; P.pos.set(L.board.x, 0, L.
 export function teleportLiftTop(i) {
   const L = LIFTS[i];
   P.pos.set(L.board.x, 0, L.board.z); respawnNearestLift();          // resets state, parks the snowmobile
-  P.pos.set(L.exit[0], 0, L.exit[1]); P.pos.y = H(P.pos.x, P.pos.z); P.yaw = L.exitYaw; P.vel.set(0, 0, 0); __set_camSnap(true);
-  showTrick('Arrivée · ' + fmt(P.pos.y + ALT0) + ' m', L.name);
+  const o = L.out || L.exit; P.pos.set(o[0], 0, o[1]); P.pos.y = H(P.pos.x, P.pos.z); P.yaw = L.out ? L.outYaw : L.exitYaw; P.vel.set(0, 0, 0); __set_camSnap(true);   // T15c
+  showTrick('Arrivée · ' + fmt(P.pos.y + ALT0) + ' m · ' + L.name, L.exits && L.exits.length ? exitsText(L) : L.name);
 }
 
 export function __init_5131() {

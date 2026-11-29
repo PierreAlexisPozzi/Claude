@@ -239,11 +239,125 @@ export function towerAssembly(t, off, type) {
   return A;
 }
 
+/* T15c : gares des remontées selon l'appareil.
+   - « omega » : le télésiège débrayable 6 places du Colorado (Poma, 1995), d'après les photos du reportage de
+     remontees-mecaniques.net (2008) : gares Omega à couvertures basses — long capot blanc à pans coupés, liseré noir et
+     bande rouge, posé sur un massif de béton en Z ; en aval (gare motrice), capot noir de la motorisation sur le dessus ;
+     cabines d'exploitation en bois. Sans logo ni inscription (ni constructeur ni station).
+   - « tsd » : autres télésièges débrayables (Bécoin, Bergerie, 1800, Mélèzes) : capot long sur charpente d'acier, dans
+     l'esprit des gares débrayables modernes ; pas une copie (sans photos de référence).
+   - « tsf » : télésièges à pinces fixes (Golf, Boulevard, d'après remontees-mecaniques.net) : poulie sous un petit capot
+     sur un fût d'acier.
+   - « gondola » : télécabines (Télémétro, Télébus) : halle vitrée fermée, toit enneigé.
+   Les gares restent des décors : ni la ligne, ni les points d'embarquement, ni la physique ne changent. */
+export const STATION_STYLE = { 'Télésiège Colorado': 'omega', 'Télésiège Golf': 'tsf', 'Télésiège Boulevard': 'tsf' };
+export const stationStyle = (L) => L.type === 'tbar' ? 'tbar' : L.type === 'gondola' ? 'gondola' : STATION_STYLE[L.name] || 'tsd';
+const NX = new THREE.Vector3(-1, 0, 0), NY = new THREE.Vector3(0, -1, 0);   // THREE.Vector3 : V3 n'est pas encore défini au chargement du module
+
+/** capot à pans coupés : couches horizontales [hauteur, couleur, matière] de y0 vers le haut, de z0 à z1 (repère de la gare) */
+function hood(A, W, z0, z1, y0, layers, chamfer) {
+  const zc = (z0 + z1) / 2, Lc = Math.abs(z1 - z0); let y = y0;
+  for (const [h, col, mat] of layers) {
+    A.put('box', mat, 0, y + h / 2, zc, X1, _ay, Z1, W, h, Lc - 2 * chamfer, col);
+    A.put('trap', mat, 0, y + h / 2, zc + (Lc / 2 - chamfer / 2), X1, _ay, Z1, W, h, chamfer, col);
+    A.put('trap', mat, 0, y + h / 2, zc - (Lc / 2 - chamfer / 2), NX, _ay, NZ, W, h, chamfer, col);
+    y += h;
+  }
+  return y;
+}
+/** cabine d'exploitation en bois, toit à deux pans */
+function woodCabin(A, x, z, back) {
+  const w = 2.6, d = 2.2, h = 2.5, Fc = faces(w, d).map(F => { F.o.x += x; F.o.z += z; return F; });
+  A.put('box', 'wood', x, h / 2, z, X1, _ay, Z1, w - 0.1, h, d - 0.1, C_('#5a3a24'));
+  for (const F of Fc) framedFloor(A, F, 0, h, { wall: '#6e4a2e', frame: '#3b2618', bay: 1.3, pier: 0.25, spandrel: 1.0, depth: 0.12, lit: 0.6, lift: true });
+  A.put('box', 'wood', x, h + 0.06, z, X1, _ay, Z1, w + 0.2, 0.12, d + 0.2, C_('#a8432a'));   // bandeau rouge sous le toit
+  for (const sg of [-1, 1]) { const a = 0.5, n = new V3(0, Math.cos(a), sg * Math.sin(a)), v = new V3(0, Math.sin(a), -sg * Math.cos(a)); A.put('box', 'stone', x, h + 0.42, z + sg * (d / 4 + 0.15), X1, n, v, w + 0.7, 0.1, d / 2 / Math.cos(a) + 0.5, C_('#5d636b')); A.put('box', 'snow', x, h + 0.55, z + sg * (d / 4 + 0.15), X1, n, v, w + 0.6, 0.14, d / 2 / Math.cos(a) + 0.4, C_('#f4f7fb')); }
+}
+/** zone d'embarquement : planches, portillons, cordes orange (côté ligne) */
+function boardingArea(A, L, back, gl, len = 10) {
+  const side = L.off;
+  for (let z = 2; z < len; z += 0.3) A.put('box', 'wood', side, gl(side, -back * z) + 0.03, -back * z, X1, _ay, Z1, 2.6, 0.06, 0.26, A.jit('#8a6a48', 0.15));
+  for (const x of [side - 1.6, side + 1.6]) for (let z = 2; z <= len; z += 1.6) A.put('seg', 'stone', x, gl(x, -back * z) - 0.2, -back * z, X1, _ay, Z1, 0.07, 1.2, 0.07, C_('#ff6a14'));
+  for (let k = 0; k < 3; k++) A.put('box', 'stone', side + (k - 1) * 0.9, gl(side, -back * 2.4) + 0.5, -back * 2.4, X1, _ay, Z1, 0.08, 1.0, 0.08, C_('#c92a1f'));   // portillons
+}
+
+function omegaStation(A, L, isTop, cableH, back, gl) {
+  // couverture basse : le dessous du capot à 0,7 m sous le câble, 2 m de haut ; la gare aval porte la motorisation
+  const drive = !isTop, W = 2 * L.off + 2.4, z0 = back * 3.6, z1 = -back * (drive ? 17.5 : 15), yb = cableH - 0.7;
+  const top = hood(A, W, z0, z1, yb, [[0.55, C_('#c8281f'), 'wood'], [0.09, C_('#1c1f24'), 'wood'], [1.22, C_('#f1f3f5'), 'wood'], [0.07, C_('#4a5058'), 'stone']], 1.7);
+  // joints verticaux des panneaux blancs, sur les deux longs côtés
+  const zc = (z0 + z1) / 2, Lc = Math.abs(z1 - z0);
+  for (let z = -Lc / 2 + 2.6; z < Lc / 2 - 2.4; z += 1.25) for (const sx of [-1, 1]) A.put('box', 'stone', sx * (W / 2 + 0.005), yb + 0.64 + 0.61, zc + z, X1, _ay, Z1, 0.02, 1.2, 0.035, C_('#c3c9cf'));
+  // dessus : tôle claire, un peu de neige
+  A.put('box', 'stone', 0, top + 0.02, zc, X1, _ay, Z1, W - 0.3, 0.04, Lc - 1.0, C_('#dfe3e8'));
+  for (let z = -Lc / 2 + 2; z < Lc / 2 - 2; z += 1.6 + A.r()) A.put('lump', 'snow', (A.r() - 0.5) * (W - 2), top + 0.08, zc + z, X1, _ay, Z1, 1.4 + A.r(), 0.16, 0.9, A.jit('#f4f7fb', 0.03));
+  if (drive) {   // capot noir de la motorisation, au-dessus de la poulie
+    const hz = back * 0.6;
+    A.put('box', 'stone', 0, top + 0.7, hz, X1, _ay, Z1, W * 0.62, 1.4, 4.2, C_('#1d2126'));
+    for (const sg of [-1, 1]) { const a = 0.55, n = new V3(0, Math.sin(a), sg * Math.cos(a)), v = new V3(0, Math.cos(a), -sg * Math.sin(a)); A.put('box', 'stone', 0, top + 0.62, hz + sg * 2.45, X1, v, n, W * 0.62, 1.55, 0.2, C_('#1d2126')); }
+  } else A.put('box', 'wood', 0, top + 0.22, back * 0.4, X1, _ay, Z1, 1.3, 0.4, 0.9, C_('#c8281f'));   // petit capot rouge (tension)
+  // sous le capot : charpente grise, poulie horizontale, rails de la boucle
+  for (const sx of [-1, 1]) A.put('box', 'stone', sx * (L.off + 0.3), yb - 0.18, zc, X1, _ay, Z1, 0.3, 0.36, Lc - 3.2, C_('#7d8796'));
+  for (let z = -Lc / 2 + 2; z <= Lc / 2 - 2; z += 3) A.put('box', 'stone', 0, yb - 0.12, zc + z, X1, _ay, Z1, W - 0.8, 0.22, 0.22, C_('#7d8796'));
+  A.put('ring', 'stone', 0, cableH, 0, X1, NZ, _ay, L.off * 2, L.off * 2, 1, C_('#3a414c'));
+  A.put('disc', 'stone', 0, cableH + 0.15, 0, X1, _ay, Z1, 1.1, 0.5, 1.1, C_('#e0a325'));   // réducteur (jaune orangé)
+  // massif de béton en Z : large sous le capot, plus étroit au pied, semelle au sol
+  const zp = back * -1.2, hp = Math.max(1.5, yb - 0.3), g0 = gl(0, zp);
+  A.put('trap', 'stone', 0, g0 + hp / 2, zp, NZ, X1, NY, 6.2, 2.3, hp, C_('#dccfaa'));   // béton lisse, beige
+  A.put('box', 'stone', 0, g0 + 0.25, zp + back * 0.6, X1, _ay, Z1, 3.2, 0.5, 4.2, C_('#cfc29f'));
+  // protections orange des montants, miroir rond au coin du capot (côté embarquement)
+  A.put('ball', 'stone', L.off + W / 2 - 1.2, yb - 0.2, z1 + back * 0.4, X1, _ay, Z1, 0.55, 0.55, 0.2, C_('#16181c'));
+  boardingArea(A, L, back, gl);
+  woodCabin(A, -(L.off + 4.2), back * -3, back);
+}
+
+function tsdStation(A, L, isTop, cableH, back, gl) {
+  // capot long sur portique d'acier (générique)
+  const W = 2 * L.off + 2.6, z0 = back * 3.4, z1 = -back * 14, yb = cableH - 0.5, zc = (z0 + z1) / 2, Lc = Math.abs(z1 - z0);
+  const top = hood(A, W, z0, z1, yb, [[0.35, C_('#2c3e66'), 'wood'], [1.5, C_('#e9edf1'), 'wood'], [0.25, C_('#9aa5b1'), 'stone']], 2.4);
+  for (let z = -Lc / 2 + 3; z < Lc / 2 - 3; z += 1.5) for (const sx of [-1, 1]) A.put('box', 'glass', sx * (W / 2 + 0.01), yb + 0.35 + 0.95, zc + z, X1, _ay, Z1, 0.02, 0.5, 1.1, C_('#3c4a5a'));   // hublots
+  A.put('box', 'snow', 0, top + 0.12, zc, X1, _ay, Z1, W - 0.4, 0.24, Lc - 2.2, C_('#f4f7fb'));
+  for (const sx of [-1, 1]) for (const z of [zc - Lc / 2 + 3, zc + Lc / 2 - 3]) { const g0 = gl(sx * (W / 2 - 0.6), z); tube(A, 'stone', v3(sx * (W / 2 - 0.6), g0, z), v3(sx * (W / 2 - 0.9), yb, z), 0.2, C_('#7d8796')); }
+  A.put('box', 'stone', 0, yb - 0.15, zc, X1, _ay, Z1, W - 0.6, 0.3, Lc - 2.6, C_('#6c7682'));
+  A.put('ring', 'stone', 0, cableH, 0, X1, NZ, _ay, L.off * 2, L.off * 2, 1, C_('#3a414c'));
+  boardingArea(A, L, back, gl);
+  woodCabin(A, -(L.off + 4.4), back * -2.5, back);
+}
+
+function tsfStation(A, L, isTop, cableH, back, gl) {
+  // poulie sous un petit capot rond, sur un fût d'acier ; contrepoids ou moteur dans un caisson au pied
+  const g0 = gl(0, back * 0.5);
+  tube(A, 'stone', v3(0, g0 - 0.5, back * 0.5), v3(0, cableH + 0.3, back * 0.5), 0.45, C_('#7d8796'));
+  A.put('ring', 'stone', 0, cableH, 0, X1, NZ, _ay, L.off * 2, L.off * 2, 1, C_('#3a414c'));
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; tube(A, 'stone', v3(0, cableH, 0), v3(Math.cos(a) * L.off, cableH, Math.sin(a) * L.off), 0.05, C_('#55606d')); }
+  A.put('disc', 'wood', 0, cableH + 0.65, 0, X1, _ay, Z1, 2 * L.off + 1.3, 0.5, 2 * L.off + 1.3, C_('#eef1f4'));
+  A.put('disc', 'wood', 0, cableH + 0.36, 0, X1, _ay, Z1, 2 * L.off + 1.36, 0.12, 2 * L.off + 1.36, C_('#c8281f'));
+  A.put('disc', 'snow', 0, cableH + 0.98, 0, X1, _ay, Z1, 2 * L.off + 0.9, 0.16, 2 * L.off + 0.9, C_('#f4f7fb'));
+  A.put('box', 'stone', 0, 1.0, back * 4.2, X1, _ay, Z1, 2.6, 2.0, 2.4, C_('#5b6470'));
+  A.put('box', 'snow', 0, 2.15, back * 4.2, X1, _ay, Z1, 2.7, 0.3, 2.5, C_('#f4f7fb'));
+  boardingArea(A, L, back, gl, 8);
+  woodCabin(A, -(L.off + 3.4), back * 1.2, back);
+}
+
+function gondolaStation(A, L, isTop, cableH, back, gl) {
+  // halle fermée et vitrée autour de la boucle, ouverte côté ligne ; toit plat enneigé
+  const W = 2 * L.off + 5, z0 = back * 4.5, z1 = -back * 13, zc = (z0 + z1) / 2, Lc = Math.abs(z1 - z0), hh = cableH + 1.6;   // la poulie et les cabines restent sous le toit
+  const Fs = faces(W, Lc).map(F => { F.o.z += zc; return F; }).filter(F => !(F.n.z && Math.sign(F.n.z) === -back));
+  for (const F of Fs) framedFloor(A, F, 0, Math.min(hh, 4.2), { wall: '#d9dde2', frame: '#3a3f46', bay: 2.0, pier: 0.3, spandrel: 0.6, depth: 0.2, lit: 0.6, lift: true });
+  if (hh > 4.3) for (const F of Fs) { const p = onFace(F, F.L / 2, (4.2 + hh) / 2, -0.12); A.put('box', 'stone', p.x, p.y, p.z, F.u, _ay, F.n, F.L, hh - 4.2, 0.3, C_('#e3e6ea')); const q = onFace(F, F.L / 2, hh - 0.3, -0.16); A.put('box', 'stone', q.x, q.y, q.z, F.u, _ay, F.n, F.L, 0.45, 0.32, C_('#c4232f')); }
+  A.put('box', 'stone', 0, hh + 0.2, zc, X1, _ay, Z1, W + 0.8, 0.4, Lc + 0.8, C_('#4b525c'));
+  A.put('box', 'snow', 0, hh + 0.6, zc, X1, _ay, Z1, W + 0.7, 0.5, Lc + 0.7, C_('#f4f7fb'));
+  A.put('ring', 'stone', 0, cableH, 0, X1, NZ, _ay, L.off * 2, L.off * 2, 1, C_('#3a414c'));
+  for (let z = 1; z < 8; z += 0.5) A.put('box', 'stone', L.off, gl(L.off, -back * z) + 0.12, -back * z, X1, _ay, Z1, 2.4, 0.24, 0.48, C_('#8d949c'));   // quai
+}
+
 export function stationAssembly(L, isTop, cableH, O) {
   const cy = Math.cos(L.yaw), sy = Math.sin(L.yaw), gl = (lx, lz) => O ? gridH(O.x + lx * cy + lz * sy, O.z - lx * sy + lz * cy) - O.g : 0;   // ground under a local point
   // local frame: z along the line (+z toward the other station), x across; ground at y = 0
   const A = new Assembly(hashSeed(L.b[0], L.b[1], isTop ? 3 : 2)), STEEL = C_('#7d8796'), WALL = C_(L.type === 'gondola' ? '#d9dde2' : '#cfd5dd'), BAND = C_(L.type === 'gondola' ? '#c4232f' : '#2457c9');
   const tb = L.type === 'tbar', W = 2 * L.off + (tb ? 2.5 : 6), back = isTop ? 1 : -1;      // the machine house sits behind the bullwheel
+  const style = stationStyle(L);   // T15c
+  if (style !== 'tbar') { ({ omega: omegaStation, tsd: tsdStation, tsf: tsfStation, gondola: gondolaStation })[style](A, L, isTop, cableH, back, gl); return A; }
   if (tb) {
     for (const F of faces(3, 3)) { F.o.z += back * 3; logCourse(A, F, 0, 2.6, [], '#7b5a3a', F.n.x ? 1 : 0); }
     A.put('box', 'wood', 0, 1.3, back * 3, X1, _ay, Z1, 2.7, 2.6, 2.7, C_('#3b2618'));

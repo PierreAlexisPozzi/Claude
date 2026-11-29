@@ -137,7 +137,7 @@ export const AUTOPILOT = `
     s.input.up = true; let t = 0;
     while (P.state === 'lift' && t < 900) { s.stepSim(s.STEP); t += s.STEP; }
     s.clear();
-    const d = Math.hypot(P.pos.x - L.exit[0], P.pos.z - L.exit[1]);
+    const ex = L.out || L.exit, d = Math.hypot(P.pos.x - ex[0], P.pos.z - ex[1]);   // T15c : point d'arrivée du joueur (L.exit sur game.html)
     return { ok: P.state === 'ski' && d < 3, t: Math.round(t), d };
   }
   window.__auto = { steerTo, runPiste, rideLift, wrap };

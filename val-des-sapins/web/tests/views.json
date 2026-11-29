@@ -1390,5 +1390,108 @@
   "kind": "scene",
   "scene": "frontale",
   "phone": true
+ },
+ {
+  "id": "gare-colorado-aval",
+  "title": "Gare aval du télésiège du Colorado, Plagne Centre (T15c)",
+  "kind": "village",
+  "from": [
+   -47.96,
+   237.34,
+   -138.12
+  ],
+  "at": [
+   -64.01,
+   236.94,
+   -131.23
+  ]
+ },
+ {
+  "id": "gare-colorado-aval-quai",
+  "title": "Gare aval du Colorado, côté embarquement (T15c)",
+  "kind": "village",
+  "from": [
+   -82.38,
+   241.5,
+   -137.54
+  ],
+  "at": [
+   -64.01,
+   236.94,
+   -131.23
+  ]
+ },
+ {
+  "id": "gare-colorado-amont",
+  "title": "Gare amont du télésiège du Colorado (T15c)",
+  "kind": "village",
+  "from": [
+   178.05,
+   551.52,
+   1144.12
+  ],
+  "at": [
+   160.61,
+   551.43,
+   1143.13
+  ]
+ },
+ {
+  "id": "gare-becoin-aval",
+  "title": "Gare aval du télésiège du Bécoin, débrayable (T15c)",
+  "kind": "village",
+  "from": [
+   -229.54,
+   246.23,
+   -70.03
+  ],
+  "at": [
+   -238.26,
+   243.8,
+   -85.16
+  ]
+ },
+ {
+  "id": "gare-golf-aval",
+  "title": "Gare aval du télésiège du Golf, pinces fixes (T15c)",
+  "kind": "village",
+  "from": [
+   -662.92,
+   242.33,
+   -1254.24
+  ],
+  "at": [
+   -678.99,
+   241.02,
+   -1261.07
+  ]
+ },
+ {
+  "id": "gare-telemetro-aval",
+  "title": "Gare de la télécabine Télémétro (T15c)",
+  "kind": "village",
+  "from": [
+   -64.14,
+   233.89,
+   -276.57
+  ],
+  "at": [
+   -59.08,
+   231.98,
+   -293.29
+  ]
+ },
+ {
+  "id": "sortie-colorado",
+  "title": "Arrivée du télésiège du Colorado (T15c)",
+  "kind": "scene",
+  "scene": "sortie:Télésiège Colorado",
+  "phone": true
+ },
+ {
+  "id": "sortie-bergerie",
+  "title": "Arrivée du télésiège de la Bergerie (T15c)",
+  "kind": "scene",
+  "scene": "sortie:Télésiège Bergerie"
  }
 ]

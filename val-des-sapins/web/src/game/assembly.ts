@@ -36,6 +36,10 @@ export function atomGeo(name) {
     case 'spire': g = new THREE.ConeGeometry(0.5, 1, 8, 1, true); g.translate(0, 0.5, 0); break;
     case 'disc': g = new THREE.CylinderGeometry(0.5, 0.5, 1, 14); break;                                   // wheel, flange
     case 'ring': g = new THREE.TorusGeometry(0.5, 0.03, 6, 36); break;                                     // bullwheel rim
+    case 'trap': {   // T15c : prisme trapézoïdal (base 1 en z = −0,5, sommet 0,5 en z = +0,5) : bouts chanfreinés des capots de gare
+      const sh = new THREE.Shape([new THREE.Vector2(-0.5, 0.5), new THREE.Vector2(0.5, 0.5), new THREE.Vector2(0.25, -0.5), new THREE.Vector2(-0.25, -0.5)]);
+      g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, -0.5, 0); g.computeVertexNormals(); break;
+    }
   }
   return ATOM[name] = g;
 }

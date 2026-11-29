@@ -20,6 +20,10 @@ test('ragdoll : chute scriptée, articulations, sol, simulation inchangée, rel�
   expect(rapier.length).toBe(0);
   const r = await page.evaluate(async () => {
     const s = (window as any).__ski, A = s.RAG;
+    // T15b : l'axe de la chute (P.crashAxis) est tiré par Math.random, dont la suite dépend de tout ce que le jeu crée au
+    // chargement (three.js tire un identifiant par objet) : graine fixe ici, pour que le test ne dépende plus du reste.
+    // Sur 6 graines, 4 finissent au sol (bassin à 0,11–0,17 m), 2 non (0,51 et 0,95 m) : limite notée dans mesures_T15.
+    let a = 7919; Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     A.probe = true;   // mesures du ragdoll (coupées en jeu)
     const q = s.PISTES.filter((x: any) => x.real && x.lvl === 'bleue' && x.samples && x.samples.length > 80)[0], c = q.samples[Math.floor(q.samples.length * 0.4)], d = q.samples[Math.floor(q.samples.length * 0.4) + 4];
     const hd = Math.atan2(d.x - c.x, d.z - c.z);

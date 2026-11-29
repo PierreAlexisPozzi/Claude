@@ -8,7 +8,7 @@ import { DECKS, TERRACE_FOLK } from './buildings';
 import { IS_TOUCH, V3, clamp, lerp, smoothstep } from './core';
 import { CLOTH_T, _hv, animateFace, makeHuman, newJoints, poseHuman, setGear } from './humans';
 import { dlgOpen, dlgWho } from './journal';
-import { _m, _q, chairSwing, liftAnim, swungSeat } from './lifts';
+import { _m, _q, chairSwing, liftAnim, liftDrop, swungSeat } from './lifts';
 import { lambertVC, pbr } from './materials';
 import { PEOPLE, initPeople, peopleUpdate } from './people';
 import { LIFTS, PISTES, SN, mogulWeight, snowAt } from './pistes';
@@ -378,7 +378,7 @@ export function updateNPCs(dt, time) {
         const p = opts.length ? opts[Math.floor(rnd() * opts.length)] : skiPistes()[0];
         npcStartOn(n, p, 0); n.x = ex; n.z = ez; n.y = H(ex, ez); continue;
       }
-      L.up.pointAt(u, _q); n.yaw = L.yaw; n.roll = 0;
+      L.up.pointAt(u, _q); _q.y -= liftDrop(L, u); n.yaw = L.yaw; n.roll = 0;   // T15c
       if (L.type === 'tbar') { n.x = _q.x; n.z = _q.z; n.y = H(_q.x, _q.z); n.show = 'ski'; }
       else if (L.type === 'chair') { const ns = chairSeats(), lx = ((n.chair * 7 + k) % ns - (ns - 1) / 2) * 0.6; swungSeat(L, chairSwing(L, n.chair, u, time), _q, lx, -2.3, 0.12, n); n.show = 'sit'; }   // T12 : avec le balancement du siège
       else { n.x = _q.x; n.z = _q.z; n.y = _q.y; n.show = 'none'; }

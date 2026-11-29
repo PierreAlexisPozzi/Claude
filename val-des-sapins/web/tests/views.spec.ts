@@ -63,6 +63,8 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
           s.teleport(a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z)); s.toggleHeadlamp(false);
         } else { s.teleport(370, -1100, 0); s.toggleHeadlamp(true); }
         s.clear(); s.camNow(); s.photo(null);
+      } else if (sc.startsWith('sortie:')) {   // T15c : arrivée d'un télésiège (montée, débarquement, caméra de jeu)
+        const i = s.LIFTS.findIndex((q: any) => q.name === sc.slice(7)); s.unlockAll(); s.teleportLiftTop(i); s.clear(); s.camNow(); s.photo(null);
       } else if (sc === 'poste') {
         const h = s.PATROL.hutAt || s.PATROL.post, r = s.PATROL.hutRot || 0, fx = h.x + Math.sin(r) * 13 + Math.cos(r) * 6, fz = h.z + Math.cos(r) * 13 - Math.sin(r) * 6;   // face à l'enseigne, un peu de biais
         s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 3, fz), at: new T.Vector3(h.x, s.H(h.x, h.z) + 1.6, h.z) });

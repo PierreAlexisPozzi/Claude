@@ -7,7 +7,7 @@ import { V3, clamp, lerp, smoothstep, wrapPi } from './core';
 import { trickTimer } from './hud';
 import { CLOTH_T, FACE_EVT, animateFace, playerHuman, playerHumanSync, skier, skierFTime, skierFlutter, skierShade, skierTint } from './humans';
 import { chairSeats } from './npcs';
-import { chairSwing } from './lifts';
+import { chairSwing, liftDrop } from './lifts';
 import { RAG, ragdollBlend, ragdollDrive, ragdollStart, ragdollStop } from './ragdoll';
 import { tunnelLocal } from './pistes';
 import { P, _f, _l, _n, _t, groundBasis, input, steerIn } from './player';
@@ -163,7 +163,7 @@ export function updateSkier(dt, time) {
     T.aL.p = -1.2 + Math.sin(time * 11) * 1.0; T.aR.p = -1.2 + Math.cos(time * 9) * 1.0; T.aL.o = T.aR.o = 1.1;
     T.fL.x = 0.25; T.fR.x = -0.2; T.fL.yaw = 0.5; T.fR.yaw = -0.3;
   } else if (P.state === 'lift') {
-    const L = P.lift; L.up.pointAt(P.liftS, _t);
+    const L = P.lift; L.up.pointAt(P.liftS, _t); _t.y -= liftDrop(L, P.liftS);   // T15c
     _quat.setFromAxisAngle(AX_Y, L.yaw); rate = 30;
     if (L.type === 'chair') {
       T.pelH = 0.47; T.pelZ = -0.42; T.pelPitch = -0.15; T.spPitch = -0.08; T.headP = 0.05;
