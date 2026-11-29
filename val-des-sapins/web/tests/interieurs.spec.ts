@@ -140,10 +140,10 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
     const near = I.near && I.near.key; s.queued.add('action'); s.interiorTick(1);
     const dlg = !document.getElementById('dlg')!.hidden, text = document.getElementById('dlg')!.textContent!.slice(0, 80);
     s.closeUi(); s.interiorTick(2); const still = I.open; s.exitInterior();
-    return { door: s.doorName(d), person: s.shopPerson(d).name, near, dlg, text, still };
+    return { door: s.doorName(d), person: s.shopPerson(d).name, role: s.shopPerson(d).role, near, dlg, text, still };
   });
   console.log('comptoir', JSON.stringify(shop));
-  expect(shop).not.toBeNull(); expect(shop!.near).toBe('talk'); expect(shop!.dlg).toBe(true); expect(shop!.still).toBe(true);
+  expect(shop).not.toBeNull(); expect(shop!.near).toBe('talk'); expect(shop!.dlg && shop!.text.includes(shop!.person)).toBe(true); expect(shop!.dlg).toBe(true); expect(shop!.still).toBe(true);
 
   // ---- nuit : lampes allumées, pas d'erreur ----
   const night = await page.evaluate(() => {

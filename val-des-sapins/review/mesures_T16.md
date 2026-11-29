@@ -59,7 +59,9 @@ chalets, etc). Ajoute plus de variétés d'intérieurs et pour les télésièges
 - **Tests** : suite complète sur `e5e0f4d` : **53 au vert, 2 ignorés** (45,9 min) ; robot 113/115 pistes, 17 chutes,
   18/18 remontées, identique à `game.html`. Après le correctif des portes (`4dc50fc`) : `interieurs`, `perf` (×2),
   `lampadaires` (×2), `nuit`, `boot`, `hud` (×3) et `robot` : 11 au vert. HUD : 21 états sans chevauchement dans les
-  trois formats (19 avant, plus « devant une porte » et « dans une pièce »).
+  trois formats (19 avant, plus « devant une porte » et « dans une pièce »). Version finale (`9eecfe7`, avec T16b et
+  les correctifs) : suite complète **54 au vert, 2 ignorés** (46,8 min) ; robot identique à `game.html`. Puis le
+  commerçant appelé au comptoir est celui de la vitrine (et non d'une vitrine voisine) : `interieurs` au vert.
 - **Correctif en cours de tranche** : les portes étaient invisibles au premier commit (la sphère englobante d'un maillage
   instancié est celle de sa géométrie dans ce projet ; `computeBoundingSphere()` la vidait). Repéré au relevé des
   appels de dessin, corrigé, et désormais vérifié par `interieurs`.

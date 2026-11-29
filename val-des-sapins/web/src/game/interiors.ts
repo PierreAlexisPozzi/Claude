@@ -81,7 +81,7 @@ export function viewPoint(d) {
 /** commerçant de ce commerce (T6 : il se tient devant sa vitrine) */
 function shopPerson(d) {
   if (!d.q) return null;
-  const an = SHOP_ANCHORS.find((a) => Math.hypot(a.x - d.q.x, a.z - d.q.z) < 2.6);
+  const an = SHOP_ANCHORS.find((a) => Math.hypot(a.x - d.q.x, a.z - d.q.z) < 0.05 && a.shop === d.q.k);   // sa vitrine à lui, pas celle d'à côté
   return an ? PEOPLE.find((p) => p.shop === an.shop && !p.hidden) || null : null;
 }
 
