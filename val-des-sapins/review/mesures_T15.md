@@ -94,6 +94,8 @@ Rendu logiciel (SwiftShader) : temps **indicatifs**. Horaires d'ouverture : ceux
 - Suite complète sur le commit `6109964` : **48 tests au vert, 2 ignorés** (prototypes T3), dont `nuit`. Robot 113/115
   pistes, 17 chutes, 17/17 remontées, identique à la référence ; slalom identique ; HUD : 19 états, aucun chevauchement.
 - `nuit.spec` relève aussi les erreurs de compilation des nuanceurs dans la console : aucune.
+- Après l'élargissement du curseur d'heure du mode photo (`8d9a9d7`), suite complète relancée : **48 au vert, 2
+  ignorés**, robot identique (113/115 pistes, 17 chutes), 581 / 349 appels de dessin. Version publiée : v62.
 
 ## Limites
 - **L'heure ne change pas en jouant** : la nuit ne se voit qu'en mode photo. Horloge continue, météo et lampadaires :
