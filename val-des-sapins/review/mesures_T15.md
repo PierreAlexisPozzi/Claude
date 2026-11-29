@@ -54,8 +54,10 @@ Rendu logiciel (SwiftShader) : temps **indicatifs**. Horaires d'ouverture : ceux
 | 17 h 45 | 0,44 | 0,89 |
 | 21 h | 1 | 0 |
 
-- Aucune erreur de compilation de nuanceur, ni sur ordinateur ni sur téléphone. Les images (neige bleutée, fenêtres
-  allumées, étoiles) ont été regardées sur les deux formats ; elles ne sont pas versionnées (sonde).
+- Aucune erreur de compilation de nuanceur, ni sur ordinateur ni sur téléphone, ni dans aucun préréglage à 21 h (Basse,
+  Moyenne, Haute, Ultra sur ordinateur ; Basse et Moyenne sur téléphone). Les fenêtres sont allumées dans tous les
+  préréglages ; Basse donne la même image que Moyenne (écart 0), Haute et Ultra en diffèrent peu (écart moyen 1,0 sur 255).
+- Images : `review/vues/T15-photo/` (ordinateur et téléphone), planche `planche_T15_photo.jpg`.
 - `photo.spec` règle le curseur à 21 h puis à 5 h 30 (un curseur resté borné à 18 h ramènerait 21 à 18), et vérifie
   qu'en sortant on retrouve exactement le jour (ambiance 0,32, fond `9cb2b3`, brume `ccd9d9`, remontées ouvertes).
 
@@ -107,3 +109,27 @@ Rendu logiciel (SwiftShader) : temps **indicatifs**. Horaires d'ouverture : ceux
   jeu aujourd'hui (l'heure ne change qu'en mode photo, qui fige le monde), mais avec l'horloge continue, les files
   s'allongeraient et les passagers resteraient sur les sièges à la fermeture : à traiter en T15b.
 - Pas de lune ni d'ombres de nuit : la lumière de clair de lune est une ambiance uniforme.
+
+## Pour T15b (préparation, rien n'est livré)
+- **Coût d'un changement d'heure**, par étape (sonde à Plagne Centre, Moyenne, rendu logiciel, cinq heures différentes) :
+
+| Étape | Ordinateur | Téléphone |
+|---|---|---|
+| ensoleillement cuit du relief (`rebakeSun`) | 143 à 195 ms | 212 à 232 ms |
+| carte d'environnement (`buildEnvironment`) | 43 à 53 ms | 41 à 52 ms |
+| ciel, brume, soleil, nuit | moins de 1 ms | moins de 1 ms |
+| total | 186 à 238 ms | 253 à 285 ms |
+
+  L'horloge continue ne peut donc pas refaire ces deux étapes à chaque image : il faudra les étaler sur plusieurs images,
+  ou ne les refaire que toutes les quelques minutes de jeu, avec un fondu.
+- **Décisions à prendre** (avec toi) :
+  - durée d'une journée de jeu, heure de départ ;
+  - heure gardée dans la sauvegarde ou non ;
+  - robot et vues de référence : les tests supposent 10 h ; l'heure devra y rester fixe.
+- **À faire avec l'horloge** :
+  - les PNJ qui rentrent à la fermeture des remontées ;
+  - les lampadaires ;
+  - les fenêtres allumées au loin.
+
+  La marge d'appels de dessin sur tactile est de 51 (349 sur 400).
+
