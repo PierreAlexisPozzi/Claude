@@ -64,8 +64,9 @@ test (exécutions reproductibles au bit près).
 | `anim` | animation du joueur (T11), avant / après sur les mêmes images : écart ski / neige (snowpark, virages, poudreuse à la profondeur voulue), jambes jamais au-delà de 99,5 %, relèvement à 90 % et geste d'épaule du planté gardés, pied levé du patineur, regard dans le virage, fin de chute sans bond |
 | `trajets` | marche (T12) : files d'attente dans l'ordre d'arrivée et espacées, piétons jamais dans une zone interdite ni contre quelqu'un, chacun arrive à une porte ; serveurs sur leur terrasse, loin des clients, qui servent ; sièges balancés bornés, passagers à leur place |
 | `ragdoll` | chute scriptée (T13) : Rapier chargé à la première chute seulement, articulations tenues, genoux dans leurs limites, sans explosion, corps posé au sol près du skieur simulé ; glissade identique avec ou sans ragdoll ; relèvement sans bond |
+| `telephone` | missions en chaîne (T14) : appel du commerçant, acceptation au téléphone, échec puis relance à l'étape ratée (temps remis au plein), relance reproposée après rechargement, suites annoncées au carnet |
 | `mobile` | joystick fixe en bas à gauche, schuss au joystick, bouton doré contextuel, mini-carte ronde, aucun flou d'arrière-plan |
-| `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10) |
+| `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10), téléphone (T14) |
 | `perf` | appels de dessin, triangles, temps de frame, temps jusqu'à l'état jouable à Plagne Centre, ordinateur et tactile, par préréglage ; plafonds bloquants en Moyenne (1 700 / 400) depuis T4 |
 | `quality` | choix automatique du préréglage : table d'appareils (rendu logiciel, PC de jeu, portables, téléphones) |
 | `slalom` | 38 portes, descente propre, descente droit dans la pente (pénalités) ; identique à `game.html` |
@@ -79,6 +80,13 @@ test (exécutions reproductibles au bit près).
 | `vegetation` | paysage (T8) : plus de 80 % des arbres dans les bois d'OSM, mélèzes entre 12 et 50 %, silhouette lointaine commune aux deux essences, morceaux de 350 m inchangés ; aucun arbre ni rocher sur les pistes, sous les remontées, dans les bâtiments, sur les terrasses, près des personnes, dans le snowpark ou au départ ; rochers dans la roche nue et les éboulis, barres rocheuses ; lignes hors-piste sans arbre ni rocher ; suite du générateur partagé inchangée (PNJ et bouquets lointains identiques à T8a) |
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
+
+**Tranche T14 — missions en chaîne et téléphone** (mesures : `review/mesures_T14.md`, planches : `review/planche_T14_*.jpg`) :
+- **Missions en chaîne** : trois suites (Marco, Jeanne, René) s'ouvrent quand la mission précédente est réussie. Le
+  commerçant appelle sur le téléphone, et on peut accepter de là ou au comptoir.
+- **Échec et relance** : après un échec, le téléphone propose de réessayer à l'étape ratée, temps remis au plein.
+- **Téléphone** : une plaque du HUD (colonne de gauche, touche T), sans chevauchement sur ordinateur et téléphone. Elle
+  reste cachée tant qu'aucun message n'est arrivé.
 
 **Tranche T13 — ragdoll et relèvement animé** (mesures : `review/mesures_T13.md`, planches : `review/planche_T13_*.jpg`) :
 - **Ragdoll à la chute** (Rapier 0.19.3, Apache-2.0) : le corps du joueur devient un pantin articulé (11 segments,

@@ -66,5 +66,6 @@ station (remontées et PNJ seuls, pas de 0,1 s).
 ## Limites
 - Les files restent courtes (3 personnes au plus) : la foule de PNJ est petite.
 - Les piétons vont de porte à porte, sans entrer dans les immeubles ni prendre les remontées.
-- Ombres : les piétons et serveurs n'ont d'ombre que près du joueur (carte d'ombres centrée sur lui), comme les autres PNJ.
+- Ombres des piétons et serveurs : non vérifiées. Sur les vues prises loin du joueur, aucune ombre n'apparaît ; la
+  carte d'ombres suit sans doute le joueur, comme pour les autres PNJ.
 - Le corps des passagers ne s'incline pas avec le siège (seule sa position suit le balancement, moins de 5°).
