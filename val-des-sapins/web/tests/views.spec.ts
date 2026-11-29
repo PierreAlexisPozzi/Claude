@@ -65,6 +65,13 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
         s.clear(); s.camNow(); s.photo(null);
       } else if (sc.startsWith('sortie:')) {   // T15c : arrivée d'un télésiège (montée, débarquement, caméra de jeu)
         const i = s.LIFTS.findIndex((q: any) => q.name === sc.slice(7)); s.unlockAll(); s.teleportLiftTop(i); s.clear(); s.camNow(); s.photo(null);
+      } else if (sc.startsWith('porte:')) {   // T16 : devant une porte, caméra de jeu (invite « Entrer »)
+        const d = s.DOORS.find((q: any) => q.type === sc.slice(6)); s.teleport(d.ax, d.az, d.yaw + Math.PI); s.clear(); s.camNow(); s.photo(null);
+      } else if (sc.startsWith('interieur:')) {   // T16 : dans une pièce (type, heure, regard en degrés)
+        const [, t, h, a] = sc.split(':'), d = s.DOORS.find((q: any) => q.type === t);
+        if (s.SKY.hour !== +h) s.setHour(+h);
+        s.teleport(d.ax, d.az, d.yaw + Math.PI); s.clear(); s.photo(null); s.INSIDE.quiet = true; s.enterDoor(d);
+        const I = s.INSIDE; I.x += Math.sin(I.yaw) * 0.5; I.z += Math.cos(I.yaw) * 0.5; I.yaw += (+a || 0) * Math.PI / 180; I.pitch = -0.08;
       } else if (sc === 'poste') {
         const h = s.PATROL.hutAt || s.PATROL.post, r = s.PATROL.hutRot || 0, fx = h.x + Math.sin(r) * 13 + Math.cos(r) * 6, fz = h.z + Math.cos(r) * 13 - Math.sin(r) * 6;   // face à l'enseigne, un peu de biais
         s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 3, fz), at: new T.Vector3(h.x, s.H(h.x, h.z) + 1.6, h.z) });
@@ -102,7 +109,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
   await page.screenshot({ path: file, timeout: 300_000, type: 'jpeg', quality: 88 });
   if (v.kind === 'photo') await page.evaluate(() => (window as any).__ski.photoMode(false));
   if (v.kind === 'ui') await page.evaluate(() => { const s = (window as any).__ski; if (s.phoneOpen) s.phoneOpen(false); s.journal(false); if (s.closeUi) s.closeUi(); else document.getElementById('dlg')!.hidden = true; });
-  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (s.toggleHeadlamp) s.toggleHeadlamp(false); if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
+  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (s.INSIDE && s.INSIDE.open) s.exitInterior(); if (s.toggleHeadlamp) s.toggleHeadlamp(false); if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
 }
 
 async function capture(browser: Browser, target: Target, phone: boolean): Promise<string[]> {

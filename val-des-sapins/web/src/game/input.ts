@@ -16,6 +16,7 @@ import { closeShop, shopOpen } from './economy';
 import { cycleHour } from './hours';
 import { showTrick } from './hud';
 import { toggleHeadlamp } from './lamps';
+import { INSIDE, exitInterior } from './interiors';
 
 export let KEYMAP, keyOf, helpTouched, running;
 
@@ -45,6 +46,7 @@ window.addEventListener('keydown', e => {
   if (k) { input[k] = true; e.preventDefault(); }
   if (e.repeat) return;
   const key = e.key === 'Enter' || e.key === 'Escape' ? e.key : (e.key || '').toLowerCase();
+  if (INSIDE.open && 'mpulcvrxt'.includes(key) && key.length === 1) return;   // T16 : à l'intérieur, ni plan, photo, heure, lampe, caméra, motoneige, retour ni téléphone
   switch (key) {
     case 'x': queued.add('revert'); break;
     case 'e': case 'Enter': queued.add('action'); break;
@@ -53,7 +55,7 @@ window.addEventListener('keydown', e => {
     case 'm': toggleMap(); break;
     case 'j': toggleJournal(); break;
     case 't': phoneOpen(); break;   // T14 : téléphone (P est le mode photo)
-    case 'Escape': if (PHOTO.open) togglePhoto(false); else if (mapOpen) toggleMap(false); break;
+    case 'Escape': if (PHOTO.open) togglePhoto(false); else if (mapOpen) toggleMap(false); else if (INSIDE.open) exitInterior(); break;
     case 'p': togglePhoto(); break;   // T7 : mode photo
     case 'u': cycleHour(); break;   // T15b : heure (jour, crépuscule, nuit)
     case 'l': { const on = toggleHeadlamp(); showTrick(on ? 'Lampe frontale allumée' : 'Lampe frontale éteinte', on ? 'L pour l\'éteindre' : ''); break; }   // T15b

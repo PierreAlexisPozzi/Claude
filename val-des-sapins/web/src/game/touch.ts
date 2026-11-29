@@ -13,6 +13,7 @@ import { P, __set_jumpHold, input, jumpHold, queued, stick } from './player';
 import { lockOf } from './progression';
 import { cycleHour } from './hours';
 import { toggleHeadlamp } from './lamps';
+import { INSIDE } from './interiors';
 
 export let vib, joyZone, joy, joyK, bJump, bGrab, bCtx, JOY_R, joyC, grabHeld, ctxAct, jDownT, jTapT, jTimer, jDouble, jId;
 
@@ -54,11 +55,13 @@ export function touchFrame() {
 
 export function touchRelease() { stickEnd(); if (jTimer) { clearTimeout(jTimer); jTimer = 0; } __set_jumpHold(false); grabHeld = false; jId = null; bJump.classList.remove('on'); bGrab.classList.remove('on'); }
 
-export function touchHud(L, who) {
+export function touchHud(L, who, door = null) {
   const off = dlgOpen || mapOpen || jnlOpen, tc = $('touch');
   if (off !== tc.classList.contains('off')) { tc.classList.toggle('off', off); if (off) touchRelease(); }
   let lab = null; ctxAct = 'action';
-  if (P.state === 'lift') lab = 'Passer';
+  if (INSIDE.open) { const a = INSIDE.near; lab = a ? (a.exit ? 'Sortir' : a.key === 'console' ? (a.label().startsWith('Arrêter') ? 'Arrêter' : 'Relancer') : a.key === 'talk' ? 'Appeler' : 'Faire') : 'Sortir'; }   // T16
+  else if (door) lab = 'Entrer';   // T16
+  else if (P.state === 'lift') lab = 'Passer';
   else if (who && !dlgOpen) lab = 'Parler';
   else if (L && P.state === 'ski' && !lockOf(L)) lab = 'Monter';
   else if ((P.state === 'ski' && P.stillT > 5 && P.offPiste) || P.state === 'crash') { lab = 'Rejoindre'; ctxAct = 'respawn'; }
@@ -128,6 +131,7 @@ bCtx.addEventListener('pointerdown', e => { e.preventDefault(); if (ctxAct) { qu
 $('prompt').addEventListener('click', () => { if (IS_TOUCH && ctxAct) queued.add(ctxAct); });
 document.querySelectorAll('#util [data-u]').forEach(b => b.addEventListener('click', () => {
   const u = b.dataset.u;
+  if (INSIDE.open && u !== 'journal' && u !== 'qual' && u !== 'mute') return;   // T16 : à l'intérieur, ni motoneige, ni photo, ni heure
   if (u === 'journal') toggleJournal(); else if (u === 'sled') queued.add('sled'); else if (u === 'respawn') queued.add('respawn');
   else if (u === 'cam') __set_camMode((camMode + 1) % 3); else if (u === 'qual') cycleQuality();
   else if (u === 'photo') { $('more').hidden = true; togglePhoto(true); }   // T7
@@ -136,6 +140,6 @@ document.querySelectorAll('#util [data-u]').forEach(b => b.addEventListener('cli
   else if (u === 'mute') { const on = sfx.toggle(); b.textContent = 'Son : ' + (on ? 'oui' : 'non'); $('muteBtn').textContent = b.textContent; }
 }));
 $('moreBtn').addEventListener('click', () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', String(!m.hidden)); $('moreBtn').classList.toggle('on', !m.hidden); });
-$('miniWrap').addEventListener('click', () => { if (running) toggleMap(); });
+$('miniWrap').addEventListener('click', () => { if (running && !INSIDE.open) toggleMap(); });
 window.addEventListener('resize', placeUtil);
 }

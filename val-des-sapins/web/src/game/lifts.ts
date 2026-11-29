@@ -155,7 +155,7 @@ export function liftClock(dt) {
   for (const L of LIFTS) {
     const mine = running && P.state === 'lift' && P.lift === L && !mapOpen && !dlgOpen && !jnlOpen;
     L.mult = mine && (input.grab || input.up) ? 4 : 1;
-    L.phase = (L.phase || 0) + dt * L.speed * (mapOpen || dlgOpen || jnlOpen || (!liftsOpen() && !mine) ? 0 : L.mult);   // T15a : à l'arrêt hors horaires (sauf celle où monte le joueur)
+    L.phase = (L.phase || 0) + dt * L.speed * (mapOpen || dlgOpen || jnlOpen || L.stopped || (!liftsOpen() && !mine) ? 0 : L.mult);   // T16 : L.stopped, arrêt depuis le poste de contrôle   // T15a : à l'arrêt hors horaires (sauf celle où monte le joueur)
   }
 }
 

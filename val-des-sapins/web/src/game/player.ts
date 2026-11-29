@@ -543,6 +543,7 @@ export function tryBoard() {
   const L = nearLift(12); if (!L) return;
   if (!liftsOpen()) { showTrick('Remontée fermée', 'Les remontées ouvrent à ' + fmtHour(NIGHT.open[0]) + ' et ferment à ' + fmtHour(NIGHT.open[1])); return; }   // T15a
   const lk = lockOf(L); if (lk) { showTrick('Remontée fermée', lk.goal); return; }
+  if (L.stopped) { showTrick('Remontée arrêtée', 'Relancez-la depuis le poste de contrôle de la gare'); return; }   // T16
   P.state = 'lift'; P.lift = L; P.liftS = L.s0; P.vel.set(0, 0, 0); P.edge = 0; P.charge = 0; riderEvent('ride', L);
   L.own.visible = true;
   showTrick(L.name, (L.type === 'tbar' ? 'Tenez la perche' : 'Bonne montée') + ' · ↑ pour accélérer · E pour passer');

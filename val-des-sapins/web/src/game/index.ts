@@ -3,6 +3,7 @@
 
 // Ordre d'évaluation de game.html : chaque section s'initialise dans l'ordre du fichier d'origine.
 import { initPhoto } from './photo';
+import { initInteriorInput } from './interiors';
 import * as m0 from './core';
 import * as m1 from './render';
 import * as m2 from './world-data';
@@ -80,4 +81,5 @@ export function runGame(): void {
   m33.__init_7311();
   m34.__init_7403();
   initPhoto();   // T7 : mode photo (après le HUD et les commandes)
+  initInteriorInput(m1.canvas);   // T16 : regard à l'intérieur des bâtiments
 }

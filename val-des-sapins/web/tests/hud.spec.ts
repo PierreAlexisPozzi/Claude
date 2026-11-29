@@ -100,6 +100,14 @@ async function survey(page: Page, target: Target, size: (typeof SIZES)[number]) 
     await page.evaluate(() => (window as any).__ski.photoMode(true)); await settle(); shots['photo'] = await measure(page);
     await page.evaluate(() => (window as any).__ski.photoMode(false)); await settle();
   }
+  // T16 : devant une porte (invite « Entrer ») et dans une pièce (invite de sortie, bouton d'action tactile)
+  if (target === 'web') {
+    await page.evaluate(() => { const s = (window as any).__ski, d = s.DOORS.find((q: any) => q.type === 'studio'); s.INSIDE.quiet = true; s.teleport(d.ax, d.az, d.yaw + Math.PI); s.step(1); });
+    await pump(page, 2, 0.05); await settle(); shots['porte'] = await measure(page);
+    await page.evaluate(() => { const s = (window as any).__ski; s.enterDoor(s.nearDoor().door); });
+    await pump(page, 2, 0.05); await settle(); shots['intérieur'] = await measure(page);
+    await page.evaluate(() => (window as any).__ski.exitInterior()); await settle();
+  }
   return shots;
 }
 

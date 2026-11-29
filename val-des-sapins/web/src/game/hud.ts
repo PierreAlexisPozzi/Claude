@@ -10,6 +10,8 @@ import { dlgOpen, jnlOpen } from './journal';
 import { drawMini, mapOpen } from './maps';
 import { missionById, missionStep, missionTargets } from './missions';
 import { nearPerson } from './people';
+import { doorName, nearDoor } from './doors';
+import { INSIDE, actLabel, prewarm } from './interiors';
 import { LIFTS, PISTES, SNOW, tunnels, zoneAt } from './pistes';
 import { P, input, nearLift, pressName } from './player';
 import { LINE, RIDER, fmtTime, levelProgress, lockOf, medalTimes, riderLevel } from './progression';
@@ -194,13 +196,15 @@ export function updateHud(dt) {
   $('st').textContent = st;
   $('pts').textContent = fmt(P.score);
   const pr = $('prompt');
-  const L = nearLift(12), who = nearPerson();
-  if (P.state === 'lift') { pr.innerHTML = '<span class="key">↑</span> Accélérer toute la remontée · <span class="key">E</span> Passer la montée'; pr.hidden = false; }
+  const L = nearLift(12), who = nearPerson(), dr = INSIDE.open ? null : nearDoor(), door = dr && (!who || dr.dist < Math.hypot(who.n.x - P.pos.x, who.n.z - P.pos.z)) ? dr.door : null;
+  if (INSIDE.open) { const a = INSIDE.near; pr.innerHTML = a ? '<span class="key">E</span> ' + actLabel(a) : IS_TOUCH ? 'Joystick : marcher · glisser : regarder' : '<span class="key">↑↓←→</span> Marcher · <span class="key">Échap</span> Sortir'; pr.hidden = false; }   // T16 : à l'intérieur
+  else if (door) { pr.innerHTML = '<span class="key">E</span> Entrer · ' + doorName(door); pr.hidden = false; prewarm(); }   // T16 : devant une porte
+  else if (P.state === 'lift') { pr.innerHTML = '<span class="key">↑</span> Accélérer toute la remontée · <span class="key">E</span> Passer la montée'; pr.hidden = false; }
   else if (who && !dlgOpen) { pr.innerHTML = '<span class="key">E</span> Parler à ' + who.name + ' · ' + who.role + (who.markKind === '!' ? ' <b class="bang">!</b>' : who.markKind === '?' ? ' <b class="bang q">?</b>' : ''); pr.hidden = false; }
-  else if (L && P.state === 'ski') { const lk = lockOf(L); pr.innerHTML = lk ? '🔒 ' + L.code + ' ' + L.name + ' · ' + lk.goal.toLowerCase() : '<span class="key">E</span> Monter · ' + L.code + ' ' + L.name; pr.hidden = false; }
+  else if (L && P.state === 'ski') { const lk = lockOf(L); pr.innerHTML = lk ? '🔒 ' + L.code + ' ' + L.name + ' · ' + lk.goal.toLowerCase() : L.stopped ? '⏸ ' + L.code + ' ' + L.name + ' · arrêtée depuis le poste de contrôle' : '<span class="key">E</span> Monter · ' + L.code + ' ' + L.name; pr.hidden = false; }
   else if (P.state === 'ski' && P.stillT > 5 && P.offPiste) { pr.innerHTML = '<span class="key">R</span> Bloqué ? Rejoindre la remontée la plus proche'; pr.hidden = false; }
   else pr.hidden = true;
-  if (IS_TOUCH) touchHud(L, who);
+  if (IS_TOUCH) touchHud(L, who, door);
   $('trick').classList.toggle('low', $('toasts').childElementCount > 0);   // a toast owns the band under the tracker on phones
   document.body.classList.toggle('modal', dlgOpen || mapOpen || jnlOpen);
   stackHud();

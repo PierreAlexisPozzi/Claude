@@ -11,6 +11,8 @@ import { restoreMission } from './missions';
 import { PANTS_C, ZERO_M, npcMesh, npcs } from './npcs';
 import { LIFTS, PISTES, SN, snowAt, zoneAt } from './pistes';
 import { P, tryBoard } from './player';
+import { nearDoor } from './doors';
+import { enterDoor } from './interiors';
 import { SMALL_LAYER, scene } from './render';
 import { H, normalAt } from './terrain';
 import { PLAGNE } from './world-data';
@@ -156,7 +158,12 @@ export function nearPerson(r = 5.5) {
   return best;
 }
 
-export function tryAction() { const d = nearPerson(); if (d) openDialog(d); else tryBoard(); }
+export function tryAction() {
+  // T16 : une porte à moins de 1,8 m passe avant l'embarquement (elles en sont à plus de 4 m) et avant une personne plus loin qu'elle
+  const d = nearPerson(), dr = nearDoor();
+  if (dr && (!d || dr.dist < Math.hypot(d.n.x - P.pos.x, d.n.z - P.pos.z))) { enterDoor(dr.door); return; }
+  if (d) openDialog(d); else tryBoard();
+}
 
 export function __init_6559() {
 

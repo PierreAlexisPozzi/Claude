@@ -1560,5 +1560,155 @@
    239.61,
    -165.06
   ]
+ },
+ {
+  "id": "facade-porte-studio",
+  "title": "T16 · porte d'immeuble (Aime 2000)",
+  "kind": "façade",
+  "from": [
+   -866.7,
+   354.25,
+   -648.69
+  ],
+  "at": [
+   -860.39,
+   353.41,
+   -651.22
+  ]
+ },
+ {
+  "id": "facade-porte-control",
+  "title": "T16 · porte du poste de contrôle, gare aval du télésiège du Golf",
+  "kind": "façade",
+  "from": [
+   -691.03,
+   240.03,
+   -1268.91
+  ],
+  "at": [
+   -687.16,
+   239.02,
+   -1262.35
+  ]
+ },
+ {
+  "id": "facade-porte-chalet",
+  "title": "T16 · porte de chalet",
+  "kind": "façade",
+  "from": [
+   -29.77,
+   76.05,
+   -1121.07
+  ],
+  "at": [
+   -23.67,
+   75.55,
+   -1118.07
+  ]
+ },
+ {
+  "id": "facade-porte-skishop",
+  "title": "T16 · porte vitrée du magasin de sport",
+  "kind": "façade",
+  "from": [
+   -944.98,
+   363.49,
+   -745.48
+  ],
+  "at": [
+   -938.67,
+   362.99,
+   -748.01
+  ]
+ },
+ {
+  "id": "porte-immeuble",
+  "title": "T16 · porte d'immeuble, invite « Entrer »",
+  "kind": "scene",
+  "scene": "porte:studio"
+ },
+ {
+  "id": "porte-poste-controle",
+  "title": "T16 · porte du poste de contrôle d'un télésiège",
+  "kind": "scene",
+  "scene": "porte:control"
+ },
+ {
+  "id": "interieur-studio-jour",
+  "title": "T16 · studio au 7ᵉ étage, 10 h (vue réelle par la fenêtre)",
+  "kind": "scene",
+  "scene": "interieur:studio:10:0"
+ },
+ {
+  "id": "interieur-deux-pieces-nuit",
+  "title": "T16 · deux-pièces, 21 h",
+  "kind": "scene",
+  "scene": "interieur:apt:21:0"
+ },
+ {
+  "id": "interieur-hall",
+  "title": "T16 · hall d'entrée et casiers à skis",
+  "kind": "scene",
+  "scene": "interieur:hall:10:0"
+ },
+ {
+  "id": "interieur-local-skis",
+  "title": "T16 · local à skis au niveau de la neige",
+  "kind": "scene",
+  "scene": "interieur:skiroom:10:0"
+ },
+ {
+  "id": "interieur-chalet-nuit",
+  "title": "T16 · chalet, feu de cheminée, 21 h",
+  "kind": "scene",
+  "scene": "interieur:chalet:21:0"
+ },
+ {
+  "id": "interieur-poste-controle",
+  "title": "T16 · poste de contrôle d'un télésiège : pupitre, écrans vivants, vue sur la ligne",
+  "kind": "scene",
+  "scene": "interieur:control:10:0"
+ },
+ {
+  "id": "interieur-poste-commande",
+  "title": "T16 · poste de commande d'une télécabine",
+  "kind": "scene",
+  "scene": "interieur:controlG:10:0"
+ },
+ {
+  "id": "interieur-location-skis",
+  "title": "T16 · magasin de sport et location",
+  "kind": "scene",
+  "scene": "interieur:skishop:10:0"
+ },
+ {
+  "id": "interieur-boulangerie",
+  "title": "T16 · boulangerie",
+  "kind": "scene",
+  "scene": "interieur:food:10:0"
+ },
+ {
+  "id": "interieur-bar-nuit",
+  "title": "T16 · bar d'après-ski, 21 h",
+  "kind": "scene",
+  "scene": "interieur:bar:21:0"
+ },
+ {
+  "id": "interieur-bar-vue",
+  "title": "T16 · bar d'après-ski, vue sur le front de neige",
+  "kind": "scene",
+  "scene": "interieur:bar:10:180"
+ },
+ {
+  "id": "interieur-souvenirs",
+  "title": "T16 · boutique de souvenirs",
+  "kind": "scene",
+  "scene": "interieur:boutique:10:0"
+ },
+ {
+  "id": "interieur-office",
+  "title": "T16 · forfaits et office de tourisme",
+  "kind": "scene",
+  "scene": "interieur:office:10:0"
  }
 ]

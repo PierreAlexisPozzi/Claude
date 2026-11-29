@@ -31,6 +31,8 @@ import { updateTrails } from './trails';
 import { updateTunnelFx } from './tunnels';
 import { placeSledMesh } from './vehicles';
 import { updateLamps } from './lamps';
+import { INSIDE, interiorFrame } from './interiors';
+import { shopOpen } from './economy';
 
 export let acc, clock, introT, timer, perf, cycleQuality;
 
@@ -39,7 +41,14 @@ export function __set_clock(v) { return (clock = v); }
    // delta time; pauses cleanly when the tab is hidden
 export function frame(now) {
   requestAnimationFrame(frame);
-  timer.update(now); const dt0 = Math.min(0.1, timer.getDelta()), dt = PHOTO.open ? 0 : dt0; clock += dt;   // T7 : le mode photo fige le monde
+  timer.update(now); const dt0 = Math.min(0.1, timer.getDelta()), dt = PHOTO.open ? 0 : dt0;
+  if (INSIDE.open) {   // T16 : dans un bâtiment, le monde est figé ; seule la pièce est rendue
+    interiorFrame(dt0, mapOpen || dlgOpen || jnlOpen || shopOpen);
+    post.film.uniforms.uTime.value = clock + performance.now() * 0.001; post.composer.render(dt0);
+    if (running) { updateHud(dt0); sfx.update(); }
+    return;
+  }
+  clock += dt;   // T7 : le mode photo fige le monde
   if (running && !mapOpen && !dlgOpen && !jnlOpen && !PHOTO.open) {
     acc += dt; let n = 0;
     if (IS_TOUCH) touchFrame();
