@@ -186,3 +186,58 @@ Demandé : lampadaires allumés la nuit dans les villages et sur **toutes les pi
   ragdoll depuis T13, que le test ne voyait pas parce que le tirage était favorable.
 - Le test fixe désormais l'axe de la chute (graine propre au test) : il ne dépend plus du reste du jeu. La limite reste à
   corriger (prolonger la chute jusqu'à ce que le corps soit posé, ou l'y aider).
+
+# T15c — gares des remontées, sièges au niveau du quai, sortie des télésièges
+
+Demandé : retravailler les gares des télésièges et télécabines, **le Colorado pour qu'il ressemble au vrai** ; les sièges
+étaient trop hauts en gare ; à l'arrivée, on tombait sur le bâtiment, qui cachait les pistes à prendre.
+
+## Sources (Colorado)
+- Reportage « TSD6 du Colorado » de remontees-mecaniques.net (texte de 2009, photos de 2008, auteur Geofrider) :
+  <https://www.remontees-mecaniques.net/bdd/reportage-2295.html>. Télésiège débrayable 6 places Poma (1995), **gares
+  Omega à couvertures basses**, structures posées sur un massif de béton en Z, gare motrice en aval (1976 m), gare de
+  tension en amont (2278 m), 93 sièges, 3 000 personnes/heure. Aucune source trouvée sur un remplacement depuis.
+- Les photos ont servi de référence visuelle seulement : elles ne sont pas versionnées ni reprises dans le jeu.
+- Autres appareils, d'après les fiches du même site : Bécoin = débrayable 6 places Leitner ; Golf et Boulevard =
+  télésièges à pinces fixes Poma. Pas de photos de leurs gares : elles sont refaites de façon générique.
+
+## Gares (`fauna.ts`)
+| Style | Appareils | Aspect |
+|---|---|---|
+| Omega (d'après photos) | Colorado | capot long et bas à pans coupés, blanc à joints de panneaux, liseré noir et bande rouge ; massif de béton beige ; capot noir de la motorisation sur la gare aval, petit capot rouge sur la gare amont ; cabine d'exploitation en bois ; sans logo ni inscription |
+| débrayable générique | Bécoin, Bergerie, 1800, Mélèzes | capot long sur portique d'acier, hublots |
+| pinces fixes | Golf, Boulevard | poulie sous un petit capot rond sur un fût, caisson au pied |
+| télécabine | Télémétro, Télébus | halle vitrée fermée, toit enneigé, quai |
+
+## Sièges au niveau du quai (`lifts.ts`)
+- Avant : le câble passait à 6,8 m au-dessus du sol aux gares de télésiège (7,6 m pour les télécabines), soit une
+  assise à environ 4,4 m du quai.
+- Maintenant, près des gares, sièges et cabines descendent : assise à 0,50–0,54 m à l'embarquement et au débarquement
+  sur les 7 télésièges, plancher des cabines à 0,35 m ; le profil suit le relief au mètre près, jamais à moins de 0,4 m
+  de la neige (0,25 m pour les cabines) ; raccord de 12 m après le quai (`gares.spec`).
+- **Le tracé du câble et la longueur des lignes ne changent pas** (au millimètre) : durées de trajet, robot et parité
+  avec `game.html` inchangés. Le joueur et les PNJ assis suivent leur siège.
+
+## Sortie des télésièges et télécabines (`exits.ts`)
+- Avant : le joueur était posé sur le point de sortie d'origine, souvent face à la gare (au 1800 : sous le capot).
+- Maintenant, pour le joueur seulement (le point d'origine reste celui des PNJ, des missions et du départ) :
+  - **sorties** : les pistes qui passent à moins de 160 m de la gare d'arrivée, plus bas qu'elle (4 au plus) ;
+  - **point d'arrivée** : autour de la gare (16 à 60 m), hors de toutes les gares, des immeubles, des terrasses et des
+    obstacles, sur une pente skiable ; la gare derrière ou de côté ; la caméra de poursuite hors de toute gare ;
+  - **cap** vers les sorties les plus proches (un point de chaque piste ~48 m plus bas) ;
+  - **bandeau** d'arrivée : « Arrivée · altitude · remontée », puis les sorties avec leur direction (← ↖ ↑ ↗ → ↓).
+- `sorties.spec` (vraie montée sur chacune des 9 remontées) : joueur au point d'arrivée (écart 0), gare à plus de 70°
+  de l'axe de la caméra (79 à 151°), une sortie à moins de 60° (2 à 13°), flèches dans le bandeau.
+
+## Coût et tests (T15b + T15c, commit `e3f9646`)
+- Plagne Centre, préréglage Moyen, 10 h (`perf.spec`) : **598 appels de dessin sur ordinateur, 359 sur tactile**
+  (581 / 349 avant). Lampadaires : 2 appels (mâts, têtes) ; gares : quelques appels de plus (une instance par pièce et
+  par matière dans l'assemblage). Plafonds : 1 700 / 400 ; la marge tactile passe de 51 à 41.
+- À 21 h, frontale allumée (`lampadaires.spec`) : 589 / 359 en Moyenne ; Basse 443, Haute 589, Ultra 619 sur ordinateur ;
+  aucun nuanceur en erreur, dans aucun préréglage, sur ordinateur comme sur tactile.
+- Suite complète : **51 tests au vert, 1 en échec, 2 ignorés** (prototypes T3). L'échec : `trajets`, qui recalculait la
+  place des passagers PNJ sans l'abaissement des sièges en gare (6,8 m d'écart près des gares) ; le test tient compte
+  de l'abaissement, relancé seul sur la même version : au vert (écart ~0).
+- **Robot : 113/115 pistes, 17 chutes, 17/17 remontées, identique à `game.html`** (il vérifie l'arrivée au nouveau point
+  de sortie du joueur ; la longueur des lignes est inchangée).
+- `ragdoll` à graine fixe : bassin à 0,17 m en fin de chute.

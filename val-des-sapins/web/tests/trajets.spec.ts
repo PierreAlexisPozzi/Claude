@@ -41,7 +41,8 @@ test('trajets à pied : files d’attente, piétons, serveurs, sièges balancés
       for (const n of s.npcs) if (n.mode === 'lift' && n.L.type === 'chair' && n.show === 'sit') {   // (l'image de l'embarquement, encore au sol, n'est pas comptée)
         const L = n.L, u = (L.phase + n.chair * L.spacing) % (2 * L.total), sw = s.chairSwing(L, n.chair, u, s.clock);
         swingMax = Math.max(swingMax, Math.abs(sw));
-        const g = L.up.pointAt(u, new s.THREE.Vector3()), dy = n.y - g.y, expect = -2.3 * Math.cos(sw) - 0.12 * Math.sin(sw);
+        const g = L.up.pointAt(u, new s.THREE.Vector3()); g.y -= s.liftDrop(L, u);   // T15c : siège abaissé près des gares
+        const dy = n.y - g.y, expect = -2.3 * Math.cos(sw) - 0.12 * Math.sin(sw);
         seatErr = Math.max(seatErr, Math.abs(dy - expect));
       }
     }
