@@ -9,6 +9,8 @@ import { openGame, start, pump, expectNoErrors } from './helpers';
 
 test('nuit : crépuscule, nuit, remontées fermées, jour inchangé', async ({ page }) => {
   test.setTimeout(10 * 60_000);
+  const shaderErrors: string[] = [];
+  page.on('console', (m) => { if (/not compiled|Shader Error|program not valid/i.test(m.text())) shaderErrors.push(m.text().slice(0, 200)); });
   await openGame(page, 'web');
   await start(page);
   await pump(page, 2);
@@ -51,5 +53,6 @@ test('nuit : crépuscule, nuit, remontées fermées, jour inchangé', async ({ p
   expect(r.msg).toMatch(/Remontée fermée/);
   expect(r.calls).toBeLessThan(1700);
   expect(r.phaseMovedDay).toBeGreaterThan(0);
+  expect(shaderErrors).toEqual([]);   // le ciel (et la carte d'environnement) compilent
   await expectNoErrors(page);
 });

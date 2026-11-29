@@ -82,12 +82,12 @@ export function calibrateSky(s) { SKY.scale = 1; SKY.scale = 0.68 / lum(horizonC
    nuit, lueur du côté du soleil couché pendant le crépuscule, étoiles quand le soleil est à plus de 7° sous l'horizon.
    Mêmes seuils que night.ts (ambiance, brume). */
 const NIGHT_GLSL = `vec3 dayC = texColor * uSkyScale * vec3( 0.9, 0.96, 1.12 );
-  float sy = normalize( sunPosition ).y, nW = 1.0 - smoothstep( -0.21, 0.07, sy );
+  float sy = vSunDirection.y, nW = 1.0 - smoothstep( -0.21, 0.07, sy );   // direction du soleil normalisée (varying du ciel)
   if ( nW > 0.0 ) {
     vec3 dir = normalize( vWorldPosition - cameraPosition );
     float h = clamp( dir.y, 0.0, 1.0 );
     vec3 nightC = mix( vec3( 0.020, 0.030, 0.060 ), vec3( 0.0025, 0.0045, 0.012 ), sqrt( h ) );
-    vec2 sd = normalize( sunPosition.xz + vec2( 1e-5 ) ), dd = normalize( dir.xz + vec2( 1e-5 ) );
+    vec2 sd = normalize( vSunDirection.xz + vec2( 1e-5 ) ), dd = normalize( dir.xz + vec2( 1e-5 ) );
     float toward = max( dot( sd, dd ), 0.0 ), tw = smoothstep( -0.21, -0.02, sy ) * ( 1.0 - smoothstep( 0.0, 0.07, sy ) );
     nightC += tw * ( vec3( 1.0, 0.45, 0.18 ) * pow( toward, 4.0 ) * exp( -h * 7.0 ) * 0.55 + vec3( 0.20, 0.28, 0.55 ) * exp( -h * 2.5 ) * 0.18 );
     vec3 sp = dir * 420.0, cell = floor( sp );
