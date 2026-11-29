@@ -1,0 +1,88 @@
+# T16 — entrer dans les bâtiments
+
+Demandé : « Dans le gameplay, ajoute la possibilité de rentrer dans des bâtiments (immeuble, cabine de télésiège,
+chalets, etc). Ajoute plus de variétés d'intérieurs et pour les télésièges c'est des postes de contrôle ».
+
+## Ce qui a été fait
+
+- **Portes** (`src/game/doors.ts`) : 348 portes, un seul maillage instancié (un appel de dessin).
+  - Immeubles (barres, tours, paquebot, résidences de bois) : sur la façade avant (front de neige), à l'écart des
+    commerces et des terrasses ; deux sur les façades de plus de 34 m.
+  - Chalets : une porte sur la façade avant.
+  - Commerces d'OpenStreetMap : la porte vitrée de la vitrine.
+  - Remontées : la cabine d'exploitation de chaque gare (aval et amont) ; pour les télécabines, une salle de commande
+    dans la halle.
+  - Seuil (1,2 m devant la porte) libre : ni bâtiment, ni terrasse, ni obstacle, ni lampadaire, ni pente de plus de 35°,
+    à plus de 4 m de tout point d'embarquement (E y fait toujours monter) et de 3 m des arrivées. Porte posée sur la
+    neige ; si la neige est à plus de 1,2 m sous le rez-de-chaussée (immeuble sur la pente), c'est un local à skis au
+    niveau de la neige, ou un logement desservi par là.
+- **Pièces** (`src/game/rooms.ts`) : construites à l'entrée, jamais au démarrage, d'après la graine de la porte (aucun
+  tirage du générateur partagé). 12 types ; dimensions, palette (murs, sols, tissus, bois), côté (miroir) et meubles
+  varient d'une porte à l'autre.
+- **Intérieur** (`src/game/interiors.ts`) :
+  - le monde se fige (comme le mode photo) ; la chaîne de rendu passe sur la scène de la pièce (rendu, occlusion
+    ambiante à l'échelle d'une pièce) ;
+  - vue par les fenêtres : le monde capturé à l'entrée par une caméra cubique posée à la fenêtre (à l'étage du
+    logement, au centre de la cabine, dans la halle), sans recalcul des ombres, orientée comme la façade ;
+  - éclairage fixe (même nombre de lumières pour toutes les pièces : aucun nuanceur recompilé d'une pièce à l'autre) :
+    lumière de surface sur la fenêtre principale et ciel le jour, trois lampes (dont le feu de cheminée, qui vacille) ;
+  - marche à la première personne, collisions avec les murs et les meubles ; E : l'action proche ; Échap : sortir ;
+  - postes de contrôle : écrans vivants, arrêt / remise en marche de la remontée.
+- **Pré-compilation** : les matières des pièces sont compilées à l'approche de la première porte.
+
+## Mesures
+
+- **Portes** : 348 (189 d'immeubles, 107 de commerces, 34 postes de contrôle, 18 de chalets) ; placées au démarrage en
+  moins d'une milliseconde ; un appel de dessin (vérifié : un de plus quand le maillage est visible).
+  - par type de pièce : 72 deux-pièces, 61 studios, 40 locaux à skis, 16 halls, 18 chalets, 29 postes de télésiège ou
+    de téléski, 5 postes de télécabine, 30 magasins de sport, 45 bars et restaurants, 21 bureaux, 8 commerces de
+    bouche, 3 boutiques ;
+  - refus (seuils essayés puis écartés, une porte essayant plusieurs places) : commerce voisin 21, sur une terrasse 17 +
+    13, contre une vitrine de commerce 23, obstacle 6, pente 3 + 3 + 2, dénivelé de gare 5 ; 2 gares sur 36 sans poste
+    (amont du Golf et du Funiplagne) ;
+  - seuil le plus proche d'un point d'embarquement : 7,7 m ; d'une arrivée : 5,2 m ; aucune porte à portée au point
+    d'embarquement des 18 remontées.
+- **Pièces** (les 348, sans les afficher) : point d'apparition libre partout ; sortie, pupitre et comptoir atteignables à
+  pied ; au moins 96 % du sol libre accessible depuis l'entrée ; 205 variantes distinctes (type, dimensions, nombre de
+  pièces de mobilier, volumes de collision) ; 12 types.
+- **Entrée** (rendu logiciel SwiftShader, indicatif) : capture de la vue (6 faces) 23 à 123 ms, construction de la pièce
+  1 à 57 ms ; première entrée 312 ms (environnement de la pièce et éclairage de surface préparés une fois) ;
+  9 à 23 appels de dessin dans une pièce (chalet : 23, avec les flammes).
+- **Plagne Centre (Moyenne)** : 612 appels de dessin sur ordinateur, 365 sur tactile (611 / 364 avant : les portes) ; la
+  nuit 603 / 365 ; plafonds 1 700 / 400.
+- **Tests** : suite complète sur `e5e0f4d` : **53 au vert, 2 ignorés** (45,9 min) ; robot 113/115 pistes, 17 chutes,
+  18/18 remontées, identique à `game.html`. Après le correctif des portes (`4dc50fc`) : `interieurs`, `perf` (×2),
+  `lampadaires` (×2), `nuit`, `boot`, `hud` (×3) et `robot` : 11 au vert. HUD : 21 états sans chevauchement dans les
+  trois formats (19 avant, plus « devant une porte » et « dans une pièce »).
+- **Correctif en cours de tranche** : les portes étaient invisibles au premier commit (la sphère englobante d'un maillage
+  instancié est celle de sa géométrie dans ce projet ; `computeBoundingSphere()` la vidait). Repéré au relevé des
+  appels de dessin, corrigé, et désormais vérifié par `interieurs`.
+
+## Calibrage de la lumière
+
+- Premier essai : pièces blanches, délavées. Cause mesurée (luminance moyenne au centre de l'image, en coupant chaque
+  source tour à tour) : l'environnement « pièce » de three.js (`RoomEnvironment`, très lumineux) ; la pièce trop claire
+  déclenchait aussi le bloom sur toute l'image (voile). Réglage retenu : environnement à 0,3–0,4 % (reflets seulement),
+  lampes 1,5 × leur valeur nominale la nuit (0,55 de jour), lumière de fenêtre 2 nits, ciel 0,03–0,21.
+
+## Limites
+
+- Intérieurs inventés (aucun relevé des vrais logements, commerces ou postes de La Plagne) ; pièces plus grandes que la
+  place réelle derrière la porte.
+- La vue des fenêtres est fixe pendant la visite (le monde est figé) ; personne à l'intérieur.
+- Les skieurs ignorent l'arrêt d'une remontée comme sa fermeture de nuit : ceux qui sont sur les sièges restent
+  immobiles, la file attend.
+- Deux gares sur 36 sans poste de contrôle (gare amont du Golf et du Funiplagne : seuil en pente ou en contrebas).
+- Les fenêtres peintes vues de l'extérieur (atlas de pièces) ne correspondent pas aux pièces visitables.
+
+# T16b — pisteurs sur la carte
+
+Demandé : « lorsque les pisteurs nous cherchent, il faut voir leur emplacement sur la carte pour essayer de leur
+échapper ».
+
+- Pastille rouge à croix blanche et pointe de direction pour chaque pisteur à ta recherche, sur la mini-carte (épinglée
+  au bord hors du cadre) et sur le plan ; zone de 160 m où il te repère à découvert (rouge pâle) ; ✚ rouge dans le
+  bandeau-boussole pour le plus proche.
+- Mesuré sur l'image (`carte-pisteurs`) : à la position calculée, 104 pixels rouges sur la mini-carte et 175 sur le plan
+  pendant la poursuite, 0 quand les pisteurs rentrent ; ✚ affiché puis masqué.
+- Vues : `pisteurs-poursuite`, `ui-vigilance`, `plan-poursuite`, avant (T16) / après.

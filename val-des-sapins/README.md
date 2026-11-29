@@ -69,8 +69,10 @@ test (exécutions reproductibles au bit près).
 | `lampadaires` | lampadaires (T15b) : aucun mât dans un bâtiment, une piste, sous une remontée, dans un tunnel ou contre un arbre ; écart le long des pistes ; éteints et sans lumière ajoutée le jour ; à 21 h, neige plus claire sous un mât qu'à mi-chemin et qu'en hors-piste (mesuré sur l'image), frontale qui éclaire, aucun nuanceur recompilé, nombre de lumières fixe ; coût et nuanceurs dans chaque préréglage |
 | `gares` | gares (T15c) : style par appareil (Colorado, pinces fixes, télécabines) ; assise à 0,3–0,9 m du quai à l'embarquement et au débarquement, jamais sous la neige le long du raccord |
 | `sorties` | sorties (T15c) : après une vraie montée, joueur au point d'arrivée, gare hors de l'axe de la caméra, une sortie devant, bandeau des sorties avec flèches |
+| `interieurs` | bâtiments (T16) : plus de 250 portes de chaque sorte, seuil libre hors des bâtiments, à plus de 4 m de tout embarquement (aucune porte à portée au point d'embarquement des 18 remontées) ; les 348 pièces : apparition libre, sortie et pupitre ou comptoir atteignables à pied, au moins 12 types et 150 variantes ; entrée par E pour chaque type (invite « Entrer »), monde figé, 5 s de marche contre les murs sans les traverser, sortie par Échap sur le seuil tourné vers l'extérieur, à l'arrêt, même heure ; poste de contrôle : arrêt (véhicules immobiles, embarquement refusé) et relance ; nuit : trois lampes, feu de cheminée, aucune erreur |
+| `carte-pisteurs` | pisteurs sur la carte (T16b) : poursuite à deux flocons ; pastille rouge à la position calculée sur la mini-carte et sur le plan, mesurée sur l'image, absente quand les pisteurs rentrent ; ✚ dans le bandeau, puis masqué |
 | `mobile` | joystick fixe en bas à gauche, schuss au joystick, bouton doré contextuel, mini-carte ronde, aucun flou d'arrière-plan |
-| `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10), téléphone (T14) |
+| `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10), téléphone (T14), devant une porte et dans une pièce (T16) |
 | `perf` | appels de dessin, triangles, temps de frame, temps jusqu'à l'état jouable à Plagne Centre, ordinateur et tactile, par préréglage ; plafonds bloquants en Moyenne (1 700 / 400) depuis T4 |
 | `quality` | choix automatique du préréglage : table d'appareils (rendu logiciel, PC de jeu, portables, téléphones) |
 | `slalom` | 38 portes, descente propre, descente droit dans la pente (pénalités) ; identique à `game.html` |
@@ -84,6 +86,42 @@ test (exécutions reproductibles au bit près).
 | `vegetation` | paysage (T8) : plus de 80 % des arbres dans les bois d'OSM, mélèzes entre 12 et 50 %, silhouette lointaine commune aux deux essences, morceaux de 350 m inchangés ; aucun arbre ni rocher sur les pistes, sous les remontées, dans les bâtiments, sur les terrasses, près des personnes, dans le snowpark ou au départ ; rochers dans la roche nue et les éboulis, barres rocheuses ; lignes hors-piste sans arbre ni rocher ; suite du générateur partagé inchangée (PNJ et bouquets lointains identiques à T8a) |
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
+
+**T16b — pisteurs sur la carte** (demandé : « lorsque les pisteurs nous cherchent, il faut voir leur emplacement sur la
+carte pour essayer de leur échapper ») :
+- Pendant une poursuite, chaque pisteur lancé à ta recherche est une **pastille rouge à croix blanche** avec une pointe
+  dans son sens de marche, sur la **mini-carte** (épinglée au bord quand il est hors du cadre) et sur le **plan** (M).
+- Autour de lui, en rouge pâle, la **zone de 160 m** où il te repère à découvert (dans les bois, il ne te voit pas).
+- Dans le **bandeau-boussole**, ✚ rouge indique le plus proche, gardé au bord quand il est derrière toi.
+- Rien n'apparaît hors poursuite, ni pour les pisteurs qui rentrent au poste.
+
+**Tranche T16 — entrer dans les bâtiments** (mesures : `review/mesures_T16.md`, planches : `review/planche_T16_*.jpg`) :
+- **Portes** : 348, dessinées en un seul appel de dessin. Une ou deux par immeuble (front de neige, à l'écart des
+  commerces et des terrasses), une par chalet, la porte vitrée de chaque commerce d'OpenStreetMap, et un **poste de
+  contrôle** à chaque gare de remontée (aval et amont). Seuil libre, posé sur la neige, à plus de 4 m de tout point
+  d'embarquement : E y fait toujours monter dans la remontée.
+- **Entrer** : E devant la porte (invite « Entrer · Studio · 7ᵉ étage », bouton « Entrer » sur téléphone). Le monde se
+  fige, comme en mode photo (remontées, skieurs, chronos, missions).
+- **À pied, à la première personne** : ↑ ↓ marcher (Maj pour presser le pas), ← → tourner, glisser pour regarder ;
+  joystick sur téléphone. Murs et meubles arrêtent la marche. E : l'action proche ; Échap (ou le bouton) : sortir.
+  En sortant, on est sur le seuil, tourné vers l'extérieur, à l'arrêt.
+- **12 types d'intérieurs**, construits à l'entrée d'après la graine de la porte (dimensions, palette, côté, meubles) :
+  studio, deux-pièces, hall d'entrée avec casiers à skis, local à skis (immeubles sur la pente), chalet (feu de
+  cheminée), poste de contrôle de télésiège ou de téléski, poste de commande de télécabine, magasin de sport et
+  location, commerces de bouche (boulangerie, boucherie, fromagerie, épicerie), bar et restaurant, boutique
+  (souvenirs, pharmacie), bureaux (agence, banque, office de tourisme, laverie).
+- **Vue par les fenêtres** : le vrai monde, capturé à l'entrée depuis la fenêtre (à l'étage du logement, au centre de
+  la cabine, dans la halle de la télécabine), à l'heure du jeu : neige et soleil le jour, lampadaires la nuit.
+- **Postes de contrôle** : pupitre, arrêt d'urgence, écrans vivants (synoptique des véhicules sur la boucle, état,
+  vitesse, intervalle, horaires), horloge à l'heure du jeu. E au pupitre **arrête la remontée** (véhicules immobiles,
+  embarquement refusé) ou la relance.
+- **Commerces** : quand le commerçant de la boutique est sur le front de neige, E au comptoir l'appelle (dialogue).
+- Rien n'est enregistré dans les sauvegardes ; aucune enseigne ni marque dans les pièces (ardoises et écrans sans texte
+  de marque).
+- **Limites** : intérieurs inventés (pas de relevé des vrais logements ni des vrais postes) ; pièces plus grandes que la
+  place réelle derrière la porte ; vue des fenêtres fixe pendant la visite (le monde est figé) ; personne à l'intérieur ;
+  les skieurs et piétons ignorent l'arrêt d'une remontée comme ils ignorent déjà sa fermeture de nuit (ils restent
+  simplement immobiles sur les sièges) ; deux gares sur 36 sans poste de contrôle (seuil en pente ou en contrebas : gares amont du Golf et du Funiplagne).
 
 **Tranche T15, deuxième partie — nuit jouable, gares et sorties des remontées** (mesures : `review/mesures_T15.md`,
 planches : `review/planche_T15b_*.jpg`, `review/planche_T15c_*.jpg`) :
