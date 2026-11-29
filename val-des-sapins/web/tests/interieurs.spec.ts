@@ -30,11 +30,15 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
       if (s.BUILDINGS.some((b: any) => inRect(d.ax, d.az, b, 0.25))) bad.push('seuil dans un bâtiment : ' + d.id);
       if (Math.abs(s.H(d.x, d.z) - d.y) > 0.8) bad.push('porte hors sol : ' + d.id + ' ' + (s.H(d.x, d.z) - d.y).toFixed(2));
     }
+    // les portes sont dessinées : un appel de dessin de plus quand le maillage est visible, devant une porte
+    const d0 = D[0]; s.teleport(d0.ax + d0.nx * 4, d0.az + d0.nz * 4, d0.yaw + Math.PI); s.camNow(); s.nearNow();
+    const m = s.DOORS_STATS.mesh, on = s.renderInfo().calls; m.visible = false; const off = s.renderInfo().calls; m.visible = true;
     const atBoard = s.LIFTS.map((L: any) => { s.teleport(L.board.x, L.board.z, L.yaw); return s.nearDoor() ? L.name : null; }).filter(Boolean);
     const liftsWith = s.LIFTS.filter((L: any) => D.some((d: any) => d.L === L)).length;
-    return { n: D.length, kinds, types: s.DOORS_STATS.byType, refused: s.DOORS_STATS.refused, ms: s.DOORS_STATS.ms, minBoard, minOut, bad, atBoard, liftsWith, nLifts: s.LIFTS.length };
+    return { drawn: on - off, n: D.length, kinds, types: s.DOORS_STATS.byType, refused: s.DOORS_STATS.refused, ms: s.DOORS_STATS.ms, minBoard, minOut, bad, atBoard, liftsWith, nLifts: s.LIFTS.length };
   });
   console.log('portes', JSON.stringify(reg));
+  expect(reg.drawn).toBe(1);
   expect(reg.n).toBeGreaterThan(250);
   expect(reg.kinds.home).toBeGreaterThan(120); expect(reg.kinds.shop).toBeGreaterThan(60); expect(reg.kinds.chalet).toBeGreaterThan(10); expect(reg.kinds.control).toBeGreaterThan(28);
   expect(reg.minBoard).toBeGreaterThan(4); expect(reg.minOut).toBeGreaterThan(3);

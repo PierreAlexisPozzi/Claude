@@ -75,7 +75,10 @@ function tryFace(b, nu, nv, us, mk) {
     const g = Math.min(H(x + nx * 0.3, z + nz * 0.3), H(sx, sz));
     if (g > b.top + 2.5) { refuse('enneigée'); continue; }
     const o = mk(g); if (!o) continue;
-    return addDoor(Object.assign({ x: x + nx * 0.04, z: z + nz * 0.04, y: g, nx, nz, bld: BUILDINGS.indexOf(b) }, o));
+    // devant le relief de la façade : soubassement de pierre des chalets (0,4 m) quand la porte s'y ouvre, rondins et
+    // planches, béton
+    const out = b.type === 'chalet' ? (g < b.top - 0.25 ? 0.46 : 0.15) : b.type === 'woodres' ? 0.1 : 0.07;
+    return addDoor(Object.assign({ x: x + nx * out, z: z + nz * out, y: g, nx, nz, bld: BUILDINGS.indexOf(b) }, o));
   }
   return null;
 }
@@ -205,8 +208,10 @@ export function buildDoors() {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const m = new THREE.InstancedMesh(geo, pbr({ vertexColors: true, roughness: 0.55 }), DOORS.length), o = new THREE.Object3D();
   DOORS.forEach((d, i) => { o.position.set(d.x, d.y, d.z); o.rotation.set(0, d.yaw, 0); o.scale.set(d.w, d.h, 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, new THREE.Color(d.col)); });
-  m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.computeBoundingSphere();
-  m.receiveShadow = true; m.castShadow = false; m.name = 'portes';
+  m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+  // pas d'élagage : 58 000 sommets en tout ; la sphère d'un maillage instancié est celle de sa géométrie (core.ts),
+  // computeBoundingSphere() la viderait
+  m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.name = 'portes';
   scene.add(m); DOORS_STATS.mesh = m;
 }
 
