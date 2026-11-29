@@ -34,7 +34,11 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
       } else if (sc === 'pietons' || sc === 'serveur' || sc === 'file') {   // T12 : 20 s de vie de la station, puis marcheurs figés
         s.WALK.frozen = false;
         const longest = () => s.LIFTS.reduce((m: any, q: any) => ((q.q || []).length > (m.q || []).length ? q : m), s.LIFTS[0]);
-        if (sc === 'file') { for (let t = 0; t < 240 && (longest().q || []).length < 3; t += 0.1) s.crowdTick(0.1); }   // une vraie file : 3 personnes au moins
+        if (sc === 'file') {   // mise en scène : cinq skieurs envoyés vers un télésiège, la file se forme en 12 s
+          const L = s.LIFTS.find((q: any) => q.type === 'chair'), crowd = s.npcs.filter((n: any) => n.mode === 'ski' && !n.free).slice(0, 5);
+          crowd.forEach((n: any, i: number) => { n.x = L.board.x - L.dir.x * (18 + i * 2) + L.side.x * (i - 2) * 2.5; n.z = L.board.z - L.dir.z * (18 + i * 2) + L.side.z * (i - 2) * 2.5; n.y = s.H(n.x, n.z); n.mode = 'walk'; n.L = L; });
+          for (let t = 0; t < 12; t += 0.1) s.crowdTick(0.1);
+        }
         else for (let t = 0; t < 20; t += 0.1) s.crowdTick(0.1);
         s.WALK.frozen = true;
         if (sc === 'pietons') {
@@ -46,7 +50,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
           const dx = n.x - d.cx, dz = n.z - d.cz, u = dx * c - dz * sn, fx = d.cx + u * c + (d.D / 2 + 6) * sn, fz = d.cz - u * sn + (d.D / 2 + 6) * c;
           s.photo({ from: new T.Vector3(fx, d.y + 2.6, fz), at: new T.Vector3(n.x, n.y + 1.1, n.z) });
         } else {
-          const L = longest(), b = L.board, fx = b.x - L.dir.x * 7 + L.side.x * 7, fz = b.z - L.dir.z * 7 + L.side.z * 7;
+          const L = longest(), b = L.board, fx = b.x - L.dir.x * 9 + L.side.x * 6, fz = b.z - L.dir.z * 9 + L.side.z * 6;
           s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.6, fz), at: new T.Vector3(b.x - L.dir.x * 3, b.y + 1, b.z - L.dir.z * 3) });
         }
       } else if (sc === 'poste') {
