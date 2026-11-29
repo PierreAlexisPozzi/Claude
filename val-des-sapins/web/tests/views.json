@@ -1713,7 +1713,7 @@
  },
  {
   "id": "plan-poursuite",
-  "title": "T16b · plan (M) pendant une poursuite : pisteur, sa direction et la zone où il te repère",
+  "title": "T16b · plan (M) pendant une poursuite : pisteur, sa direction et son cercle de 160 m",
   "kind": "scene",
   "scene": "plan-poursuite"
  }
