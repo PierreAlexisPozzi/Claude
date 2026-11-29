@@ -3,7 +3,7 @@
 
 import { villageLabels } from './buildings';
 import { cannons } from './cannons';
-import { $, V3, clamp, lerp, smoothstep } from './core';
+import { $, IS_TOUCH, V3, clamp, lerp, smoothstep } from './core';
 import { updateLevelChip } from './hud';
 import { toggleJournal } from './journal';
 import { missionTargets } from './missions';
@@ -97,7 +97,7 @@ export function pisteurPin(g, x, y, r, yaw, edge = false) {
 }
 function seenZone(g, x, y, rr) {
   g.save(); g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fillStyle = 'rgba(210,43,38,.13)'; g.fill();
-  g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = 'rgba(210,43,38,.7)'; g.stroke(); g.restore();
+  g.setLineDash([6, 5]); g.lineWidth = IS_TOUCH ? 4 : 2; g.strokeStyle = 'rgba(210,43,38,.7)'; g.stroke(); g.restore();
 }
 
 export function drawMini() {
@@ -125,7 +125,7 @@ export function drawMini() {
   for (const a of ch) {
     let [x, y] = toM(a.x, a.z); const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), lim = R - 12, out = d > lim;
     if (out) { x = R + dx / d * lim; y = R + dy / d * lim; }
-    pisteurPin(mctx, x, y, out ? 8 : 10, a.yaw || 0, out);
+    pisteurPin(mctx, x, y, (out ? 8 : 10) * (IS_TOUCH ? 1.9 : 1), a.yaw || 0, out);   // T16c : la mini-carte tactile est 3 fois plus petite
   }
   drawArrow(mctx, R, R, headingAngle(), 14);
   mctx.restore();

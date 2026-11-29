@@ -31,6 +31,7 @@ import { scene } from './render';
 import { P } from './player';
 import { H, HALF, TC, obstacles, trees } from './terrain';
 import { coverAt } from './vegetation';
+import { BUILDINGS } from './assembly';
 
 export const PATROL_N = 3;
 export const VIG = { heat: 0, level: 0, why: '', cd: { near: 0, speed: 0, sled: 0 }, caught: 0, fines: 0, lastFine: 0, lostT: 0 };
@@ -139,10 +140,30 @@ function setLevel() {
   const el = $('vig'); if (!el) return;
   const on = VIG.level > 0;
   if (el.hidden === on) { el.hidden = !on; document.body.classList.toggle('vig-on', on); }
-  if (on) { $('vigF').textContent = flakes(VIG.level); $('vigT').textContent = PATROL.agents.some((a) => a.patrol.on && !a.patrol.leave) ? 'Pisteurs à tes trousses' : 'Les pisteurs te surveillent'; }
+  if (on) { const ch = PATROL.agents.some((a) => a.patrol.on && !a.patrol.leave); $('vigF').textContent = flakes(VIG.level); $('vigT').textContent = ch ? (PATROL.hiddenShown ? 'Caché dans les bois' : 'Pisteurs à tes trousses') : 'Les pisteurs te surveillent'; }
 }
 
 /* ---- boucle (horloge du jeu) ---- */
+/* T16c : « dans une station » = à moins de 35 m d'un bâtiment (fronts de neige, rues, abords des immeubles et des
+   chalets). Grille de 20 m calculée à la première demande. Avant, le test était zoneAt(x, z) >= 0, l'index de la piste
+   sous le joueur : la règle s'appliquait sur toutes les pistes du domaine. */
+const ST_C = 20, ST_R = 35; let ST_GRID: Set<string> | null = null;
+export function inStation(x, z) {
+  if (!ST_GRID) {
+    ST_GRID = new Set();
+    for (const b of BUILDINGS) {
+      if (b.bridge || (b.pal && b.pal.bridge)) continue;
+      const R = Math.hypot(b.w, b.d) / 2 + ST_R, c = Math.cos(b.rot), s = Math.sin(b.rot);
+      for (let gx = Math.floor((b.x - R) / ST_C); gx <= Math.floor((b.x + R) / ST_C); gx++) for (let gz = Math.floor((b.z - R) / ST_C); gz <= Math.floor((b.z + R) / ST_C); gz++) {
+        const px = (gx + 0.5) * ST_C - b.x, pz = (gz + 0.5) * ST_C - b.z, u = Math.abs(px * c - pz * s) - b.w / 2, v = Math.abs(px * s + pz * c) - b.d / 2;
+        if (Math.hypot(Math.max(0, u), Math.max(0, v)) < ST_R) ST_GRID.add(gx + ',' + gz);
+      }
+    }
+  }
+  return ST_GRID.has(Math.floor(x / ST_C) + ',' + Math.floor(z / ST_C));
+}
+export const SEE_R = 160;   // à découvert et plus près, un pisteur te voit
+
 const _near = (x, z, r) => { for (const n of npcs) if (n.mode === 'ski' && n.show === 'ski' && Math.abs(n.x - x) < r && Math.abs(n.z - z) < r && Math.hypot(n.x - x, n.z - z) < r) return n; return null; };
 
 export function patrolStep(dt) {
@@ -151,13 +172,13 @@ export function patrolStep(dt) {
   for (const k in cd) cd[k] = Math.max(0, cd[k] - dt);
   if (P.state === 'ski' && !P.air) {
     if (sp > 14 && cd.near <= 0 && _near(P.pos.x, P.pos.z, 3)) { infraction(0.6, 'Passage trop près d\'un skieur, trop vite'); cd.near = 4; }
-    if (sp > 9 && cd.speed <= 0 && zoneAt(P.pos.x, P.pos.z) >= 0) { infraction(0.5, 'Trop vite dans la station'); cd.speed = 2.5; }
+    if (sp > 9 && cd.speed <= 0 && inStation(P.pos.x, P.pos.z)) { infraction(0.5, 'Trop vite dans la station'); cd.speed = 2.5; }   // T16c : zoneAt (piste sous le joueur) valait sur toutes les pistes
   }
   if (P.state === 'sled' && sp > 8.3 && cd.sled <= 0 && _near(P.pos.x, P.pos.z, 15)) { infraction(0.5, 'Motoneige trop près des skieurs'); cd.sled = 2.5; }
   // la vigilance retombe : vite caché en forêt ; à découvert, seulement sans poursuite, ou si les pisteurs ne t'ont pas
   // approché à moins de 160 m depuis 2 minutes (ils abandonnent peu à peu)
   const hidden = coverAt(P.pos.x, P.pos.z) === 1, chasing = PATROL.agents.some((a) => a.patrol.on && !a.patrol.leave);
-  const seen = !hidden && PATROL.agents.some((a) => a.patrol.on && !a.patrol.leave && Math.hypot(a.x - P.pos.x, a.z - P.pos.z) < 160);
+  const seen = !hidden && PATROL.agents.some((a) => a.patrol.on && !a.patrol.leave && Math.hypot(a.x - P.pos.x, a.z - P.pos.z) < SEE_R);
   VIG.lostT = seen || !chasing ? 0 : (VIG.lostT || 0) + dt;
   const decay = hidden ? 0.12 : !chasing || VIG.lostT > 120 ? 0.04 : 0;
   if (decay && VIG.heat > 0) { VIG.heat = Math.max(0, VIG.heat - dt * decay); setLevel(); }
@@ -173,7 +194,9 @@ export function patrolStep(dt) {
   }
   for (const a of PATROL.agents) if (a.patrol.on) moveAgent(a, dt);
   const chase = VIG.level > 0 && PATROL.agents.some((a) => a.patrol.on && !a.patrol.leave);
-  if (chase !== PATROL.chaseShown) { PATROL.chaseShown = chase; setLevel(); }
+  if (chase && !PATROL.chaseShown) toast('Pisteurs à tes trousses', 'Cache-toi dans les bois, ou sors de leur cercle rouge (carte) et reste hors de vue 2 min', 'vig');   // T16c : comment s'échapper
+  const hid = chase && hidden;
+  if (chase !== PATROL.chaseShown || hid !== PATROL.hiddenShown) { PATROL.chaseShown = chase; PATROL.hiddenShown = hid; setLevel(); }
 }
 
 function dispatch(a) {
@@ -183,13 +206,18 @@ function dispatch(a) {
   if (!best) best = [P.pos.x - Math.sin(P.yaw) * 150, P.pos.z - Math.cos(P.yaw) * 150];
   const k = a.patrol.k, ox = Math.cos(k * 2.1) * 4, oz = Math.sin(k * 2.1) * 4;
   a.x = best[0] + ox; a.z = best[1] + oz; a.y = H(a.x, a.z); a.show = 'ski';
-  Object.assign(a.patrol, { on: true, leave: false, path: [], pi: 0, repath: 0 });
+  Object.assign(a.patrol, { on: true, leave: false, path: [], pi: 0, repath: 0, last: { x: P.pos.x, z: P.pos.z } });
 }
 
 function moveAgent(a, dt) {
   const st = a.patrol;
-  let tx = P.pos.x, tz = P.pos.z;
+  // T16c : il te voit à découvert à moins de 160 m ; sinon il va à l'endroit où il t'a vu pour la dernière fois (ou de
+  // l'infraction), puis t'y cherche sur place
+  const sees = coverAt(P.pos.x, P.pos.z) !== 1 && Math.hypot(a.x - P.pos.x, a.z - P.pos.z) < SEE_R;
+  if (sees || !st.last) st.last = { x: P.pos.x, z: P.pos.z };
+  let tx = st.last.x, tz = st.last.z;
   if (st.leave) { tx = PATROL.post.x; tz = PATROL.post.z; }
+  else if (!sees && Math.hypot(a.x - tx, a.z - tz) < 4) { a.v = 0; return; }   // arrivé où il t'a perdu : il cherche
   st.repath -= dt;
   if (st.repath <= 0) { st.repath = 1.2 + st.k * 0.15; const p = pathTo(a, tx, tz); st.path = p || [{ x: tx, z: tz }]; st.pi = p && p.length > 1 ? 1 : 0; }
   let w = st.path[st.pi] || { x: tx, z: tz };
