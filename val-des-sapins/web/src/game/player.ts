@@ -8,6 +8,7 @@ import { $, V3, clamp, fmt, lerp, smoothstep, wrapPi } from './core';
 import { showTrick } from './hud';
 import { missionById } from './missions';
 import { npcHit } from './npcs';
+import { NIGHT, fmtHour, liftsOpen } from './night';
 import { infraction } from './patrol';
 import { emit, emitCloud } from './particles';
 import { tryAction } from './people';
@@ -538,6 +539,7 @@ export function stepRail(dt) {
 export function tryBoard() {
   if (P.state !== 'ski') return;
   const L = nearLift(12); if (!L) return;
+  if (!liftsOpen()) { showTrick('Remontée fermée', 'Les remontées ouvrent à ' + fmtHour(NIGHT.open[0]) + ' et ferment à ' + fmtHour(NIGHT.open[1])); return; }   // T15a
   const lk = lockOf(L); if (lk) { showTrick('Remontée fermée', lk.goal); return; }
   P.state = 'lift'; P.lift = L; P.liftS = L.s0; P.vel.set(0, 0, 0); P.edge = 0; P.charge = 0; riderEvent('ride', L);
   L.own.visible = true;

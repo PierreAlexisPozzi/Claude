@@ -1328,5 +1328,53 @@
   "ui": {
    "phone": "echec"
   }
+ },
+ {
+  "kind": "village",
+  "from": [
+   -80,
+   324.77,
+   -41
+  ],
+  "at": [
+   -240,
+   249.77,
+   -231
+  ],
+  "id": "plagne-centre-aube",
+  "title": "Plagne Centre à l'aube, 7 h 24 (T15)",
+  "hour": 7.4
+ },
+ {
+  "kind": "village",
+  "from": [
+   -80,
+   324.77,
+   -41
+  ],
+  "at": [
+   -240,
+   249.77,
+   -231
+  ],
+  "id": "plagne-centre-soir",
+  "title": "Plagne Centre au crépuscule, 17 h 36 (T15)",
+  "hour": 17.6
+ },
+ {
+  "kind": "village",
+  "from": [
+   -80,
+   324.77,
+   -41
+  ],
+  "at": [
+   -240,
+   249.77,
+   -231
+  ],
+  "id": "plagne-centre-nuit",
+  "title": "Plagne Centre de nuit, 21 h (T15)",
+  "hour": 21
  }
 ]

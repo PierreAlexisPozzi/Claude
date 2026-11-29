@@ -78,6 +78,26 @@ export function calibrateSky(s) { SKY.scale = 1; SKY.scale = 0.68 / lum(horizonC
 
 /** Maillage du ciel (Sky de three.js) : même direction de soleil, mêmes paramètres ; mise à l'échelle et horizon
  *  prolongé sous la ligne d'horizon (les montagnes du fond le cachent). `disc` = 0 pour la carte d'environnement. */
+/* T15a : crépuscule et nuit. Poids nul quand le soleil est à plus de 4° (le ciel de jour est inchangé) ; dégradé bleu
+   nuit, lueur du côté du soleil couché pendant le crépuscule, étoiles quand le soleil est à plus de 7° sous l'horizon.
+   Mêmes seuils que night.ts (ambiance, brume). */
+const NIGHT_GLSL = `vec3 dayC = texColor * uSkyScale * vec3( 0.9, 0.96, 1.12 );
+  float sy = normalize( sunPosition ).y, nW = 1.0 - smoothstep( -0.21, 0.07, sy );
+  if ( nW > 0.0 ) {
+    vec3 dir = normalize( vWorldPosition - cameraPosition );
+    float h = clamp( dir.y, 0.0, 1.0 );
+    vec3 nightC = mix( vec3( 0.020, 0.030, 0.060 ), vec3( 0.0025, 0.0045, 0.012 ), sqrt( h ) );
+    vec2 sd = normalize( sunPosition.xz + vec2( 1e-5 ) ), dd = normalize( dir.xz + vec2( 1e-5 ) );
+    float toward = max( dot( sd, dd ), 0.0 ), tw = smoothstep( -0.21, -0.02, sy ) * ( 1.0 - smoothstep( 0.0, 0.07, sy ) );
+    nightC += tw * ( vec3( 1.0, 0.45, 0.18 ) * pow( toward, 4.0 ) * exp( -h * 7.0 ) * 0.55 + vec3( 0.20, 0.28, 0.55 ) * exp( -h * 2.5 ) * 0.18 );
+    vec3 sp = dir * 420.0, cell = floor( sp );
+    float rnd = fract( sin( dot( cell, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
+    float st = rnd > 0.9965 ? ( rnd - 0.9965 ) / 0.0035 * smoothstep( 0.5, 0.15, length( fract( sp ) - 0.5 ) ) : 0.0;
+    nightC += vec3( 0.9, 0.93, 1.0 ) * st * smoothstep( -0.12, -0.2, sy ) * smoothstep( 0.02, 0.2, h );
+    dayC = mix( dayC, nightC, nW );
+  }
+  gl_FragColor = vec4( dayC, 1.0 );`;
+
 export function makeSky(s, disc = 1) {
   const sky = new Sky(), m = sky.material, U = m.uniforms;
   U.turbidity.value = SKY.turbidity; U.rayleigh.value = SKY.rayleigh; U.mieCoefficient.value = SKY.mie; U.mieDirectionalG.value = SKY.mieG;
@@ -88,7 +108,7 @@ export function makeSky(s, disc = 1) {
   if (!fs.includes('uniform float time;') || !/gl_FragColor\s*=\s*vec4\(\s*texColor,\s*1\.0\s*\);/.test(fs)) throw new Error('Sky.js a changé (ciel T4)');
   m.fragmentShader = fs.replace('uniform float time;', 'uniform float time;\nuniform float uSkyScale;')
     // teinte : AgX tire les bleus saturés vers le cyan, le ciel est légèrement ramené vers le bleu outremer
-    .replace(/gl_FragColor\s*=\s*vec4\(\s*texColor,\s*1\.0\s*\);/, 'gl_FragColor = vec4( texColor * uSkyScale * vec3( 0.9, 0.96, 1.12 ), 1.0 );');
+    .replace(/gl_FragColor\s*=\s*vec4\(\s*texColor,\s*1\.0\s*\);/, NIGHT_GLSL);
   m.fog = false; m.depthWrite = false;
   sky.scale.setScalar(20000); sky.frustumCulled = false; sky.renderOrder = -1;
   return sky;

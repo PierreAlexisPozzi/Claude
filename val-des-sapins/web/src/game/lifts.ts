@@ -2,6 +2,7 @@
 /* eslint-disable */
 
 import * as THREE from 'three';
+import { liftsOpen } from './night';
 import { V3, clamp, lerp } from './core';
 import { cabinAssembly, chairAssembly, stationAssembly, tbarAssembly, towerAssembly } from './fauna';
 import { running } from './input';
@@ -153,7 +154,7 @@ export function liftClock(dt) {
   for (const L of LIFTS) {
     const mine = running && P.state === 'lift' && P.lift === L && !mapOpen && !dlgOpen && !jnlOpen;
     L.mult = mine && (input.grab || input.up) ? 4 : 1;
-    L.phase = (L.phase || 0) + dt * L.speed * (mapOpen || dlgOpen || jnlOpen ? 0 : L.mult);
+    L.phase = (L.phase || 0) + dt * L.speed * (mapOpen || dlgOpen || jnlOpen || (!liftsOpen() && !mine) ? 0 : L.mult);   // T15a : à l'arrêt hors horaires (sauf celle où monte le joueur)
   }
 }
 
