@@ -1317,7 +1317,7 @@
  },
  {
   "id": "file-attente",
-  "title": "File d'attente au pied d'un télésiège (T12)",
+  "title": "File d'attente au pied d'une remontée (T12)",
   "kind": "scene",
   "scene": "file"
  },

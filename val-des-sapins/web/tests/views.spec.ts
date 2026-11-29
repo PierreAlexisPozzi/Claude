@@ -32,15 +32,21 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
         if (sc === 'poursuite' && g) { const fx = g.x + Math.sin(g.yaw + 1.2) * 7, fz = g.z + Math.cos(g.yaw + 1.2) * 7; s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.2, fz), at: new T.Vector3(g.x, g.y + 1, g.z) }); }
         else s.photo(null);
       } else if (sc === 'pietons' || sc === 'serveur' || sc === 'file') {   // T12 : 20 s de vie de la station, puis marcheurs figés
-        s.WALK.frozen = false; for (let t = 0; t < 20; t += 0.1) s.crowdTick(0.1); s.WALK.frozen = true;
+        s.WALK.frozen = false;
+        const longest = () => s.LIFTS.reduce((m: any, q: any) => ((q.q || []).length > (m.q || []).length ? q : m), s.LIFTS[0]);
+        if (sc === 'file') { for (let t = 0; t < 240 && (longest().q || []).length < 3; t += 0.1) s.crowdTick(0.1); }   // une vraie file : 3 personnes au moins
+        else for (let t = 0; t < 20; t += 0.1) s.crowdTick(0.1);
+        s.WALK.frozen = true;
         if (sc === 'pietons') {
           const n = s.WALK.peds.find((p: any) => p.carry && p.route && p.moving) || s.WALK.peds.find((p: any) => p.carry && p.route), a = n.yaw + 1.9;
           s.photo({ from: new T.Vector3(n.x + Math.sin(a) * 4.5, n.y + 1.9, n.z + Math.cos(a) * 4.5), at: new T.Vector3(n.x, n.y + 1.2, n.z) });
         } else if (sc === 'serveur') {
-          const n = s.WALK.waiters.find((w: any) => w.moving) || s.WALK.waiters[0], a = n.yaw + 1.2;
-          s.photo({ from: new T.Vector3(n.x + Math.sin(a) * 5, n.y + 2.4, n.z + Math.cos(a) * 5), at: new T.Vector3(n.x, n.y + 1.1, n.z) });
+          // caméra côté neige, devant la terrasse (jamais dans l'immeuble) : repère de la terrasse, v = D / 2 + 6 m
+          const n = s.WALK.waiters.find((w: any) => w.moving) || s.WALK.waiters[0], d = n.deck, c = Math.cos(d.rot), sn = Math.sin(d.rot);
+          const dx = n.x - d.cx, dz = n.z - d.cz, u = dx * c - dz * sn, fx = d.cx + u * c + (d.D / 2 + 6) * sn, fz = d.cz - u * sn + (d.D / 2 + 6) * c;
+          s.photo({ from: new T.Vector3(fx, d.y + 2.6, fz), at: new T.Vector3(n.x, n.y + 1.1, n.z) });
         } else {
-          const L = s.LIFTS.reduce((m: any, q: any) => ((q.q || []).length > (m.q || []).length ? q : m), s.LIFTS[0]), b = L.board, fx = b.x - L.dir.x * 7 + L.side.x * 7, fz = b.z - L.dir.z * 7 + L.side.z * 7;
+          const L = longest(), b = L.board, fx = b.x - L.dir.x * 7 + L.side.x * 7, fz = b.z - L.dir.z * 7 + L.side.z * 7;
           s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.6, fz), at: new T.Vector3(b.x - L.dir.x * 3, b.y + 1, b.z - L.dir.z * 3) });
         }
       } else if (sc === 'poste') {
