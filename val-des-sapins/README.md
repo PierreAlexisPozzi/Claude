@@ -63,6 +63,7 @@ test (exécutions reproductibles au bit près).
 | `patrol` | pisteurs (T10) : rien avant le départ ; navmesh chargée, chemin trouvé, le point navigable le plus proche d'un bois est hors du bois ; à 2 flocons, un pisteur rattrape le joueur à l'arrêt : amende prise dans le porte-monnaie, retour au poste de secours, vigilance à zéro ; caché en forêt, pas rattrapé et vigilance retombée en moins d'une minute |
 | `anim` | animation du joueur (T11), avant / après sur les mêmes images : écart ski / neige (snowpark, virages, poudreuse à la profondeur voulue), jambes jamais au-delà de 99,5 %, relèvement à 90 % et geste d'épaule du planté gardés, pied levé du patineur, regard dans le virage, fin de chute sans bond |
 | `trajets` | marche (T12) : files d'attente dans l'ordre d'arrivée et espacées, piétons jamais dans une zone interdite ni contre quelqu'un, chacun arrive à une porte ; serveurs sur leur terrasse, loin des clients, qui servent ; sièges balancés bornés, passagers à leur place |
+| `ragdoll` | chute scriptée (T13) : Rapier chargé à la première chute seulement, articulations tenues, genoux dans leurs limites, sans explosion, corps posé au sol près du skieur simulé ; glissade identique avec ou sans ragdoll ; relèvement sans bond |
 | `mobile` | joystick fixe en bas à gauche, schuss au joystick, bouton doré contextuel, mini-carte ronde, aucun flou d'arrière-plan |
 | `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10) |
 | `perf` | appels de dessin, triangles, temps de frame, temps jusqu'à l'état jouable à Plagne Centre, ordinateur et tactile, par préréglage ; plafonds bloquants en Moyenne (1 700 / 400) depuis T4 |
@@ -78,6 +79,16 @@ test (exécutions reproductibles au bit près).
 | `vegetation` | paysage (T8) : plus de 80 % des arbres dans les bois d'OSM, mélèzes entre 12 et 50 %, silhouette lointaine commune aux deux essences, morceaux de 350 m inchangés ; aucun arbre ni rocher sur les pistes, sous les remontées, dans les bâtiments, sur les terrasses, près des personnes, dans le snowpark ou au départ ; rochers dans la roche nue et les éboulis, barres rocheuses ; lignes hors-piste sans arbre ni rocher ; suite du générateur partagé inchangée (PNJ et bouquets lointains identiques à T8a) |
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
+
+**Tranche T13 — ragdoll et relèvement animé** (mesures : `review/mesures_T13.md`, planches : `review/planche_T13_*.jpg`) :
+- **Ragdoll à la chute** (Rapier 0.19.3, Apache-2.0) : le corps du joueur devient un pantin articulé (11 segments,
+  genoux et coudes limités, skis aux pieds) qui roule sur le relief réel.
+  - Visuel seulement : la glissade simulée, sa durée et le relèvement ne changent pas.
+  - Un ressort doux tient le corps près du skieur simulé.
+- **Relèvement animé** : le corps se redresse depuis le sol sans bond, et les membres reviennent à la pose du jeu en
+  0,6 s.
+- **Poids** : Rapier (WASM, 842 Ko compressé) n'est chargé qu'à la première chute. Pendant ce chargement, la chute
+  animée d'avant sert.
 
 **Tranche T12 — marche, files d'attente, terrasses et remontées animées** (mesures : `review/mesures_T12.md`, planches :
 `review/planche_T12_*.jpg`) :
