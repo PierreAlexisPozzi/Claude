@@ -45,9 +45,15 @@ chalets, etc). Ajoute plus de variétés d'intérieurs et pour les télésièges
 - **Pièces** (les 348, sans les afficher) : point d'apparition libre partout ; sortie, pupitre et comptoir atteignables à
   pied ; au moins 96 % du sol libre accessible depuis l'entrée ; 205 variantes distinctes (type, dimensions, nombre de
   pièces de mobilier, volumes de collision) ; 12 types.
-- **Entrée** (rendu logiciel SwiftShader, indicatif) : capture de la vue (6 faces) 23 à 123 ms, construction de la pièce
-  1 à 57 ms ; première entrée 312 ms (environnement de la pièce et éclairage de surface préparés une fois) ;
-  9 à 23 appels de dessin dans une pièce (chalet : 23, avec les flammes).
+- **Entrée** : construction de la pièce 1 à 57 ms ; capture de la vue 23 à 123 ms, mais c'est le temps d'envoi des six
+  rendus du monde au processeur graphique, pas leur exécution (non attendue) : le coût réel de l'entrée, environ six
+  images du monde, reste à mesurer sur un vrai appareil. 9 à 23 appels de dessin dans une pièce (chalet : 23, avec les
+  flammes).
+- **Téléphone** : 268 portes (moins d'immeubles chargés : 90 au lieu de 150), aucun chalet ; postes de contrôle
+  identiques.
+- **Orientation de la vue** vérifiée : un repère rouge posé à 30 m dans l'axe de la façade apparaît au centre de la
+  fenêtre, un repère vert posé à sa droite apparaît à droite. Le skieur, debout sur le seuil, est masqué pendant la
+  capture (correctif après la publication v66).
 - **Plagne Centre (Moyenne)** : 612 appels de dessin sur ordinateur, 365 sur tactile (611 / 364 avant : les portes) ; la
   nuit 603 / 365 ; plafonds 1 700 / 400.
 - **Tests** : suite complète sur `e5e0f4d` : **53 au vert, 2 ignorés** (45,9 min) ; robot 113/115 pistes, 17 chutes,
@@ -81,8 +87,9 @@ Demandé : « lorsque les pisteurs nous cherchent, il faut voir leur emplacement
 échapper ».
 
 - Pastille rouge à croix blanche et pointe de direction pour chaque pisteur à ta recherche, sur la mini-carte (épinglée
-  au bord hors du cadre) et sur le plan ; zone de 160 m où il te repère à découvert (rouge pâle) ; ✚ rouge dans le
-  bandeau-boussole pour le plus proche.
+  au bord hors du cadre) et sur le plan ; ✚ rouge dans le bandeau-boussole pour le plus proche.
+- Cercle rouge pâle de 160 m : à découvert et à moins de 160 m, il te garde en vue. Au-delà (ou caché dans les bois),
+  sa vigilance retombe au bout de 2 minutes et il finit par rentrer. Il te poursuit quelle que soit la distance.
 - Mesuré sur l'image (`carte-pisteurs`) : à la position calculée, 104 pixels rouges sur la mini-carte et 175 sur le plan
   pendant la poursuite, 0 quand les pisteurs rentrent ; ✚ affiché puis masqué.
 - Vues : `pisteurs-poursuite`, `ui-vigilance`, `plan-poursuite`, avant (T16) / après.

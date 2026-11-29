@@ -91,12 +91,14 @@ test (exécutions reproductibles au bit près).
 carte pour essayer de leur échapper ») :
 - Pendant une poursuite, chaque pisteur lancé à ta recherche est une **pastille rouge à croix blanche** avec une pointe
   dans son sens de marche, sur la **mini-carte** (épinglée au bord quand il est hors du cadre) et sur le **plan** (M).
-- Autour de lui, en rouge pâle, la **zone de 160 m** où il te repère à découvert (dans les bois, il ne te voit pas).
+- Autour de lui, un **cercle de 160 m** en rouge pâle : à découvert et plus près, il te garde en vue ; au-delà, ou caché
+  dans les bois, il te perd et abandonne au bout de 2 minutes (il te poursuit quelle que soit la distance).
 - Dans le **bandeau-boussole**, ✚ rouge indique le plus proche, gardé au bord quand il est derrière toi.
 - Rien n'apparaît hors poursuite, ni pour les pisteurs qui rentrent au poste.
 
 **Tranche T16 — entrer dans les bâtiments** (mesures : `review/mesures_T16.md`, planches : `review/planche_T16_*.jpg`) :
-- **Portes** : 348, dessinées en un seul appel de dessin. Une ou deux par immeuble (front de neige, à l'écart des
+- **Portes** : 348 sur ordinateur (268 sur téléphone, où moins d'immeubles sont chargés et aucun chalet), dessinées en
+  un seul appel de dessin. Une ou deux par immeuble (front de neige, à l'écart des
   commerces et des terrasses), une par chalet, la porte vitrée de chaque commerce d'OpenStreetMap, et un **poste de
   contrôle** à chaque gare de remontée (aval et amont). Seuil libre, posé sur la neige, à plus de 4 m de tout point
   d'embarquement : E y fait toujours monter dans la remontée.

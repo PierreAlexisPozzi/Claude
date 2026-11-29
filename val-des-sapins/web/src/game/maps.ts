@@ -15,6 +15,7 @@ import { canvas } from './render';
 import { HALF, WORLD, __set_minimapImg, gridH, minimapImg, obstacles, trees } from './terrain';
 import { PLAGNE } from './world-data';
 import { PATROL } from './patrol';
+import { INSIDE } from './interiors';
 
 export let mini, mctx, mapOpen;
 
@@ -80,8 +81,8 @@ export function mapPin(g, x, y, kind, r, target) {
 }
 
 /* T16b : pisteurs à ta recherche, sur la mini-carte, le plan et le bandeau-boussole, pour leur échapper. Seuls ceux qui
-   te cherchent (pas ceux qui rentrent au poste). Autour de chacun, en rouge pâle, la distance à laquelle il te repère
-   à découvert (160 m, patrol.ts) ; dans les bois, il ne te voit pas. */
+   te cherchent (pas ceux qui rentrent au poste). Autour de chacun, en rouge pâle, le cercle de 160 m (patrol.ts) : à
+   découvert et plus près, il te garde en vue ; au-delà ou dans les bois, il te perd et abandonne au bout de 2 minutes. */
 export const SEEN_R = 160;
 export const chasers = () => (PATROL.agents || []).filter((a) => a.patrol && a.patrol.on && !a.patrol.leave && a.y > -900);
 /** pastille du pisteur : disque rouge, croix blanche, pointe dans son sens de marche */
@@ -171,7 +172,8 @@ export function fillMapLists() {
   updateLevelChip();
 }
 
-export function toggleMap(v) { mapOpen = v === undefined ? !mapOpen : v; $('mapOv').hidden = !mapOpen; if (mapOpen) drawBigMap(); else canvas.focus(); }
+export function toggleMap(v) { if (INSIDE.open && v !== false && !mapOpen) return;   // T16 : pas de plan (ni de téléportation) depuis l'intérieur
+  mapOpen = v === undefined ? !mapOpen : v; $('mapOv').hidden = !mapOpen; if (mapOpen) drawBigMap(); else canvas.focus(); }
 
 export function mapTab(t) {
   document.querySelectorAll('#mapOv [data-mtab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.mtab === t)));

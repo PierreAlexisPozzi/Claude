@@ -132,6 +132,19 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
   expect(ctl.label0).toBe('Arrêter la remontée'); expect(ctl.stopped).toBe(true); expect(ctl.label1).toBe('Relancer la remontée');
   expect(ctl.still).toBe(true); expect(ctl.refused).toBe(true); expect(ctl.moves).toBe(true); expect(ctl.boards).toBe(true);
 
+  // ---- commerce : E au comptoir appelle le commerçant (dialogue), on reste dans la boutique ----
+  const shop = await page.evaluate(() => {
+    const s = (window as any).__ski, d = s.DOORS.find((q: any) => q.kind === 'shop' && s.shopPerson(q)); if (!d) return null;
+    s.teleport(d.ax, d.az, d.yaw + Math.PI); s.clear(); s.step(1); s.enterDoor(d);
+    const I = s.INSIDE, a = I.room.acts.find((q: any) => q.key === 'talk'); I.x = a.x; I.z = a.z; s.interiorTick(1);
+    const near = I.near && I.near.key; s.queued.add('action'); s.interiorTick(1);
+    const dlg = !document.getElementById('dlg')!.hidden, text = document.getElementById('dlg')!.textContent!.slice(0, 80);
+    s.closeUi(); s.interiorTick(2); const still = I.open; s.exitInterior();
+    return { door: s.doorName(d), person: s.shopPerson(d).name, near, dlg, text, still };
+  });
+  console.log('comptoir', JSON.stringify(shop));
+  expect(shop).not.toBeNull(); expect(shop!.near).toBe('talk'); expect(shop!.dlg).toBe(true); expect(shop!.still).toBe(true);
+
   // ---- nuit : lampes allumées, pas d'erreur ----
   const night = await page.evaluate(() => {
     const s = (window as any).__ski; s.setPlayHour(21); const d = s.DOORS.find((q: any) => q.type === 'chalet');

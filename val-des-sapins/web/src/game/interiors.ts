@@ -28,6 +28,7 @@ import { BUILDINGS } from './assembly';
 import { FLOOR } from './buildings';
 import { PEOPLE, SHOP_ANCHORS } from './people';
 import { showTrick } from './hud';
+import { playerHuman, skier } from './humans';
 import { openDialog } from './journal';
 
 export const INSIDE = { quiet: false, warm: false, open: false, door: null as any, room: null as any, x: 0, z: 0, yaw: 0, pitch: -0.06, bob: 0, walk: 0, near: null as any, stats: null as any, drag: null as any, count: 0 };
@@ -60,9 +61,14 @@ function capture(d) {
   for (const c of IS.cubeCam.children) { c.near = near; c.far = camera.far; c.layers.mask = camera.layers.mask; c.updateProjectionMatrix(); }
   IS.cubeCam.position.set(p[0], p[1], p[2]); IS.cubeCam.updateMatrixWorld(true);
   const au = renderer.shadowMap.autoUpdate, sp = sky.position.clone();
+  // le skieur se tient sur le seuil, à 0,75 m de la caméra : masqué pendant la capture (sinon, une silhouette géante
+  // dans la vitre, le fond étant à l'infini)
+  const vis = [skier && skier.root, playerHuman && playerHuman.root].filter(Boolean).map((o) => [o, o.visible]);
+  for (const [o] of vis) o.visible = false;
   renderer.shadowMap.autoUpdate = false; sky.position.copy(IS.cubeCam.position);
   IS.cubeCam.update(renderer, scene);
   renderer.shadowMap.autoUpdate = au; sky.position.copy(sp);
+  for (const [o, v] of vis) o.visible = v;
 }
 /** où regarde la fenêtre : devant la façade (à l'étage du logement), au centre de la cabine, dans la halle */
 export function viewPoint(d) {
@@ -99,7 +105,7 @@ function lightRoom(R) {
 /** contrôle d'une pièce sans l'afficher (tests) : point d'apparition libre, sortie et actions atteignables à pied
  *  (parcours en largeur sur une grille de 10 cm), part du sol accessible, signature de variété */
 export function checkRoom(d) {
-  const ctx = { hour: SKY.hour, night: NIGHT.w, L: d.L, top: d.top, hours: NIGHT.open, open: () => true, person: null, exit: () => {}, stop: () => {}, talk: () => {} };
+  const ctx = { hour: SKY.hour, night: NIGHT.w, L: d.L, top: d.top, hours: NIGHT.open, open: () => true, person: d.q ? { name: 'Commerçant' } : null, exit: () => {}, stop: () => {}, talk: () => {} };   // commerçant fictif : le comptoir est vérifié partout
   const R = buildRoom(d, ctx), C = 0.1, nx = Math.ceil(R.W / C), nz = Math.ceil(R.D / C), seen = new Uint8Array(nx * nz);
   const at = (i) => [-R.W / 2 + ((i % nx) + 0.5) * C, -R.D / 2 + (((i / nx) | 0) + 0.5) * C];
   let free = 0; for (let i = 0; i < nx * nz; i++) { const [x, z] = at(i); if (R.free(x, z, RAD)) free++; }
@@ -250,3 +256,4 @@ export function warmInteriors() {
 export function prewarm() { if (INSIDE.warm) return; INSIDE.warm = true; setTimeout(() => { try { warmInteriors(); } catch (e) { /* compilation à la première entrée */ } }, 0); }
 
 export { DOORS };
+export { shopPerson };
