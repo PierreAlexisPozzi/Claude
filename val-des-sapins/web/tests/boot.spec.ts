@@ -53,5 +53,10 @@ test('parité : état initial identique à game.html', async ({ browser }) => {
   console.log('web', JSON.stringify(w.ri), 'legacy', JSON.stringify(l.ri));
   // à partir de T4 (regroupement des appels de dessin, nouveau rendu), seul le coût de rendu change : moins d'appels
   if (trancheNum() >= 4) { expect(w.ri.calls).toBeLessThan(l.ri.calls); w.ri = l.ri; }
+  // T15d : le Funiplagne Grande Rochette (absent de game.html, écarté à l'extraction) est la seule remontée en plus
+  if (trancheNum() >= 15) {
+    expect(w.lifts.slice(0, l.lifts.length)).toEqual(l.lifts); expect(w.lifts.slice(l.lifts.length)).toEqual(['Télécabine Funiplagne Grande Rochette']);
+    w.lifts = l.lifts; w.facts = w.facts.replace(/(\d+) remontées/, (_m: string, n: string) => (Number(n) - 1) + ' remontées');
+  }
   expect(w).toEqual(l);
 });

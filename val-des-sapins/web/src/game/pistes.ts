@@ -158,7 +158,11 @@ if (PLAGNE) {
   const SPEC = { chair: { speed: 7, spacing: 26, off: 2.6 }, gondola: { speed: 7, spacing: 42, off: 3.2 }, tbar: { speed: 4.2, spacing: 16, off: 1.3 } };
   // the arrival point: a little below the top station, on the side of the nearest run start
   const starts = PLAGNE.runs.map(r => r.pts[0]);
-  for (const L of PLAGNE.lifts) {
+  // T15d : le Funiplagne Grande Rochette (OpenStreetMap, chemin 4295787 : télécabine de 26 places, 3 504 personnes/heure,
+  // 4 min), écarté à l'extraction (tools/plagne_data.py) parce que sa gare du sommet est à 60 m du bord du secteur, pour
+  // 80 m de marge demandés ; ajouté à la fin de la liste (les autres remontées gardent leur rang)
+  const SRC = PLAGNE.lifts.some(l => /Funiplagne/.test(l.name)) ? PLAGNE.lifts : [...PLAGNE.lifts, { name: 'Télécabine Funiplagne Grande Rochette', code: 'TC', type: 'gondola', b: [-19, -166], t: [536, 1340], extra: true }];
+  for (const L of SRC) {
     const l = Math.hypot(L.t[0] - L.b[0], L.t[1] - L.b[1]), dx = (L.t[0] - L.b[0]) / l, dz = (L.t[1] - L.b[1]) / l, back = L.type === 'tbar' ? 22 : 46, sideOff = L.type === 'tbar' ? 20 : 10;
     const cand = [1, -1].map(sd => [L.t[0] - dx * back + dz * sd * sideOff, L.t[1] - dz * back - dx * sd * sideOff]);
     const near = c => Math.min(...starts.map(q => Math.hypot(q[0] - c[0], q[1] - c[1])));
@@ -166,7 +170,7 @@ if (PLAGNE) {
     const head = PLAGNE.runs.map(r => r.pts).filter(q => Math.hypot(q[0][0] - L.t[0], q[0][1] - L.t[1]) < 140)
       .sort((a, c) => Math.hypot(a[0][0] - L.t[0], a[0][1] - L.t[1]) - Math.hypot(c[0][0] - L.t[0], c[0][1] - L.t[1]))[0];
     const onRun = head && (() => { const [a, c] = head, k = 6 / Math.max(6, Math.hypot(c[0] - a[0], c[1] - a[1])); return [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k]; })();
-    LIFTS.push({ name: L.name, code: L.code, type: L.type, b: L.b, t: L.t, exit: onRun || (near(cand[0]) <= near(cand[1]) ? cand[0] : cand[1]), ...SPEC[L.type] });
+    LIFTS.push({ name: L.name, code: L.code, type: L.type, b: L.b, t: L.t, exit: onRun || (near(cand[0]) <= near(cand[1]) ? cand[0] : cand[1]), ...SPEC[L.type], ...(L.extra ? { extra: true } : {}) });
   }
   // the game's snowpark and half-pipe (not surveyed: additions). The park takes over SuperSlalom, the run beside the
   // Dromadaire drag lift at Aime 2000 (even 20 % slope, ends at the lift; Cornegidouille runs beside it); the pipe is
@@ -188,6 +192,7 @@ SPAWN_LIFT = () => PLAGNE ? LIFTS.find(l => l.name === 'Télésiège Bécoin') |
     if (p.noLink && !p.real) continue;   // ends into another piste
     let best = null, bd = p.linkR || (p.real ? 90 : 260);   // real runs already reach their lifts: only bridge the last metres
     for (const L of LIFTS) {
+      if (L.extra) continue;   // T15d : le Funiplagne ne change pas les liaisons (mêmes pistes qu'avant)
       const dl = Math.hypot(L.t[0] - L.b[0], L.t[1] - L.b[1]), dx = (L.t[0] - L.b[0]) / dl, dz = (L.t[1] - L.b[1]) / dl, sx = dz, sz = -dx;
       const tx = L.b[0] + sx * L.off - dx * 2, tz = L.b[1] + sz * L.off - dz * 2, d = Math.hypot(e[0] - tx, e[1] - tz);
       if (d < bd) { bd = d; best = { L, tx, tz, ax: L.b[0] + sx * L.off - dx * 14, az: L.b[1] + sz * L.off - dz * 14 }; }

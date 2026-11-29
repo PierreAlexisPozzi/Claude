@@ -80,9 +80,9 @@ export function __init_7403() {
 /* ---------------- Boot ---------------- */
 steps = [
   ['Sculpture du relief…', () => { genTerrain(); }],
-  ['Damage des pistes…', () => { shapeSummit(); genPistes(); groomAreas(); carvePortals(); LIFTS.forEach(L => { const b0 = new V3(L.b[0], 0, L.b[1]), t0 = new V3(L.t[0], 0, L.t[1]), d = t0.clone().sub(b0).normalize(); flattenPad(b0.x - d.x * 3, b0.z - d.z * 3, 9, 20); flattenPad(t0.x + d.x * 4, t0.z + d.z * 4, 9, 20); }); /* pipe first: drainage then smooths its run-out into the exit */ shapePipe(); drainPistes(); gradeLinks(); genMoguls(); }],
+  ['Damage des pistes…', () => { shapeSummit(); genPistes(); groomAreas(); carvePortals(); LIFTS.forEach(L => { if (L.extra) return; /* T15d : le Funiplagne ne retouche pas le relief (pistes et robot inchangés) */ const b0 = new V3(L.b[0], 0, L.b[1]), t0 = new V3(L.t[0], 0, L.t[1]), d = t0.clone().sub(b0).normalize(); flattenPad(b0.x - d.x * 3, b0.z - d.z * 3, 9, 20); flattenPad(t0.x + d.x * 4, t0.z + d.z * 4, 9, 20); }); /* pipe first: drainage then smooths its run-out into the exit */ shapePipe(); drainPistes(); gradeLinks(); genMoguls(); }],
   ['Installation des remontées…', () => {
-    LIFTS.forEach(L => { layoutLift(L); rasterSeg(ZR, ZN - 1, L.B.x, L.B.z, L.T.x, L.T.z, L.off + 7, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); rasterSeg(ZR, ZN - 1, L.B.x, L.B.z, L.B.x, L.B.z, 26, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); rasterSeg(ZR, ZN - 1, L.T.x, L.T.z, L.T.x, L.T.z, 26, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); });
+    LIFTS.forEach(L => { layoutLift(L); if (L.extra) return; /* T15d : couloir du Funiplagne dégagé après coup (vegetation.ts), sans toucher aux grilles ni aux tirages */ rasterSeg(ZR, ZN - 1, L.B.x, L.B.z, L.T.x, L.T.z, L.off + 7, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); rasterSeg(ZR, ZN - 1, L.B.x, L.B.z, L.B.x, L.B.z, 26, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); rasterSeg(ZR, ZN - 1, L.T.x, L.T.z, L.T.x, L.T.z, 26, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); });
     if (!PLAGNE) rasterSeg(ZR, ZN - 1, -232, 128, -232, 128, 22, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; });
     buildPark(); buildSlalom();
     LIFTS.forEach(L => {

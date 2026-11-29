@@ -1493,5 +1493,42 @@
   "title": "Arrivée du télésiège de la Bergerie (T15c)",
   "kind": "scene",
   "scene": "sortie:Télésiège Bergerie"
+ },
+ {
+  "id": "gare-funiplagne-aval",
+  "title": "Gare aval du Funiplagne Grande Rochette, Plagne Centre (T15d)",
+  "kind": "village",
+  "from": [
+   -4.58,
+   240.71,
+   -190.5
+  ],
+  "at": [
+   -22.8,
+   238.59,
+   -176.32
+  ]
+ },
+ {
+  "id": "gare-funiplagne-amont",
+  "title": "Gare amont du Funiplagne, Grande Rochette (T15d)",
+  "kind": "village",
+  "from": [
+   562.87,
+   754.16,
+   1349.28
+  ],
+  "at": [
+   539.8,
+   753.16,
+   1350.32
+  ]
+ },
+ {
+  "id": "sortie-funiplagne",
+  "title": "Arrivée du Funiplagne à la Grande Rochette (T15d)",
+  "kind": "scene",
+  "scene": "sortie:Télécabine Funiplagne Grande Rochette",
+  "phone": true
  }
 ]

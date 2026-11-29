@@ -33,7 +33,11 @@ test('robot : pistes et remontées (web) identiques à game.html', async ({ brow
   const okA = a.pistes.filter((p) => p.ok).length, okB = b.pistes.filter((p) => p.ok).length;
   console.log(`web : ${okA}/${a.pistes.length} pistes, ${a.pistes.reduce((s, p) => s + p.falls, 0)} chutes, ${a.lifts.filter((l) => l.ok).length}/${a.lifts.length} remontées`);
   console.log(`game.html : ${okB}/${b.pistes.length} pistes, ${b.pistes.reduce((s, p) => s + p.falls, 0)} chutes, ${b.lifts.filter((l) => l.ok).length}/${b.lifts.length} remontées`);
-  expect(a).toEqual(b);                                    // parité stricte, piste par piste
+  // T15d : le Funiplagne Grande Rochette, absent de game.html (écarté à l'extraction), est la seule remontée en plus ;
+  // parité stricte sur tout le reste (pistes une par une, remontées communes)
+  const extra = a.lifts.filter((l) => !b.lifts.some((m) => m.name === l.name)).map((l) => l.name);
+  expect(extra).toEqual(['Télécabine Funiplagne Grande Rochette']);
+  expect({ pistes: a.pistes, lifts: a.lifts.filter((l) => !extra.includes(l.name)) }).toEqual(b);   // parité stricte, piste par piste
   expect(a.lifts.every((l) => l.ok)).toBe(true);           // les 17 remontées fonctionnent
   expect(okA / a.pistes.length).toBeGreaterThan(0.9);      // garde-fou : le robot descend l'essentiel des pistes
 });

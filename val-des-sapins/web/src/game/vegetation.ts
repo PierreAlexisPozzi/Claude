@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { NEAR, rocks } from './assembly';
 import { IS_TOUCH, Q, V3, clamp, lerp, patchShader, smoothstep } from './core';
 import { TEX, lambertVC, mergeParts, pbr, sunVis } from './materials';
-import { isClear } from './pistes';
+import { LIFTS, isClear } from './pistes';
 import { PROXY_LAYER, SMALL_LAYER, TREE_LAYER, scene } from './render';
 import { ALT0, HALF, TC, WORLD, fbm, gridH, mulberry32, normalAt, perlin, rnd, trees } from './terrain';
 import { BLEND, PLAGNE } from './world-data';
@@ -180,9 +180,22 @@ function chunkGeometry(geo, ids, bs) {
   g.boundingSphere = bs; return g;
 }
 
+/** T15d : dans le couloir dégagé d'une remontée ajoutée (Funiplagne), ou autour de ses gares */
+function extraCorridor(x, z) {
+  for (const L of LIFTS) {
+    if (!L.extra || !L.B) continue;
+    const ax = L.B.x, az = L.B.z, dx = L.T.x - ax, dz = L.T.z - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < L.off + 7 || Math.hypot(x - L.B.x, z - L.B.z) < 26 || Math.hypot(x - L.T.x, z - L.T.z) < 26) return true;
+  }
+  return false;
+}
+
 export function placeTrees() {
   const legacy = legacyTreeDraws(), R = mulberry32(80833);   // T8 : générateur propre au placement
-  const list = buildCover() ? coverTrees(legacy, R) : legacy.map(([x, z, s]) => [x, z, s, 0]);
+  let list = buildCover() ? coverTrees(legacy, R) : legacy.map(([x, z, s]) => [x, z, s, 0]);
+  // T15d : couloir dégagé sous le Funiplagne (et autour de ses gares), retiré après le placement : la suite des tirages
+  // du générateur partagé ne change pas
+  list = list.filter(([x, z]) => !extraCorridor(x, z));
   trees.sp = [];
   for (const [x, z, s, sp] of list) {
     const i = trees.x.length; trees.x.push(x); trees.z.push(z); trees.s.push(s); trees.sp.push(sp);
@@ -297,6 +310,7 @@ export function placeRocks() {
     list = []; const nrm = new V3();
     for (let i = 0; i < 9000 && list.length < 1400; i++) { const x = (R() * 2 - 1) * (HALF - 40), z = (R() * 2 - 1) * (HALF - 40); normalAt(x, z, nrm); if (nrm.y > 0.74 || isClear(x, z)) continue; const s = 1 + R() * 3.5; list.push([x, z, s * (0.8 + R() * 0.6), s * (0.5 + R() * 0.4), s * (0.8 + R() * 0.6), R() * 6.28, 0, 0]); }
   }
+  list = list.filter(([x, z]) => !extraCorridor(x, z));   // T15d : pas de rocher sous le Funiplagne
   const geo = new THREE.DodecahedronGeometry(1, 0); geo.computeVertexNormals();
   const mesh = new THREE.InstancedMesh(geo, pbr({ color: '#8a8682', map: TEX.rockA }), list.length);
   const d = new THREE.Object3D();
