@@ -19,7 +19,7 @@ test('gares : styles, sièges au niveau du quai, tracé inchangé', async ({ pag
       const hang = L.type === 'chair' ? 2.32 : 3.45;   // assise (plancher de cabine) sous le câble
       const at = (u: number) => { L.up.pointAt(u, p); return p.y - s.liftDrop(L, u) - hang - s.H(p.x, p.z); };
       let rampMin = 1e9; for (let d = 0; d <= 36; d++) rampMin = Math.min(rampMin, at(d), at(L.total - d));
-      out.push({ name: L.name, style: s.stationStyle(L), board: +at(L.s0).toFixed(2), unload: +at(L.total - L.endS).toFixed(2), rampMin: +rampMin.toFixed(2), mid: +at(L.total / 2).toFixed(1), dropB: +L.dropB.toFixed(2), dropT: +L.dropT.toFixed(2), total: +L.total.toFixed(3) });
+      out.push({ name: L.name, type: L.type, style: s.stationStyle(L), board: +at(L.s0).toFixed(2), unload: +at(L.total - L.endS).toFixed(2), rampMin: +rampMin.toFixed(2), mid: +at(L.total / 2).toFixed(1), dropB: +L.dropB.toFixed(2), dropT: +L.dropT.toFixed(2), total: +L.total.toFixed(3) });
     }
     return out;
   });
@@ -29,8 +29,9 @@ test('gares : styles, sièges au niveau du quai, tracé inchangé', async ({ pag
   expect(by('Télésiège Golf').style).toBe('tsf');
   expect(by('Télésiège Boulevard').style).toBe('tsf');
   expect(by('Télécabine Télémétro').style).toBe('gondola');
+  expect(by('Télécabine Funiplagne Grande Rochette').style).toBe('funiplagne');   // T15d : gare aval d'après photos
   for (const x of r) {
-    const lo = x.style === 'gondola' ? 0.15 : 0.3, hi = x.style === 'gondola' ? 0.7 : 0.9;
+    const lo = x.type === 'gondola' ? 0.15 : 0.3, hi = x.type === 'gondola' ? 0.7 : 0.9;
     expect(x.board, x.name).toBeGreaterThan(lo); expect(x.board, x.name).toBeLessThan(hi);
     expect(x.unload, x.name).toBeGreaterThan(lo); expect(x.unload, x.name).toBeLessThan(hi);
     expect(x.rampMin, x.name).toBeGreaterThan(0.09);

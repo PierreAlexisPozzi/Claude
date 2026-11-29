@@ -275,3 +275,21 @@ Demandé : « il manque la télécabine Funiplagne ».
   `game.html`, 18/18 remontées ; `vegetation` : même suite de tirages. Plagne Centre (Moyenne) : **608 appels de dessin
   sur ordinateur, 364 sur tactile** (598 / 359 avant : la ligne et la gare aval sont dans le champ).
 - Vues : gares aval et amont, arrivée (`review/vues/T15d/`) ; planche `planche_T15d_funiplagne.jpg`.
+
+# T15e — gare aval du Funiplagne d'après photos
+
+- **Références** : cinq images fournies pendant la session (non versionnées) : deux photos de la gare actuelle (vue
+  panoramique et vue de face), deux de l'ancienne gare, un rendu 3D du projet.
+- **Repris de la gare actuelle et du rendu** :
+  - halle de 30 × 20 m, soubassement et piliers de pierre grise, grandes baies de verre sombre à montants fins ;
+  - épais bandeau sombre et toit plat enneigé ;
+  - pignon arrière en bardage de bois gris, auvent en porte-à-faux côté front de neige ;
+  - portique de grosses poutres croisées au-dessus de la sortie du câble, muret de pierre au pied ;
+  - aile basse à l'arrière, à toit incliné et ailettes verticales.
+- Sans logo ni inscription (ni « La Plagne » ni le nom de la remontée). La gare amont (Grande Rochette), sans photo,
+  reste la halle de télécabine générique.
+- Vues : `gare-funiplagne-aval-large`, `gare-funiplagne-portique`, avant (v64) / après ; planche
+  `planche_T15e_funiplagne.jpg`.
+- Tests ciblés sur cette version : `gares` (style « funiplagne »), `perf`, `boot` (contrat d'identifiants, parité),
+  `hud` (3 formats) : 7 au vert. Plagne Centre (Moyenne) : 611 / 364 appels de dessin (608 / 364 avant). La géométrie
+  des gares n'agit pas sur la physique (robot et trajets inchangés en T15d).

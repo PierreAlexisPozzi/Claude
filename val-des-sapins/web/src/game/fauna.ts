@@ -250,8 +250,8 @@ export function towerAssembly(t, off, type) {
      sur un fût d'acier.
    - « gondola » : télécabines (Télémétro, Télébus) : halle vitrée fermée, toit enneigé.
    Les gares restent des décors : ni la ligne, ni les points d'embarquement, ni la physique ne changent. */
-export const STATION_STYLE = { 'Télésiège Colorado': 'omega', 'Télésiège Golf': 'tsf', 'Télésiège Boulevard': 'tsf' };
-export const stationStyle = (L) => L.type === 'tbar' ? 'tbar' : L.type === 'gondola' ? 'gondola' : STATION_STYLE[L.name] || 'tsd';
+export const STATION_STYLE = { 'Télésiège Colorado': 'omega', 'Télésiège Golf': 'tsf', 'Télésiège Boulevard': 'tsf', 'Télécabine Funiplagne Grande Rochette': 'funiplagne' };
+export const stationStyle = (L) => L.type === 'tbar' ? 'tbar' : STATION_STYLE[L.name] || (L.type === 'gondola' ? 'gondola' : 'tsd');
 const NX = new THREE.Vector3(-1, 0, 0), NY = new THREE.Vector3(0, -1, 0);   // THREE.Vector3 : V3 n'est pas encore défini au chargement du module
 
 /** capot à pans coupés : couches horizontales [hauteur, couleur, matière] de y0 vers le haut, de z0 à z1 (repère de la gare) */
@@ -339,6 +339,61 @@ function tsfStation(A, L, isTop, cableH, back, gl) {
   woodCabin(A, -(L.off + 3.4), back * 1.2, back);
 }
 
+/** T15d : gare aval du Funiplagne Grande Rochette, d'après les photos et le rendu 3D fournis (gare refaite) : halle
+ *  vitrée sur soubassement de pierre grise, piliers de pierre aux angles, épais bandeau sombre et toit plat, bardage de
+ *  bois gris, auvent en porte-à-faux côté front de neige, portique de poutres obliques à la sortie du câble, aile basse à
+ *  toit incliné et ailettes verticales à l'arrière. Sans logo ni inscription. */
+function funiplagneStation(A, L, isTop, cableH, back, gl) {
+  const W = 2 * L.off + 14, z0 = back * 8, z1 = -back * 22, zc = (z0 + z1) / 2, Lc = Math.abs(z1 - z0), H1 = 1.2, H2 = 7.2, HT = 8.6;
+  const STONE = '#8e8a84', DARK = '#383b40', WOOD = '#8f877d';
+  // halle : soubassement de pierre, baies vitrées, bandeau sombre (ouverte côté ligne)
+  const Fs = faces(W, Lc).map(F => { F.o.z += zc; return F; }).filter(F => !(F.n.z && Math.sign(F.n.z) === -back));
+  for (const F of Fs) {
+    const p = onFace(F, F.L / 2, H1 / 2, -0.25); A.put('box', 'masonry', p.x, p.y, p.z, F.u, _ay, F.n, F.L, H1, 0.5, C_(STONE));
+    if (F.n.z) {   // pignon arrière : bardage de bois gris
+      const q = onFace(F, F.L / 2, (H1 + H2) / 2, -0.2); A.put('box', 'plank', q.x, q.y, q.z, F.u, _ay, F.n, F.L, H2 - H1, 0.3, C_(WOOD));
+    } else {   // grandes baies : verre sombre, montants fins tous les 1,7 m, traverse à mi-hauteur
+      const g = onFace(F, F.L / 2, (H1 + H2) / 2, -0.12); A.put('box', 'glass', g.x, g.y, g.z, F.u, _ay, F.n, F.L, H2 - H1, 0.08, C_('#27303b'));
+      for (let u = 0; u <= F.L + 0.01; u += F.L / Math.round(F.L / 1.7)) { const m = onFace(F, u, (H1 + H2) / 2, -0.05); A.put('box', 'stone', m.x, m.y, m.z, F.u, _ay, F.n, 0.1, H2 - H1, 0.16, C_('#2f3237')); }
+      const r = onFace(F, F.L / 2, H1 + (H2 - H1) * 0.55, -0.05); A.put('box', 'stone', r.x, r.y, r.z, F.u, _ay, F.n, F.L, 0.1, 0.16, C_('#2f3237'));
+    }
+    const t = onFace(F, F.L / 2, (H2 + HT) / 2, -0.35); A.put('box', 'stone', t.x, t.y, t.z, F.u, _ay, F.n, F.L + 0.6, HT - H2, 0.7, C_(DARK));
+  }
+  A.put('box', 'stone', 0, HT + 0.1, zc, X1, _ay, Z1, W + 0.8, 0.3, Lc + 0.8, C_(DARK));
+  A.put('box', 'snow', 0, HT + 0.45, zc, X1, _ay, Z1, W + 0.5, 0.45, Lc + 0.5, C_('#f4f7fb'));
+  // piliers de pierre : aux quatre angles et au milieu des longs côtés
+  for (const sx of [-1, 1]) for (const z of [z0, zc, z1]) A.put('box', 'masonry', sx * (W / 2 + 0.2), HT / 2, z, X1, _ay, Z1, 1.6, HT + 0.2, 2.4, C_(STONE));
+  // quai, poulie, rails de la boucle
+  A.put('box', 'stone', 0, 0.12, zc, X1, _ay, Z1, W - 1, 0.24, Lc - 1, C_('#8d949c'));
+  A.put('ring', 'stone', 0, cableH, 0, X1, NZ, _ay, L.off * 2, L.off * 2, 1, C_('#3a414c'));
+  for (const sx of [-1, 1]) A.put('box', 'stone', sx * L.off, cableH + 0.4, zc, X1, _ay, Z1, 0.25, 0.25, Lc - 2, C_('#6c7682'));
+  // auvent en porte-à-faux, côté le plus bas (le front de neige)
+  const side = gl(W / 2 + 4, zc) <= gl(-W / 2 - 4, zc) ? 1 : -1, cx = side * (W / 2 + 2.6);
+  A.put('box', 'stone', cx, 3.9, zc + back * 2, X1, _ay, Z1, 5.2, 0.35, 18, C_(DARK));
+  A.put('box', 'snow', cx, 4.2, zc + back * 2, X1, _ay, Z1, 5.0, 0.3, 17.8, C_('#f4f7fb'));
+  for (const z of [zc + back * 2 - 8, zc + back * 2 + 8]) tube(A, 'stone', v3(cx + side * 2.2, gl(cx + side * 2.2, z), z), v3(cx + side * 2.2, 3.75, z), 0.09, C_(DARK));
+  // portique de poutres obliques à la sortie du câble
+  const zq = z1 - back * 3.5, BEAM = C_('#7d6e5e');
+  for (const sx of [-1, 1]) {   // de chaque côté, deux grosses poutres qui se croisent au-dessus du câble
+    const x0 = sx * (L.off + 4.5);
+    tube(A, 'wood', v3(x0, gl(x0, zq) - 0.3, zq), v3(sx * (L.off + 1.4), cableH + 6.5, zq - back * 9), 0.36, BEAM);
+    tube(A, 'wood', v3(x0, gl(x0, zq - back * 8) - 0.3, zq - back * 8), v3(sx * (L.off + 2.0), cableH + 5.2, zq + back * 1), 0.32, BEAM);
+  }
+  for (const k of [3, 6]) tube(A, 'wood', v3(-(L.off + 3.4), cableH + 3.2 + k * 0.25, zq - back * k), v3(L.off + 3.4, cableH + 3.2 + k * 0.25, zq - back * k), 0.24, BEAM);
+  A.put('box', 'masonry', 0, 0.6, zq - back * 6.5, X1, _ay, Z1, 2 * L.off + 7, 1.2, 1.2, C_(STONE));   // muret de pierre au pied
+  // aile basse à l'arrière : toit incliné, ailettes verticales, soubassement de pierre
+  const zw = z0 + back * 13, Lw = 24, Ww = W - 4;
+  A.put('box', 'masonry', 0, 0.6, zw, X1, _ay, Z1, Ww, 1.2, Lw, C_(STONE));
+  const a = Math.atan2(2.6, Ww), nrm = new V3(-Math.sin(a), Math.cos(a), 0), up = new V3(Math.cos(a), Math.sin(a), 0);
+  A.put('box', 'stone', 0, 4.6, zw, up, nrm, Z1, Ww / Math.cos(a) + 1, 0.4, Lw + 1, C_(DARK));
+  A.put('box', 'snow', 0, 4.95, zw, up, nrm, Z1, Ww / Math.cos(a) + 0.6, 0.3, Lw + 0.6, C_('#f4f7fb'));
+  for (let z = -Lw / 2 + 0.8; z <= Lw / 2 - 0.8; z += 1.3) for (const sx of [-1, 1]) {
+    const hgt = 4.6 + sx * 1.3 - 1.4;
+    A.put('box', 'stone', sx * (Ww / 2 - 0.2), 1.2 + hgt / 2, zw + z, X1, _ay, Z1, 0.18, hgt, 0.45, C_('#e4e2dc'));
+  }
+  A.put('box', 'glass', 0, 2.4, zw, X1, _ay, Z1, Ww - 1, 2.4, Lw - 1, C_('#2c3440'));
+}
+
 function gondolaStation(A, L, isTop, cableH, back, gl) {
   // halle fermée et vitrée autour de la boucle, ouverte côté ligne ; toit plat enneigé
   const W = 2 * L.off + 5, z0 = back * 4.5, z1 = -back * 13, zc = (z0 + z1) / 2, Lc = Math.abs(z1 - z0), hh = cableH + 1.6;   // la poulie et les cabines restent sous le toit
@@ -357,7 +412,7 @@ export function stationAssembly(L, isTop, cableH, O) {
   const A = new Assembly(hashSeed(L.b[0], L.b[1], isTop ? 3 : 2)), STEEL = C_('#7d8796'), WALL = C_(L.type === 'gondola' ? '#d9dde2' : '#cfd5dd'), BAND = C_(L.type === 'gondola' ? '#c4232f' : '#2457c9');
   const tb = L.type === 'tbar', W = 2 * L.off + (tb ? 2.5 : 6), back = isTop ? 1 : -1;      // the machine house sits behind the bullwheel
   const style = stationStyle(L);   // T15c
-  if (style !== 'tbar') { ({ omega: omegaStation, tsd: tsdStation, tsf: tsfStation, gondola: gondolaStation })[style](A, L, isTop, cableH, back, gl); return A; }
+  if (style !== 'tbar') { ({ omega: omegaStation, tsd: tsdStation, tsf: tsfStation, gondola: gondolaStation, funiplagne: isTop ? gondolaStation : funiplagneStation })[style](A, L, isTop, cableH, back, gl); return A; }
   if (tb) {
     for (const F of faces(3, 3)) { F.o.z += back * 3; logCourse(A, F, 0, 2.6, [], '#7b5a3a', F.n.x ? 1 : 0); }
     A.put('box', 'wood', 0, 1.3, back * 3, X1, _ay, Z1, 2.7, 2.6, 2.7, C_('#3b2618'));

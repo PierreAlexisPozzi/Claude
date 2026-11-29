@@ -1530,5 +1530,35 @@
   "kind": "scene",
   "scene": "sortie:Télécabine Funiplagne Grande Rochette",
   "phone": true
+ },
+ {
+  "id": "gare-funiplagne-aval-large",
+  "title": "Gare aval du Funiplagne, vue d'ensemble (T15e, d'après photos)",
+  "kind": "village",
+  "from": [
+   15.42,
+   241.63,
+   -188.28
+  ],
+  "at": [
+   -18.65,
+   239.61,
+   -165.06
+  ]
+ },
+ {
+  "id": "gare-funiplagne-portique",
+  "title": "Gare aval du Funiplagne, sortie du câble et portique (T15e)",
+  "kind": "village",
+  "from": [
+   10.04,
+   250.86,
+   -127.68
+  ],
+  "at": [
+   -18.65,
+   239.61,
+   -165.06
+  ]
  }
 ]
