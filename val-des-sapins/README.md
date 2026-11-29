@@ -65,6 +65,7 @@ test (exécutions reproductibles au bit près).
 | `trajets` | marche (T12) : files d'attente dans l'ordre d'arrivée et espacées, piétons jamais dans une zone interdite ni contre quelqu'un, chacun arrive à une porte ; serveurs sur leur terrasse, loin des clients, qui servent ; sièges balancés bornés, passagers à leur place |
 | `ragdoll` | chute scriptée (T13) : Rapier chargé à la première chute seulement, articulations tenues, genoux dans leurs limites, sans explosion, corps posé au sol près du skieur simulé ; glissade identique avec ou sans ragdoll ; relèvement sans bond |
 | `telephone` | missions en chaîne (T14) : appel du commerçant, acceptation au téléphone, échec puis relance à l'étape ratée (temps remis au plein), relance reproposée après rechargement, suites annoncées au carnet |
+| `nuit` | crépuscule et nuit (T15a) : jour inchangé à 10 h (ambiance, brume, fond), poids de crépuscule et de nuit, ambiance de clair de lune, ciel de nuit non noir, nuanceur du ciel compilé sans erreur ; remontées arrêtées et embarquement refusé hors horaires ; appels de dessin la nuit |
 | `mobile` | joystick fixe en bas à gauche, schuss au joystick, bouton doré contextuel, mini-carte ronde, aucun flou d'arrière-plan |
 | `hud` | chevauchements à 1000×560, 390×844 et 844×390 dans 13 états (repos, vitesse, chrono, remontée, aide, dialogue, plan × 3, carnet × 4) ; boîtes identiques à `game.html` ; états ajoutés depuis : carnet Achats et boutique (T9), vigilance des pisteurs (T10), téléphone (T14) |
 | `perf` | appels de dessin, triangles, temps de frame, temps jusqu'à l'état jouable à Plagne Centre, ordinateur et tactile, par préréglage ; plafonds bloquants en Moyenne (1 700 / 400) depuis T4 |
@@ -80,6 +81,15 @@ test (exécutions reproductibles au bit près).
 | `vegetation` | paysage (T8) : plus de 80 % des arbres dans les bois d'OSM, mélèzes entre 12 et 50 %, silhouette lointaine commune aux deux essences, morceaux de 350 m inchangés ; aucun arbre ni rocher sur les pistes, sous les remontées, dans les bâtiments, sur les terrasses, près des personnes, dans le snowpark ou au départ ; rochers dans la roche nue et les éboulis, barres rocheuses ; lignes hors-piste sans arbre ni rocher ; suite du générateur partagé inchangée (PNJ et bouquets lointains identiques à T8a) |
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
+
+**Tranche T15, première partie — crépuscule, nuit, remontées fermées** (mesures : `review/mesures_T15.md`, planches :
+`review/planche_T15_*.jpg`) :
+- **Selon l'heure du soleil** : ciel de crépuscule (lueur du couchant) et de nuit (bleu nuit, étoiles), ambiance de clair
+  de lune, brume bleu nuit. De jour, rien ne change (valeurs exactes à 10 h).
+- **Remontées** ouvertes de 8 h 45 à 17 h (horaires du jeu) ; fermées, elles s'arrêtent et refusent l'embarquement.
+- **À venir (T15b)** : la journée qui avance en jouant, la météo, les lampadaires.
+- **Limites** : l'heure ne change pas en jouant ; sur téléphone, les immeubles éloignés (niveau de détail lointain, sans
+  intérieurs) restent sombres la nuit ; les PNJ ne tiennent pas compte de la fermeture des remontées.
 
 **Tranche T14 — missions en chaîne et téléphone** (mesures : `review/mesures_T14.md`, planches : `review/planche_T14_*.jpg`) :
 - **Missions en chaîne** : trois suites (Marco, Jeanne, René) s'ouvrent quand la mission précédente est réussie. Le
