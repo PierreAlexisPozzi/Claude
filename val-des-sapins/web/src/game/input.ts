@@ -49,7 +49,7 @@ window.addEventListener('keydown', e => {
     case 'c': __set_camMode((camMode + 1) % 3); break;
     case 'm': toggleMap(); break;
     case 'j': toggleJournal(); break;
-    case 'p': phoneOpen(); break;   // T14 : téléphone
+    case 't': phoneOpen(); break;   // T14 : téléphone (P est le mode photo)
     case 'Escape': if (PHOTO.open) togglePhoto(false); else if (mapOpen) toggleMap(false); break;
     case 'p': togglePhoto(); break;   // T7 : mode photo
     case 'h': helpTouched = true; toggleHelp(); break;

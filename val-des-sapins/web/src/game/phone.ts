@@ -1,7 +1,7 @@
 // @ts-nocheck — module T14, dans le style des modules du jeu
 /* T14 : téléphone du joueur, sur les plaques du HUD (colonne de gauche, sous le suivi de mission ; placé par
    stackHud, sans chevauchement). Il reçoit les appels des commerçants (suite d'une mission en chaîne) et, après un
-   échec, propose de relancer la mission à l'étape ratée. Touche P (ou toucher la plaque) : ouvrir / refermer ; il
+   échec, propose de relancer la mission à l'étape ratée. Touche T : ouvrir / refermer ; il
    garde les 3 derniers messages. Caché tant qu'aucun message n'est arrivé : les états figés du HUD ne changent pas. */
 import { $ } from './core';
 import { stackHud } from './hud';
