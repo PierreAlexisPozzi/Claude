@@ -100,6 +100,8 @@ planches : `review/planche_T15b_*.jpg`, `review/planche_T15c_*.jpg`) :
   gare (ils étaient à plus de 4 m du sol).
 - **Sortie des télésièges et télécabines** : on arrive à l'écart de la gare, tourné vers les pistes à prendre, que le
   bandeau d'arrivée liste avec leur direction (← ↖ ↑ ↗ →).
+- **Funiplagne Grande Rochette** (T15d) : la télécabine de Plagne Centre à la Grande Rochette, écartée à l'extraction
+  (gare du sommet trop près du bord du secteur), ajoutée d'après OpenStreetMap ; pistes, relief et robot inchangés.
 - **Limites** : lampadaires sans collision ; ragdoll pas toujours posé au sol en fin de chute (2 axes de chute sur 6,
   limite T13 révélée par T15b) ; gares autres que le Colorado sans photos de référence.
 

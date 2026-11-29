@@ -251,3 +251,27 @@ Demandé : retravailler les gares des télésièges et télécabines, **le Color
   lignes (vérifié sur l'image des écarts) : le relief et le ciel rendent comme avant le jour.
 - Planches : `planche_T15b_nuit.jpg` (T15a / T15b–c, crépuscule et nuit), `planche_T15b_pistes.jpg` (piste éclairée,
   frontale), `planche_T15c_gares.jpg` et `planche_T15c_sorties.jpg` (T15b / T15c).
+
+# T15d — le Funiplagne Grande Rochette
+
+Demandé : « il manque la télécabine Funiplagne ».
+
+- **Pourquoi elle manquait** : l'extraction (`tools/plagne_data.py`) ne garde que les remontées dont les deux gares sont
+  à au moins 80 m du bord du secteur. La gare du sommet du Funiplagne est à 60 m du bord (relevé sur OpenStreetMap,
+  chemin 4295787 : `aerialway=gondola`, 26 places, 3 504 personnes/heure, 4 min).
+- **Ajout** : de Plagne Centre (−19, −166) à la Grande Rochette (536, 1340), en fin de liste des remontées (les autres
+  gardent leur rang), avec la gare de télécabine générique (pas de photo de référence des gares du Funiplagne).
+- **Sans effet sur le reste** :
+  - pas de liaison de piste créée vers son quai ni de replat creusé à ses gares : mêmes pistes, même relief. Le premier
+    essai faisait disparaître « Accès Télésiège Colorado », remplacé par le quai du Funiplagne tout proche, et changeait
+    les résultats du robot ;
+  - couloir sans sapins ni rochers sous la ligne et autour des gares, retiré après le placement : la suite des tirages
+    du générateur partagé ne change pas (`vegetation.spec`), 69 sapins de moins (20 296).
+- **Parité** : le robot reste identique à `game.html` sur les 115 pistes et les 17 remontées communes, et prend aussi le
+  Funiplagne (18/18). Les tests de parité vérifient explicitement que le Funiplagne est la seule remontée en plus.
+- **Limites** : cabines de 10 places dessinées (26 en vrai) ; gare du sommet à 54 m du bord du domaine ; pas de
+  replat sous ses gares.
+- **Tests** (commit `c177b3c`) : suite complète, **52 au vert, 2 ignorés** ; robot 113/115 pistes, 17 chutes, identique à
+  `game.html`, 18/18 remontées ; `vegetation` : même suite de tirages. Plagne Centre (Moyenne) : **608 appels de dessin
+  sur ordinateur, 364 sur tactile** (598 / 359 avant : la ligne et la gare aval sont dans le champ).
+- Vues : gares aval et amont, arrivée (`review/vues/T15d/`) ; planche `planche_T15d_funiplagne.jpg`.
