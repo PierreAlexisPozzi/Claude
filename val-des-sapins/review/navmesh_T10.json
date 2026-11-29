@@ -1,0 +1,27 @@
+{
+ "recast": "0.44.0",
+ "config": {
+  "cs": 2,
+  "ch": 0.5,
+  "tileSize": 64,
+  "walkableSlopeAngle": 42,
+  "walkableHeight": 4,
+  "walkableClimb": 2,
+  "walkableRadius": 1,
+  "maxEdgeLen": 24,
+  "maxSimplificationError": 1.5,
+  "minRegionArea": 16,
+  "mergeRegionArea": 64,
+  "maxVertsPerPoly": 6,
+  "detailSampleDist": 8,
+  "detailSampleMaxError": 1.5
+ },
+ "triangles": 319418,
+ "removed": 81990,
+ "tiles": 416,
+ "polys": 9837,
+ "rawBytes": 1689280,
+ "packedBytes": 528477,
+ "geometryMs": 1561,
+ "recastMs": 2755
+}
