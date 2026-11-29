@@ -40,6 +40,8 @@ import { WALK, blockedAt, routeVillage } from './walkers';
 import { RAG, loadRagdoll } from './ragdoll';
 import { PHONE, phoneOpen } from './phone';
 import { NIGHT, liftsOpen } from './night';
+import { LAMPS, buildLamps, genLamps, hideLamps, toggleHeadlamp } from './lamps';
+import { HOURS, cycleHour, initHours, setPlayHour } from './hours';
 import { CHAIN, offerFor, retryMission, acceptFromPhone, finishMission, failMission } from './missions';
 import { QUEUE, queueSlot } from './npcs';
 import { chairSwing, liftClock } from './lifts';
@@ -61,6 +63,7 @@ export function boot(i) {
   if (i >= steps.length) {
     const L = SPAWN_LIFT(); P.pos.set(L.exit[0], 0, L.exit[1]); P.pos.y = H(P.pos.x, P.pos.z); P.yaw = L.exitYaw;
     $('loadmsg').textContent = IS_TOUCH ? 'Touchez « Chausser les skis » pour commencer.' : 'Entrée ou clic pour commencer.';
+    initHours();   // T15b : heure enregistrée (10 h sans choix)
     $('go').disabled = false;
     window.__ski.ready = true;
     return;
@@ -92,7 +95,7 @@ steps = [
   ['Construction des villages…', () => { buildVillages(); buildCannonMeshes(); initPlumes(); }],
   ['Plantation des sapins…', () => { placeTrees(); placeRocks(); }],
   ['Calcul de l\'ensoleillement…', () => { buildTerrainMesh(); buildMogulMeshes(); buildPipeMesh(); buildChronoGates(); buildTunnels(); buildBackdrop(); }],
-  ['Balisage…', () => { LIFTS.forEach(buildLiftMeshes); buildTowers(); buildMarkers(); buildMapImage(); fillMapLists(); initNPCs(); buildSled(); initNearTrees(); initNearRocks(); buildFurniture(); initFauna(); fillFacts(); batchScene(); eco(); }],   // T9 : porte-monnaie (gains passés versés une fois), matériel équipé
+  ['Balisage…', () => { LIFTS.forEach(buildLiftMeshes); buildTowers(); buildMarkers(); buildMapImage(); fillMapLists(); initNPCs(); buildSled(); initNearTrees(); initNearRocks(); buildFurniture(); initFauna(); fillFacts(); batchScene(); eco(); genLamps(); buildLamps(); }],   // T15b : lampadaires (après tout le reste)   // T9 : porte-monnaie (gains passés versés une fois), matériel équipé
 ];
 window.__ski = {
   P, H, input, queued, camera, get skier() { return skier; }, LIFTS, PISTES, kickers, rails, trees, zoneAt, normalAt, stepSim, STEP, ALT0, startGame, sled, stick, steerIn, touchFrame, get jumpHold() { return jumpHold; },
@@ -107,7 +110,7 @@ window.__ski = {
   camNow() { updateCamera(0, true); }, camSettle() { __set_camSnap(false); },   /* T11 : fin du « téléport » comme après une image de jeu */
   nearNow() { NEAR.acc = 1; for (let i = 0; i < 40; i++) { updateNearTrees(camera.position, 99); updateNearRocks(camera.position); updateNearBuildings(camera.position, 1e4); } updateFurniture(camera.position); updateLabels(camera.position); updateFauna(0.016, clock, camera.position); },
   fauna, FURN, rocks, isClear, coverAt, cover: COVER, POOLS,
-  eco, ECO_RUN, ITEMS, purchase, equip, hasPass, xpFactor, exportSave, importSave, parseSave, restoreBackup, shop(id) { openShop(person(id)); }, closeUi() { closeShop(); closeDialog(); }, SKI_NOW() { return SKI; }, lockOf, addXP, VIG, PATROL, infraction, loadNav, caught, ANIM, measureFeet, animReset, crash, WALK, QUEUE, queueSlot, blockedAt, routeVillage, chairSwing, crowdTick(dt) { liftClock(dt); __set_clock(clock + dt); updateNPCs(dt, clock); }, get clock() { return clock; }, get DECKS() { return DECKS; },   /* T12 */ RAG, loadRagdoll,   /* T13 */ PHONE, phoneOpen, CHAIN, offerFor, retryMission, acceptFromPhone, finishMission, failMission,   /* T14 */ NIGHT, liftsOpen, hemi, tryBoard,   /* T15a */ mogulW: mogulWeight,   /* T9 */ batch: BATCH, setHour: setSunTime, SKY, TERRACES, FRONTS, get TERRACE_FOLK() { return TERRACE_FOLK; }, get LE_FRANCE() { return LE_FRANCE; }, photoMode(on) { togglePhoto(on); }, humanDebug(m) { setHumanDebug(m); }, PHOTO, get REJECTED() { return REJECTED; }, get SLID() { return SLID; }, get venues() { return PLAGNE ? PLAGNE.venues || [] : []; }, get shops() { return PLAGNE ? PLAGNE.shops || [] : []; }, farHeight, anyH, groomW, zoneGrid,
+  eco, ECO_RUN, ITEMS, purchase, equip, hasPass, xpFactor, exportSave, importSave, parseSave, restoreBackup, shop(id) { openShop(person(id)); }, closeUi() { closeShop(); closeDialog(); }, SKI_NOW() { return SKI; }, lockOf, addXP, VIG, PATROL, infraction, loadNav, caught, ANIM, measureFeet, animReset, crash, WALK, QUEUE, queueSlot, blockedAt, routeVillage, chairSwing, crowdTick(dt) { liftClock(dt); __set_clock(clock + dt); updateNPCs(dt, clock); }, get clock() { return clock; }, get DECKS() { return DECKS; },   /* T12 */ RAG, loadRagdoll,   /* T13 */ PHONE, phoneOpen, CHAIN, offerFor, retryMission, acceptFromPhone, finishMission, failMission,   /* T14 */ NIGHT, liftsOpen, hemi, tryBoard,   /* T15a */ LAMPS, hideLamps, toggleHeadlamp, HOURS, cycleHour, setPlayHour, programs() { return renderer.info.programs.length; },   /* T15b */ mogulW: mogulWeight,   /* T9 */ batch: BATCH, setHour: setSunTime, SKY, TERRACES, FRONTS, get TERRACE_FOLK() { return TERRACE_FOLK; }, get LE_FRANCE() { return LE_FRANCE; }, photoMode(on) { togglePhoto(on); }, humanDebug(m) { setHumanDebug(m); }, PHOTO, get REJECTED() { return REJECTED; }, get SLID() { return SLID; }, get venues() { return PLAGNE ? PLAGNE.venues || [] : []; }, get shops() { return PLAGNE ? PLAGNE.shops || [] : []; }, farHeight, anyH, groomW, zoneGrid,
   trailTick(dt) { __set_clock(clock + (dt)); updateTrails(dt, clock); }, trailStats() { return { me: trailsMe ? trailsMe.i : 0, others: trailsOthers ? trailsOthers.i : 0 }; },
   tunnelLocal, SLALOM, GHOSTS, LINE, trackT, get pose() { return pose; }, get plant() { return plant; }, get FREE_LINES() { return FREE_LINES; }, get chrono() { return chrono; }, RIDER, MISSIONS, PEOPLE, DEFIS, missionTargets, riderEvent, chronoPistes, medalTimes, missionStep, riderLevel, talk(id) { openDialog(person(id)); }, dlgChoose(i) { dlgActs[i][1](); }, dlgText() { return $('dlgText').textContent; }, journal: toggleJournal, get chrono() { return chrono; }, saveRider, unlockAll() { RIDER.allOpen = true; fillMapLists(); }, resetChallenges() { Object.assign(RIDER, { xp: 0, stats: STATS0(), tiers: {}, runs: {}, missions: {}, active: null, legacyLifts: [] }); saveRider(); fillMapLists(); updateMarkers(); refreshTracker(); updateLevelChip(); }, teleportLiftTop, get obstacles() { return obstacles.length; },
   setVel(x, y, z) { P.vel.set(x, y, z); }, stackHud,

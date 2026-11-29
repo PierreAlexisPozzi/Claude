@@ -105,7 +105,7 @@
 <div id="touch" hidden>
   <div id="util">
     <button class="pill" data-u="journal" type="button">Carnet</button><button class="pill" data-u="sled" type="button">Moto</button><button class="pill" id="moreBtn" type="button" aria-expanded="false" aria-controls="more">Plus</button>
-    <div id="more" hidden><button class="pill" data-u="cam" type="button">Caméra</button><button class="pill" data-u="mute" id="tMute" type="button">Son : oui</button><button class="pill" data-u="qual" type="button">Image</button><button class="pill" data-u="respawn" type="button">Remontée</button><button class="pill" data-u="photo" type="button">Photo</button></div>
+    <div id="more" hidden><button class="pill" data-u="cam" type="button">Caméra</button><button class="pill" data-u="mute" id="tMute" type="button">Son : oui</button><button class="pill" data-u="qual" type="button">Image</button><button class="pill" data-u="respawn" type="button">Remontée</button><button class="pill" data-u="photo" type="button">Photo</button><button class="pill" data-u="hour" id="hourPill" type="button">Heure : Jour</button><button class="pill" data-u="lamp" id="lampPill" type="button">Frontale : non</button></div>
   </div>
   <div id="joyZone" aria-label="Joystick : diriger, schuss, frein"><div id="joy"><i class="h u">Schuss</i><i class="h d">Frein</i><div id="joyK"></div></div></div>
   <div id="acts">
@@ -145,6 +145,8 @@
         <div><span class="ks"><span class="key">M</span></span>Plan, téléportation</div>
         <div><span class="ks"><span class="key">V</span></span>Motoneige</div>
         <div><span class="ks"><span class="key">G</span></span>Qualité d'image</div>
+        <div><span class="ks"><span class="key">U</span></span>Heure : jour, crépuscule, nuit</div>
+        <div><span class="ks"><span class="key">L</span></span>Lampe frontale</div>
       </div>
       <ul class="tctrls">
         <li><b>Joystick</b> (fixe, en bas à gauche) : diriger · pousser = schuss · tirer = frein · pousser face à une montée = escalier</li>
@@ -153,10 +155,14 @@
         <li><b>Grab</b> : maintenir · + bas en l'air = tail · + haut / bas au sol = press</li>
         <li><b>Bouton doré</b> : monter, parler, passer la montée, se débloquer</li>
         <li><b>Mini-carte</b> : toucher pour ouvrir le plan</li>
+        <li><b>Plus</b> : heure (jour, crépuscule, nuit), lampe frontale, mode photo</li>
       </ul>
     </details>
     <div class="qual" role="radiogroup" aria-label="Qualité d'image"><span>Image</span>
       <button type="button" role="radio" data-q="low" id="q-low">Basse</button><button type="button" role="radio" data-q="medium" id="q-medium">Moyenne</button><button type="button" role="radio" data-q="high" id="q-high">Haute</button><button type="button" role="radio" data-q="ultra" id="q-ultra">Ultra</button>
+    </div>
+    <div class="qual hour" role="radiogroup" aria-label="Heure de jeu"><span>Heure</span>
+      <button type="button" role="radio" data-h="10" aria-checked="true">Jour</button><button type="button" role="radio" data-h="17.6">Crépuscule</button><button type="button" role="radio" data-h="21">Nuit</button>
     </div>
     <div class="gorow"><button id="go" type="button" disabled>Chausser les skis</button><div id="loadmsg">Génération du domaine…</div></div>
     <p class="rotate-tip">Conseil : tourne ton téléphone en <b>paysage</b>, tu verras bien plus de piste.</p>

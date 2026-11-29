@@ -9,6 +9,7 @@ import { MAX_ANISO, SUN_DIR, TERRAIN_LAYER, scene, srgbTex } from './render';
 import { CELL, HALF, N, VN, crudAt, gridH, groomW, heights, mulberry32, perlin, trees } from './terrain';
 import { farHeight } from './tunnels';
 import { BLEND } from './world-data';
+import { LAMP_U } from './lamp-uniforms';
 
 export let TEX, GRAIN_TEX, grainHook, metal, lambertVC, farGrid, SUN_H, SUN_HX, SUN_HZ, SUN_TAN, sunArr, groomDir, terrainMesh, terrainMat;
 
@@ -222,18 +223,28 @@ export function terrainDepthMaterial() {
   return m;
 }
 
+/** T15b : bloc d'éclairage du relief sans les lumières ponctuelles (celles des lampadaires : la neige reçoit la carte
+ *  d'éclairement), avec la part du soleil isolée (preSunD / preSunS : ce qui précède le soleil) */
+function lightsBeginTerrain() {
+  const src = THREE.ShaderChunk.lights_fragment_begin, p0 = src.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), p1 = src.indexOf('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )');
+  const sunA = '#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )';
+  if (p0 < 0 || p1 < p0 || !src.includes(sunA)) throw new Error('terrain shader anchor missing: lights_fragment_begin (points, projecteurs, soleil)');
+  return (src.slice(0, p0) + src.slice(p1)).replace(sunA, 'vec3 preSunD = reflectedLight.directDiffuse, preSunS = reflectedLight.directSpecular;\n' + sunA);
+}
+
 export function makeTerrainMaterial() {
   srgbTex(TEX.rockA); srgbTex(TEX.needle);   // colour images (normal maps stay as data)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 });
   m.onBeforeCompile = sh => {
     for (const a of ['#include <common>', '#include <begin_vertex>']) if (!sh.vertexShader.includes(a)) throw new Error('terrain shader anchor missing: ' + a);
-    for (const a of ['#include <common>', '#include <map_fragment>', '#include <roughnessmap_fragment>', '#include <normal_fragment_maps>', '#include <lights_fragment_end>', '#include <opaque_fragment>'])
+    for (const a of ['#include <common>', '#include <map_fragment>', '#include <roughnessmap_fragment>', '#include <normal_fragment_maps>', '#include <lights_fragment_begin>', '#include <lights_fragment_end>', '#include <opaque_fragment>'])
       if (!sh.fragmentShader.includes(a)) throw new Error('terrain shader anchor missing: ' + a);
     // tunnel mouths: the terrain grid (6.25 m cells) cannot follow the step between the cutting and the ground above the
     // tube, so its triangles would ramp across the opening; they are discarded inside the tube for 14 m from each portal
     const { PM, PS } = terrainCutouts();
     sh.uniforms.uPortal = { value: PM }; sh.uniforms.uPortalSize = { value: PS };
     sh.uniforms.uSunW = { value: SUN_DIR };
+    Object.assign(sh.uniforms, LAMP_U);   // T15b : lumière des lampadaires sur la neige
     Object.assign(sh.uniforms, { tNG: { value: TEX.groom }, tNP: { value: TEX.powder }, tNC: { value: TEX.crud }, tNR: { value: BLEND.tex.rock_normal || TEX.rockN }, tRA: { value: BLEND.tex.rock_albedo || TEX.rockA } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aSnow; attribute float aDir; attribute float aSun; attribute float aIce;\nvarying vec4 vSnow; varying float vDir; varying float vSun; varying float vIce; varying vec3 vWPos; varying vec3 vWNorm;')
@@ -241,6 +252,7 @@ export function makeTerrainMaterial() {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D tNG; uniform sampler2D tNP; uniform sampler2D tNC; uniform sampler2D tNR; uniform sampler2D tRA; uniform mat4 uPortal[6]; uniform vec4 uPortalSize[6];
+uniform sampler2D tLamp; uniform float uLampOn; uniform vec4 uLampBox; uniform vec3 uLampCol;
 varying vec4 vSnow; varying float vDir; varying float vSun; varying float vIce; varying vec3 vWPos; varying vec3 vWNorm; uniform vec3 uSunW;
 vec3 tsN(sampler2D t, vec2 uv) { return texture2D(t, uv).xyz * 2.0 - 1.0; }`)
       .replace('#include <map_fragment>', `
@@ -272,7 +284,13 @@ vec3 tsN(sampler2D t, vec2 uv) { return texture2D(t, uv).xyz * 2.0 - 1.0; }`)
   { vec3 a1 = rX ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), TR1 = normalize(a1 - nW * dot(a1, nW)), TR2 = normalize(vec3(0.0, 1.0, 0.0) - nW * nW.y + vec3(0.0, 0.0, 1e-4));
     vec3 mRs = tsN(tNR, uvRs); wN += (mRs.x * TR1 - mRs.y * TR2 + mRs.z * nW) * W.w * (1.0 - rTop); }
   normal = normalize((viewMatrix * vec4(normalize(wN + nW * 0.001), 0.0)).xyz);`)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.directDiffuse *= vSun; reflectedLight.directSpecular *= vSun;')
+      // T15b : l'ensoleillement cuit (vSun) ne s'applique plus qu'au soleil ; la frontale (projecteur) éclaire la neige
+      // telle quelle, et les lumières ponctuelles des lampadaires ne l'éclairent pas (la carte tLamp s'en charge)
+      .replace('#include <lights_fragment_begin>', lightsBeginTerrain())
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  reflectedLight.directDiffuse = preSunD + (reflectedLight.directDiffuse - preSunD) * vSun; reflectedLight.directSpecular = preSunS + (reflectedLight.directSpecular - preSunS) * vSun;
+  { float lampL = texture2D(tLamp, (vWPos.xz + uLampBox.xy) * uLampBox.zw).r * 2.0 * uLampOn;
+    reflectedLight.directDiffuse += BRDF_Lambert(diffuseColor.rgb) * uLampCol * lampL; }`)
       .replace('#include <opaque_fragment>', `
   { vec3 cell = floor(vWPos * 9.0);
     float hs = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);

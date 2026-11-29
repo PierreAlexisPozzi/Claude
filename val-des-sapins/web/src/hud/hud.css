@@ -441,3 +441,4 @@ body.touch .tbtn[data-k]::before{display:none}
   body.vig-on #track{top:calc(var(--st) + var(--gut) + 110px)}
   body.vig-on:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + 36px)}
 }
+.qual.hour{margin-top:8px}

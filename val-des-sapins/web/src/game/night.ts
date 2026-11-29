@@ -7,13 +7,15 @@
    - Brume et fond : couleur de l'horizon nocturne (et lueur du couchant au crépuscule), mêmes valeurs que le ciel.
    - Ciel : terme de nuit dans le nuanceur du ciel (sky.ts) : dégradé bleu nuit, lueur du côté du soleil couché,
      étoiles (au-dessous de −7°).
-   - Remontées : ouvertes de 8 h 45 à 17 h (horaires du jeu) ; fermées, elles s'arrêtent et refusent l'embarquement. */
+   - Remontées : ouvertes de 8 h 45 à 23 h (horaires du jeu ; T15b : nocturne, pistes éclairées) ; fermées, elles s'arrêtent
+     et refusent l'embarquement.
+   - T15b : les lampadaires (lamps.ts) s'allument par NIGHT.hooks, appelés après chaque changement d'heure. */
 import * as THREE from 'three';
 import { FOG, SUN_DIR, hemi, scene } from './render';
 import { SKY } from './sky';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const NIGHT = { w: 0, tw: 0, open: [8.75, 17], day: null };
+export const NIGHT = { w: 0, tw: 0, open: [8.75, 23], day: null, hooks: [] as ((w: number) => void)[] };
 
 /** poids de nuit et de crépuscule pour un soleil d'élévation de sinus sy (mêmes formules que le ciel) */
 export function nightWeights(sy) {
@@ -36,6 +38,7 @@ export function applyNight() {
     FOG.setRGB(Math.pow(h[0], 1 / 2.2), Math.pow(h[1], 1 / 2.2), Math.pow(h[2], 1 / 2.2));
     scene.fog.color.copy(FOG); scene.background = new THREE.Color().setRGB(h[0], h[1], h[2]);
   }
+  for (const f of NIGHT.hooks) f(w);   // T15b : lampadaires
 }
 
 /** remontées ouvertes à l'heure du jeu */

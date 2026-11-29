@@ -1,8 +1,9 @@
 /* T15a : crépuscule et nuit selon l'heure, remontées fermées la nuit.
    - De jour (10 h), rien ne change : ambiance 0,32, mêmes couleurs de brume et de fond qu'avant T15 (poids de nuit nul).
    - Crépuscule (17 h 36, soleil à −1,8°) : poids de crépuscule, ambiance entre jour et nuit.
-   - Nuit (21 h) : poids 1, ambiance de clair de lune, brume bleu nuit, ciel non noir ; remontées arrêtées, embarquement
-     refusé ; appels de dessin sous les plafonds.
+   - Nuit (21 h) : poids 1, ambiance de clair de lune, brume bleu nuit, ciel non noir ; appels de dessin sous les plafonds.
+   - T15b : remontées en nocturne jusqu'à 23 h (pistes éclairées) : à 21 h elles tournent et on embarque ; à 23 h 30,
+     arrêtées, embarquement refusé.
    - Retour à 10 h : valeurs de jour exactes. */
 import { test, expect } from '@playwright/test';
 import { openGame, start, pump, expectNoErrors } from './helpers';
@@ -20,9 +21,15 @@ test('nuit : crépuscule, nuit, remontées fermées, jour inchangé', async ({ p
     s.setHour(10); out.day = snap();
     s.setHour(17.6); out.dusk = snap();
     s.setHour(21); out.night = snap();
-    // remontée fermée : la chaise ne bouge pas, l'embarquement est refusé
-    const L = s.LIFTS[0], ph0 = L.phase; s.crowdTick(2); out.phaseMoved = L.phase - ph0;
-    s.teleport(L.board.x + 1, L.board.z, L.yaw); s.clear(); s.step(2); s.tryBoard(); out.boardState = s.P.state; out.msg = document.getElementById('trickT')!.textContent + ' · ' + document.getElementById('trickS')!.textContent;
+    // T15b : nocturne à 21 h, la remontée tourne et on embarque
+    const L = s.LIFTS[0]; let ph = L.phase; s.crowdTick(2); out.phaseMovedNight = L.phase - ph;
+    s.teleport(L.board.x + 1, L.board.z, L.yaw); s.clear(); s.step(2); s.tryBoard(); out.boardNight = s.P.lift ? 'lift' : s.P.state;
+    // fermée à 23 h 30 : la chaise ne bouge pas, l'embarquement est refusé
+    s.setHour(23.5); out.late = snap();
+    s.teleport(L.board.x + 1, L.board.z, L.yaw); s.clear();   // le joueur descend de la remontée (celle du joueur finit sa montée)
+    ph = L.phase; s.crowdTick(2); out.phaseMoved = L.phase - ph;
+    s.step(2); s.tryBoard(); out.boardState = s.P.lift ? 'lift' : s.P.state; out.msg = document.getElementById('trickT')!.textContent + ' · ' + document.getElementById('trickS')!.textContent;
+    s.setHour(21);
     const bgc = s.scene.background; out.bgLum = 0.2126 * bgc.r + 0.7152 * bgc.g + 0.0722 * bgc.b;
     out.calls = s.renderInfo().calls;
     s.setHour(10); out.day2 = snap();
@@ -47,10 +54,14 @@ test('nuit : crépuscule, nuit, remontées fermées, jour inchangé', async ({ p
   expect(r.night.hc).not.toBe(r.day.hc);
   expect(r.bgLum).toBeGreaterThan(0.001);   // ciel de nuit bleu, pas noir
   expect(r.bgLum).toBeLessThan(0.05);
-  expect(r.night.open).toBe(false);
+  expect(r.night.open).toBe(true);   // T15b : nocturne
+  expect(r.phaseMovedNight).toBeGreaterThan(0);
+  expect(r.boardNight).toBe('lift');
+  expect(r.late.open).toBe(false);
   expect(r.phaseMoved).toBe(0);
   expect(r.boardState).toBe('ski');
   expect(r.msg).toMatch(/Remontée fermée/);
+  expect(r.msg).toMatch(/ferment à 23 h 00/);
   expect(r.calls).toBeLessThan(1700);
   expect(r.phaseMovedDay).toBeGreaterThan(0);
   expect(shaderErrors).toEqual([]);   // le ciel (et la carte d'environnement) compilent

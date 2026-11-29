@@ -53,6 +53,16 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
           const L = longest(), b = L.board, fx = b.x - L.dir.x * 9 + L.side.x * 6, fz = b.z - L.dir.z * 9 + L.side.z * 6;
           s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.6, fz), at: new T.Vector3(b.x - L.dir.x * 3, b.y + 1, b.z - L.dir.z * 3) });
         }
+      } else if (sc === 'piste-nuit' || sc === 'frontale') {   // T15b : piste éclairée à 21 h ; hors-piste à la lampe frontale
+        if (s.SKY.hour !== 21) s.setHour(21);
+        if (sc === 'piste-nuit') {
+          const v = s.villageLabels.find((q: any) => q.name === 'Plagne Centre');
+          const L = s.LAMPS.list.filter((l: any) => l.kind === 'piste').sort((a: any, b: any) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[3];
+          const p = s.PISTES[L.piste], S = p.samples; let bi = 0, bd = 1e9; S.forEach((q: any, i: number) => { const d = Math.hypot(q.x - L.x, q.z - L.z); if (d < bd) { bd = d; bi = i; } });
+          const a = S[Math.max(0, bi - 6)], b = S[Math.min(S.length - 1, bi + 2)];
+          s.teleport(a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z)); s.toggleHeadlamp(false);
+        } else { s.teleport(370, -1100, 0); s.toggleHeadlamp(true); }
+        s.clear(); s.camNow(); s.photo(null);
       } else if (sc === 'poste') {
         const h = s.PATROL.hutAt || s.PATROL.post, r = s.PATROL.hutRot || 0, fx = h.x + Math.sin(r) * 13 + Math.cos(r) * 6, fz = h.z + Math.cos(r) * 13 - Math.sin(r) * 6;   // face à l'enseigne, un peu de biais
         s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 3, fz), at: new T.Vector3(h.x, s.H(h.x, h.z) + 1.6, h.z) });
@@ -90,7 +100,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
   await page.screenshot({ path: file, timeout: 300_000, type: 'jpeg', quality: 88 });
   if (v.kind === 'photo') await page.evaluate(() => (window as any).__ski.photoMode(false));
   if (v.kind === 'ui') await page.evaluate(() => { const s = (window as any).__ski; if (s.phoneOpen) s.phoneOpen(false); s.journal(false); if (s.closeUi) s.closeUi(); else document.getElementById('dlg')!.hidden = true; });
-  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
+  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (s.toggleHeadlamp) s.toggleHeadlamp(false); if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
 }
 
 async function capture(browser: Browser, target: Target, phone: boolean): Promise<string[]> {
@@ -99,6 +109,7 @@ async function capture(browser: Browser, target: Target, phone: boolean): Promis
   const page = await ctx.newPage();
   await openGame(page, target);
   await page.evaluate(() => (window as any).__ski.quality('medium'));
+  if (process.env.VDS_SANS_LAMPES) await page.evaluate(() => (window as any).__ski.hideLamps(true));   // T15b : garde de jour, lampadaires masqués
   await start(page);
   await pump(page, 2);
   const files: string[] = [];

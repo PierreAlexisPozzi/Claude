@@ -30,6 +30,7 @@ import { placeUtil, touchFrame } from './touch';
 import { updateTrails } from './trails';
 import { updateTunnelFx } from './tunnels';
 import { placeSledMesh } from './vehicles';
+import { updateLamps } from './lamps';
 
 export let acc, clock, introT, timer, perf, cycleQuality;
 
@@ -73,6 +74,7 @@ export function frame(now) {
   if (playerHuman) headDetail(playerHuman, camera.position, qName !== 'low');
   sky.position.copy(camera.position);
   updateSun(P.pos); updateSunFar(camera.position); updateNearShadows(P.pos);
+  updateLamps(dt0, P.pos, skier && skier.head, P.yaw, camera.position);   // T15b : lampadaires proches et frontale (la nuit)
   dust.update(clock);
   post.film.uniforms.uTime.value = clock;
   post.composer.render(dt);

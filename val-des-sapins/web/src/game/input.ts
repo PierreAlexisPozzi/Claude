@@ -13,6 +13,9 @@ import { input, queued } from './player';
 import { canvas } from './render';
 import { touchRelease } from './touch';
 import { closeShop, shopOpen } from './economy';
+import { cycleHour } from './hours';
+import { showTrick } from './hud';
+import { toggleHeadlamp } from './lamps';
 
 export let KEYMAP, keyOf, helpTouched, running;
 
@@ -52,6 +55,8 @@ window.addEventListener('keydown', e => {
     case 't': phoneOpen(); break;   // T14 : téléphone (P est le mode photo)
     case 'Escape': if (PHOTO.open) togglePhoto(false); else if (mapOpen) toggleMap(false); break;
     case 'p': togglePhoto(); break;   // T7 : mode photo
+    case 'u': cycleHour(); break;   // T15b : heure (jour, crépuscule, nuit)
+    case 'l': { const on = toggleHeadlamp(); showTrick(on ? 'Lampe frontale allumée' : 'Lampe frontale éteinte', on ? 'L pour l\'éteindre' : ''); break; }   // T15b
     case 'h': helpTouched = true; toggleHelp(); break;
     case 'v': queued.add('sled'); break;
     case 'g': cycleQuality(); break;

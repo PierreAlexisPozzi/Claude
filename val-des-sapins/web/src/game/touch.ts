@@ -11,6 +11,8 @@ import { cycleQuality } from './loop';
 import { mapOpen, toggleMap } from './maps';
 import { P, __set_jumpHold, input, jumpHold, queued, stick } from './player';
 import { lockOf } from './progression';
+import { cycleHour } from './hours';
+import { toggleHeadlamp } from './lamps';
 
 export let vib, joyZone, joy, joyK, bJump, bGrab, bCtx, JOY_R, joyC, grabHeld, ctxAct, jDownT, jTapT, jTimer, jDouble, jId;
 
@@ -129,6 +131,8 @@ document.querySelectorAll('#util [data-u]').forEach(b => b.addEventListener('cli
   if (u === 'journal') toggleJournal(); else if (u === 'sled') queued.add('sled'); else if (u === 'respawn') queued.add('respawn');
   else if (u === 'cam') __set_camMode((camMode + 1) % 3); else if (u === 'qual') cycleQuality();
   else if (u === 'photo') { $('more').hidden = true; togglePhoto(true); }   // T7
+  else if (u === 'hour') cycleHour();   // T15b : jour, crépuscule, nuit
+  else if (u === 'lamp') { const on = toggleHeadlamp(); b.textContent = 'Frontale : ' + (on ? 'oui' : 'non'); }   // T15b
   else if (u === 'mute') { const on = sfx.toggle(); b.textContent = 'Son : ' + (on ? 'oui' : 'non'); $('muteBtn').textContent = b.textContent; }
 }));
 $('moreBtn').addEventListener('click', () => { const m = $('more'); m.hidden = !m.hidden; $('moreBtn').setAttribute('aria-expanded', String(!m.hidden)); $('moreBtn').classList.toggle('on', !m.hidden); });

@@ -1376,5 +1376,19 @@
   "id": "plagne-centre-nuit",
   "title": "Plagne Centre de nuit, 21 h (T15)",
   "hour": 21
+ },
+ {
+  "id": "piste-eclairee-nuit",
+  "title": "Piste éclairée à Plagne Centre, 21 h (T15b)",
+  "kind": "scene",
+  "scene": "piste-nuit",
+  "phone": true
+ },
+ {
+  "id": "hors-piste-frontale",
+  "title": "Hors-piste à la lampe frontale, 21 h (T15b)",
+  "kind": "scene",
+  "scene": "frontale",
+  "phone": true
  }
 ]
