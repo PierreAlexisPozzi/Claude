@@ -76,7 +76,7 @@ test (exécutions reproductibles au bit près).
 | `shops` | commerces d'OSM : plus de la moitié placés en vitrine, la plupart des immeubles en logements au rez-de-chaussée, chaque commerçant devant un commerce réel (T6) |
 | `terraces` | chaque terrasse : plancher au niveau du rez-de-chaussée (± 1 cm), neige au niveau du plancher (± 15 cm) sur la terrasse et 3 m autour, côté front de neige, hors piste, à plus de 10 m d'une gare de remontée, à moins de 30 m d'un établissement OSM ; au moins 5 terrasses (T5 ter) |
 | `heads` | têtes proches (T7) : visage subdivisé (Loop) à moins de 8 m avec ses cinq expressions et des poids de peau valides ; cheveux sous le bonnet seulement, tour de cou avec le casque seulement |
-| `photo` | mode photo (T7) : jeu figé, profondeur de champ, image PNG téléchargée, retour à l'heure et au champ du jeu, contrat d'identifiants du HUD |
+| `photo` | mode photo (T7) : jeu figé, profondeur de champ, image PNG téléchargée, retour à l'heure et au champ du jeu, contrat d'identifiants du HUD ; curseur d'heure jusqu'à la nuit (21 h) et à l'aube (5 h 30), jour exact au retour (T15a) |
 | `micro` | micro-mouvements et regard sur plusieurs images (T8) : regard dans ±20° / ±12° et changeant (saccades), respiration présente et bornée, balancement du pompon non nul, ≤ 3 cm et 1 cm en vertical |
 | `vegetation` | paysage (T8) : plus de 80 % des arbres dans les bois d'OSM, mélèzes entre 12 et 50 %, silhouette lointaine commune aux deux essences, morceaux de 350 m inchangés ; aucun arbre ni rocher sur les pistes, sous les remontées, dans les bâtiments, sur les terrasses, près des personnes, dans le snowpark ou au départ ; rochers dans la roche nue et les éboulis, barres rocheuses ; lignes hors-piste sans arbre ni rocher ; suite du générateur partagé inchangée (PNJ et bouquets lointains identiques à T8a) |
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
@@ -87,9 +87,12 @@ test (exécutions reproductibles au bit près).
 - **Selon l'heure du soleil** : ciel de crépuscule (lueur du couchant) et de nuit (bleu nuit, étoiles), ambiance de clair
   de lune, brume bleu nuit. De jour, rien ne change (valeurs exactes à 10 h).
 - **Remontées** ouvertes de 8 h 45 à 17 h (horaires du jeu) ; fermées, elles s'arrêtent et refusent l'embarquement.
+- **Où le voir** : en jouant, l'heure reste 10 h. Le **mode photo** (P, ou Plus puis Photo sur téléphone) règle
+  l'heure de 5 h à 23 h (8 h à 18 h avant) : aube, crépuscule et nuit. Le mode photo fige le monde ; les remontées
+  fermées ne se verront qu'avec l'horloge continue.
 - **À venir (T15b)** : la journée qui avance en jouant, la météo, les lampadaires.
-- **Limites** : l'heure ne change pas en jouant ; sur téléphone, les immeubles éloignés (niveau de détail lointain, sans
-  intérieurs) restent sombres la nuit ; les PNJ ne tiennent pas compte de la fermeture des remontées.
+- **Limites** : sur téléphone, les immeubles éloignés restent sombres la nuit (déjà le cas avant T15a, cause non
+  isolée) ; les PNJ ne tiennent pas compte de la fermeture des remontées (sans effet tant que l'heure ne tourne pas).
 
 **Tranche T14 — missions en chaîne et téléphone** (mesures : `review/mesures_T14.md`, planches : `review/planche_T14_*.jpg`) :
 - **Missions en chaîne** : trois suites (Marco, Jeanne, René) s'ouvrent quand la mission précédente est réussie. Le

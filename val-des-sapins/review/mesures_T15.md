@@ -3,9 +3,13 @@
 Rendu logiciel (SwiftShader) : temps **indicatifs**. Horaires d'ouverture : ceux du jeu (fictifs).
 
 ## Ce que couvre T15a
-- **L'aspect selon l'heure** du soleil (`SKY.hour`, réglée au départ, par le mode photo ou par les tests) : crépuscule et
-  nuit, ciel, ambiance, brume.
+- **L'aspect selon l'heure** du soleil (`SKY.hour`) : crépuscule et nuit, ciel, ambiance, brume.
 - **Les remontées fermées la nuit.**
+- **Ce qu'on en voit en jeu aujourd'hui** : en jouant, l'heure reste celle du départ (10 h). On ne la change que dans le
+  **mode photo** (ordinateur : touche P ; téléphone : Plus, puis Photo), dont le curseur d'heure allait de 8 h à 18 h :
+  seule la fin du crépuscule était visible, jamais la nuit. Il va maintenant de **5 h à 23 h** (aube, crépuscule et nuit).
+  Le mode photo fige le monde : les remontées fermées et le refus d'embarquer ne se voient donc pas en jeu ; ils sont
+  prêts pour l'horloge continue (T15b) et vérifiés par `nuit.spec`.
 - **Hors de T15a (T15b)** : l'horloge continue (la journée qui avance en jouant), la météo (neige, brouillard) et des
   lampadaires. Le plan les prévoit ; ils demandent un éclairage cuit plus rapide (aujourd'hui ~0,3 s par changement
   d'heure, voir plus bas).
@@ -41,6 +45,20 @@ Rendu logiciel (SwiftShader) : temps **indicatifs**. Horaires d'ouverture : ceux
 | 17 h 36 | −1,8° | 0,30 | 0,99 | 0,31 | `413a42` |
 | 21 h | −36,5° | 1 | 0 | 0,30 (bleutée) | `2b3447` |
 
+## Mode photo de nuit
+- Sonde à Plagne Centre (Moyenne), curseur réglé comme par le joueur (évènement `input`), ordinateur et téléphone :
+
+| Heure | Poids de nuit | Crépuscule |
+|---|---|---|
+| 6 h | 0,68 | 0,59 |
+| 17 h 45 | 0,44 | 0,89 |
+| 21 h | 1 | 0 |
+
+- Aucune erreur de compilation de nuanceur, ni sur ordinateur ni sur téléphone. Les images (neige bleutée, fenêtres
+  allumées, étoiles) ont été regardées sur les deux formats ; elles ne sont pas versionnées (sonde).
+- `photo.spec` règle le curseur à 21 h puis à 5 h 30 (un curseur resté borné à 18 h ramènerait 21 à 18), et vérifie
+  qu'en sortant on retrouve exactement le jour (ambiance 0,32, fond `9cb2b3`, brume `ccd9d9`, remontées ouvertes).
+
 ## Remontées
 - Ouvertes de 8 h 45 à 17 h (horaires du jeu). Fermées : sièges, perches et cabines s'arrêtent (sauf la remontée sur
   laquelle se trouve le joueur, qui termine sa montée), et l'embarquement est refusé (« Remontée fermée · Les remontées
@@ -71,18 +89,19 @@ Rendu logiciel (SwiftShader) : temps **indicatifs**. Horaires d'ouverture : ceux
   triangles 8,21 M / 4,15 M, comme en T14.
 - Même endroit à 21 h (sonde, rendu logiciel) : **570 appels sur ordinateur, 348 sur tactile** (8,09 M / 4,15 M
   triangles), sous les plafonds (1 700 / 400). La cause de la légère baisse n'a pas été isolée.
-- Changer l'heure coûte 0,18 à 0,27 s (éclairage recuit, inchangé depuis T4), d'où l'horloge continue reportée en T15b.
+- Changer l'heure coûte 0,18 à 0,27 s (éclairage recuit ; mesuré en T15a, l'en-tête de `daylight.ts` annonçait 1 à
+  2 s), d'où l'horloge continue reportée en T15b.
 - Suite complète sur le commit `6109964` : **48 tests au vert, 2 ignorés** (prototypes T3), dont `nuit`. Robot 113/115
   pistes, 17 chutes, 17/17 remontées, identique à la référence ; slalom identique ; HUD : 19 états, aucun chevauchement.
 - `nuit.spec` relève aussi les erreurs de compilation des nuanceurs dans la console : aucune.
 
 ## Limites
-- **L'heure ne change pas en jouant** : elle reste celle du départ (ou celle choisie en mode photo). Horloge continue,
-  météo et lampadaires : T15b.
-- **Téléphone** : la nuit, les immeubles restent sombres. Au-delà de 110 m sur tactile (230 m sur ordinateur), les
-  immeubles sont au niveau de détail lointain, qui n'a pas d'intérieurs peints (`NEAR.buildR`). Des fenêtres allumées au
-  loin sont à faire avec les lampadaires.
-- **Remontées fermées** : les PNJ ne consultent pas les horaires (`npcs.ts`). Ils peuvent donc continuer à rejoindre les
-  files, qui s'allongent la nuit (lu dans le code, non mesuré), et ceux qui sont sur un siège à la fermeture y restent,
-  immobiles. Il faudra les faire rentrer à la fermeture.
+- **L'heure ne change pas en jouant** : la nuit ne se voit qu'en mode photo. Horloge continue, météo et lampadaires :
+  T15b.
+- **Téléphone** : sur la vue d'ensemble de nuit, les immeubles éloignés restent sombres, sans fenêtres allumées. C'était
+  déjà le cas avant T15a (`vues/T15-avant/telephone`) ; la cause n'a pas été isolée. De près (mode photo), les fenêtres
+  sont allumées.
+- **Remontées fermées** : les PNJ ne consultent pas les horaires (`npcs.ts`) ; lu dans le code, non mesuré. Sans effet en
+  jeu aujourd'hui (l'heure ne change qu'en mode photo, qui fige le monde), mais avec l'horloge continue, les files
+  s'allongeraient et les passagers resteraient sur les sièges à la fermeture : à traiter en T15b.
 - Pas de lune ni d'ombres de nuit : la lumière de clair de lune est une ambiance uniforme.
