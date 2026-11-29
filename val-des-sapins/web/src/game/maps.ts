@@ -14,6 +14,7 @@ import { RIDER, levelName, lockOf, riderLevel } from './progression';
 import { canvas } from './render';
 import { HALF, WORLD, __set_minimapImg, gridH, minimapImg, obstacles, trees } from './terrain';
 import { PLAGNE } from './world-data';
+import { PATROL } from './patrol';
 
 export let mini, mctx, mapOpen;
 
@@ -78,6 +79,26 @@ export function mapPin(g, x, y, kind, r, target) {
   g.restore();
 }
 
+/* T16b : pisteurs à ta recherche, sur la mini-carte, le plan et le bandeau-boussole, pour leur échapper. Seuls ceux qui
+   te cherchent (pas ceux qui rentrent au poste). Autour de chacun, en rouge pâle, la distance à laquelle il te repère
+   à découvert (160 m, patrol.ts) ; dans les bois, il ne te voit pas. */
+export const SEEN_R = 160;
+export const chasers = () => (PATROL.agents || []).filter((a) => a.patrol && a.patrol.on && !a.patrol.leave && a.y > -900);
+/** pastille du pisteur : disque rouge, croix blanche, pointe dans son sens de marche */
+export function pisteurPin(g, x, y, r, yaw, edge = false) {
+  g.save();
+  const fx = Math.sin(yaw), fy = Math.cos(yaw);   // carte : x vers l'est, y vers le sud (comme le monde : x, z)
+  g.beginPath(); g.moveTo(x + fx * (r + 7), y + fy * (r + 7)); g.lineTo(x - fy * r * 0.7, y + fx * r * 0.7); g.lineTo(x + fy * r * 0.7, y - fx * r * 0.7); g.closePath();
+  g.fillStyle = '#d22b26'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0b1320'; g.stroke();
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = edge ? 'rgba(210,43,38,.8)' : '#d22b26'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#0b1320'; g.stroke();
+  const k = r * 0.55, w = Math.max(2, r * 0.28); g.fillStyle = '#ffffff'; g.fillRect(x - k, y - w / 2, 2 * k, w); g.fillRect(x - w / 2, y - k, w, 2 * k);
+  g.restore();
+}
+function seenZone(g, x, y, rr) {
+  g.save(); g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fillStyle = 'rgba(210,43,38,.13)'; g.fill();
+  g.setLineDash([6, 5]); g.lineWidth = 2; g.strokeStyle = 'rgba(210,43,38,.7)'; g.stroke(); g.restore();
+}
+
 export function drawMini() {
   if (!minimapImg) return;
   const S = minimapImg.width, W = mini.width, R = W / 2, span = 900, src = span / WORLD * S;
@@ -96,6 +117,14 @@ export function drawMini() {
     let [x, y] = toM(t[0], t[1]); const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), lim = R - 13, out = d > lim;
     if (out) { x = R + dx / d * lim; y = R + dy / d * lim; }
     mapPin(mctx, x, y, out ? '›' : '◆', out ? 9 : 10, true);
+  }
+  // T16b : pisteurs (zone où ils te voient, puis leur pastille ; épinglés au bord quand ils sont hors du cadre)
+  const ch = chasers();
+  for (const a of ch) { const [x, y] = toM(a.x, a.z); seenZone(mctx, x, y, SEEN_R / span * W); }
+  for (const a of ch) {
+    let [x, y] = toM(a.x, a.z); const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), lim = R - 12, out = d > lim;
+    if (out) { x = R + dx / d * lim; y = R + dy / d * lim; }
+    pisteurPin(mctx, x, y, out ? 8 : 10, a.yaw || 0, out);
   }
   drawArrow(mctx, R, R, headingAngle(), 14);
   mctx.restore();
@@ -120,6 +149,8 @@ export function drawBigMap() {
   PISTES.forEach(p => { if (p.hidden || p.minor || (PLAGNE && p.link)) return; const s = p.samples[Math.floor(p.samples.length * 0.45)]; const [x, y] = tp(s.x, s.z); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.95)'; g.strokeText(p.name, x + 8, y); g.fillStyle = p.lvl === 'noire' ? '#0f1216' : p.color; g.fillText(p.name, x + 8, y); });
   for (const d of PEOPLE) if (d.n && !d.hidden) { const [x, y] = tp(d.n.x, d.n.z); mapPin(g, x, y, d.markKind || '•', d.markKind ? 13 : 7); }
   for (const t of missionTargets()) { const [x, y] = tp(t[0], t[1]); mapPin(g, x, y, '◆', 15, true); }
+  for (const a of chasers()) { const [x, y] = tp(a.x, a.z); seenZone(g, x, y, SEEN_R / WORLD * W); }   // T16b : pisteurs à ta recherche
+  for (const a of chasers()) { const [x, y] = tp(a.x, a.z); pisteurPin(g, x, y, 13, a.yaw || 0); }
   const [px, py] = tp(P.pos.x, P.pos.z); drawArrow(g, px, py, headingAngle(), 20);
 }
 

@@ -7,7 +7,7 @@ import { cannons } from './cannons';
 import { __set_splitT, chrono, ghostMesh, splitT, updateChronoHud } from './chronos';
 import { $, IS_TOUCH, fmt } from './core';
 import { dlgOpen, jnlOpen } from './journal';
-import { drawMini, mapOpen } from './maps';
+import { chasers, drawMini, mapOpen } from './maps';
 import { missionById, missionStep, missionTargets } from './missions';
 import { nearPerson } from './people';
 import { doorName, nearDoor } from './doors';
@@ -105,8 +105,8 @@ export function buildCompass() {
     else h += '<i class="' + (n % 45 === 0 ? 'm' : '') + '" style="left:' + x + 'px"></i>';
   }
   S.innerHTML = h;
-  for (const k of ['mis', 'lift', 'gh']) { const e = document.createElement('span'); e.className = 'cmk ' + k; e.hidden = true; $('cmpM').appendChild(e); cmpMk[k] = e; }
-  cmpMk.mis.textContent = '◆'; cmpMk.gh.textContent = '●';
+  for (const k of ['mis', 'lift', 'gh', 'pist']) { const e = document.createElement('span'); e.className = 'cmk ' + k; e.hidden = true; $('cmpM').appendChild(e); cmpMk[k] = e; }
+  cmpMk.mis.textContent = '◆'; cmpMk.gh.textContent = '●'; cmpMk.pist.textContent = '✚';   // T16b : pisteur le plus proche
 }
 
 export function updateCompass(dt) {
@@ -132,6 +132,9 @@ export function updateCompass(dt) {
   place(cmpMk.lift, cmpLift ? cmpLift.board.x : undefined, cmpLift ? cmpLift.board.z : undefined, false);
   const gm = ghostMesh && ghostMesh.visible && chrono ? ghostMesh.position : null;
   place(cmpMk.gh, gm ? gm.x : undefined, gm ? gm.z : undefined, false);
+  // T16b : le pisteur le plus proche à ta recherche, gardé au bord du bandeau quand il est derrière toi
+  let pc = null, pd = 1e9; for (const a of chasers()) { const d = Math.hypot(a.x - P.pos.x, a.z - P.pos.z); if (d < pd) { pd = d; pc = a; } }
+  place(cmpMk.pist, pc ? pc.x : undefined, pc ? pc.z : undefined, true);
 }
 
 export function updateVillageBanner() {

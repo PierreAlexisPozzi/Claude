@@ -57,6 +57,7 @@ body.touch .panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 .cmk{position:absolute;left:50%;top:15px;transform:translateX(-50%);font:800 11px/1 var(--display);letter-spacing:.04em;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .cmk.mis{color:var(--gold);font-size:14px;top:13px}.cmk.lift{color:var(--ice)}.cmk.gh{color:#5fe8ff;font-size:13px}
 .cmk.edge{opacity:.75}
+.cmk.pist{color:#ff4a3a;font-size:14px;top:13px}   /* T16b : pisteur à ta recherche */
 #compass .cmpC{position:absolute;left:50%;top:0;width:2px;height:9px;margin-left:-1px;background:var(--gold);border-radius:0 0 2px 2px}
 
 /* ---------- minimap with XP ring and level badge (top right) ---------- */

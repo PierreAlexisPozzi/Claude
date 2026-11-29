@@ -1710,5 +1710,11 @@
   "title": "T16 · forfaits et office de tourisme",
   "kind": "scene",
   "scene": "interieur:office:10:0"
+ },
+ {
+  "id": "plan-poursuite",
+  "title": "T16b · plan (M) pendant une poursuite : pisteur, sa direction et la zone où il te repère",
+  "kind": "scene",
+  "scene": "plan-poursuite"
  }
 ]

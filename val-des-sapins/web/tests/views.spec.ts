@@ -24,13 +24,14 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
     await page.evaluate(async (sc) => {
       const s = (window as any).__ski, T = s.THREE;
       s.startGame(); await s.loadNav(); s.PATROL.frozen = false;
-      if (sc === 'poursuite' || sc === 'vigilance') {
+      if (sc === 'poursuite' || sc === 'vigilance' || sc === 'plan-poursuite') {
         const p = s.PISTES.find((q: any) => q.real && q.samples.length > 80 && q.samples.some((a: any) => Math.hypot(a.x + 100, a.z - 60) < 200)) || s.PISTES[0], a = p.samples[Math.floor(p.samples.length / 2)];
         s.teleport(a.x, a.z, 0); s.clear(); s.input.down = true; s.infraction(3.2, 'Trop vite dans la station');
         let g = null; for (let t = 0; t < 300 && !g; t += 0.5) { s.step(60); g = s.PATROL.agents.find((x: any) => x.patrol.on && Math.hypot(x.x - s.P.pos.x, x.z - s.P.pos.z) < 14); }
         s.PATROL.frozen = true; s.clear();
         if (sc === 'poursuite' && g) { const fx = g.x + Math.sin(g.yaw + 1.2) * 7, fz = g.z + Math.cos(g.yaw + 1.2) * 7; s.photo({ from: new T.Vector3(fx, s.H(fx, fz) + 2.2, fz), at: new T.Vector3(g.x, g.y + 1, g.z) }); }
         else s.photo(null);
+        if (sc === 'plan-poursuite') document.getElementById('mapBtn')!.click();   // T16b : le plan, ouvert pendant la poursuite
       } else if (sc === 'pietons' || sc === 'serveur' || sc === 'file') {   // T12 : 20 s de vie de la station, puis marcheurs figés
         s.WALK.frozen = false;
         const longest = () => s.LIFTS.reduce((m: any, q: any) => ((q.q || []).length > (m.q || []).length ? q : m), s.LIFTS[0]);
@@ -109,7 +110,7 @@ async function shoot(page: Page, v: View, file: string): Promise<void> {
   await page.screenshot({ path: file, timeout: 300_000, type: 'jpeg', quality: 88 });
   if (v.kind === 'photo') await page.evaluate(() => (window as any).__ski.photoMode(false));
   if (v.kind === 'ui') await page.evaluate(() => { const s = (window as any).__ski; if (s.phoneOpen) s.phoneOpen(false); s.journal(false); if (s.closeUi) s.closeUi(); else document.getElementById('dlg')!.hidden = true; });
-  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (s.INSIDE && s.INSIDE.open) s.exitInterior(); if (s.toggleHeadlamp) s.toggleHeadlamp(false); if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
+  if (v.kind === 'scene') await page.evaluate(() => { const s = (window as any).__ski; if (!document.getElementById('mapOv')!.hidden) document.getElementById('closeMap')!.click(); if (s.INSIDE && s.INSIDE.open) s.exitInterior(); if (s.toggleHeadlamp) s.toggleHeadlamp(false); if (s.WALK) s.WALK.frozen = false; s.PATROL.frozen = false; s.VIG.heat = 0; for (const g of s.PATROL.agents) { g.patrol.on = false; g.show = 'none'; } s.photo(null); });
 }
 
 async function capture(browser: Browser, target: Target, phone: boolean): Promise<string[]> {
