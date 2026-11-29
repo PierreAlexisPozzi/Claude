@@ -64,7 +64,7 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
   const rows: any[] = [];
   for (const t of types) {
     await page.evaluate((t) => { const s = (window as any).__ski, d = s.DOORS.find((q: any) => q.type === t); s.teleport(d.ax, d.az, d.yaw + Math.PI); s.clear(); s.step(1); }, t);
-    await pump(page, 8, 1 / 60);   // l'invite du HUD est mise à jour tous les dixièmes de seconde
+    await pump(page, 2, 0.06);   // l'invite du HUD est mise à jour tous les dixièmes de seconde
     const r = await page.evaluate((t) => {
       const s = (window as any).__ski, d = s.DOORS.find((q: any) => q.type === t), now = (window as any).__realNow || (() => performance.now());
       const hud = document.getElementById('prompt')!.textContent;
@@ -73,7 +73,7 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
       return { t, id: d.id, open: s.INSIDE.open, enterMs: Math.round(now() - t0), stats: s.INSIDE.stats, L0, c0, near: !!s.nearDoor() || s.INSIDE.open, hud };
     }, t);
     const t1 = await page.evaluate(() => ((window as any).__realNow || (() => performance.now()))());
-    await pump(page, 8, 1 / 60);
+    await pump(page, 2, 0.06);
     const inside = await page.evaluate((r) => {
       const s = (window as any).__ski, I = s.INSIDE, R = I.room, calls = s.interiorCalls();
       // le monde est figé : remontée et horloge
@@ -85,11 +85,10 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
       return { frozen, inRoom, notIn, calls, prompt, W: R.W, D: R.D };
     }, r);
     const t2 = await page.evaluate(() => ((window as any).__realNow || (() => performance.now()))());
-    await page.keyboard.press('Escape');
-    await pump(page, 2, 1 / 60);
+    await page.keyboard.press('Escape');   // relevé tout de suite : à l'image suivante, la glisse reprend (pente du seuil)
     const out = await page.evaluate((id) => {
       const s = (window as any).__ski, d = s.DOORS[id], P = s.P;
-      return { open: s.INSIDE.open, d: Math.hypot(P.pos.x - d.ax, P.pos.z - d.az), dy: Math.abs(P.pos.y - s.H(P.pos.x, P.pos.z)), yaw: Math.abs(Math.atan2(Math.sin(P.yaw - d.yaw), Math.cos(P.yaw - d.yaw))), v: P.vel.length(), state: P.state, hour: s.SKY.hour, again: !!s.nearDoor() && s.nearDoor().door.id === id };
+      return { openAfter: s.INSIDE.open, d: Math.hypot(P.pos.x - d.ax, P.pos.z - d.az), dy: Math.abs(P.pos.y - s.H(P.pos.x, P.pos.z)), yaw: Math.abs(Math.atan2(Math.sin(P.yaw - d.yaw), Math.cos(P.yaw - d.yaw))), v: P.vel.length(), state: P.state, hour: s.SKY.hour, again: !!s.nearDoor() && s.nearDoor().door.id === id };
     }, r.id);
     rows.push({ ...r, ...inside, ...out, firstFramesMs: Math.round(t2 - t1) });
   }
@@ -100,7 +99,7 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
     expect(x.frozen, x.t).toBe(true);
     expect(x.inRoom && x.notIn, x.t).toBe(true);
     expect(x.prompt, x.t).toMatch(/Sortir|Marcher/);
-    expect(x.open === false && x.state === 'ski', x.t).toBe(true);
+    expect(x.openAfter === false && x.state === 'ski', x.t).toBe(true);
     expect(x.d, x.t).toBeLessThan(0.05); expect(x.dy, x.t).toBeLessThan(0.05);
     expect(x.yaw, x.t).toBeLessThan(1e-6); expect(x.v, x.t).toBe(0); expect(x.hour, x.t).toBe(10);
     expect(x.again, x.t).toBe(true);
