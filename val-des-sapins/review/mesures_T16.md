@@ -95,3 +95,19 @@ Demandé : « lorsque les pisteurs nous cherchent, il faut voir leur emplacement
 - Mesuré sur l'image (`carte-pisteurs`) : à la position calculée, 104 pixels rouges sur la mini-carte et 175 sur le plan
   pendant la poursuite, 0 quand les pisteurs rentrent ; ✚ affiché puis masqué.
 - Vues : `pisteurs-poursuite`, `ui-vigilance`, `plan-poursuite`, avant (T16) / après.
+
+# T16c — pisteurs, après le test de jeu
+
+Source : `review/playtest/rapport_2026-11-29.md` (agent testeur-de-jeu).
+
+- **Bloquant corrigé** : « trop vite dans la station » s'appliquait sur toutes les pistes (le test était l'index de la
+  piste sous le joueur). Mesuré par le testeur : 9 à 13 infractions par descente, poursuite à chaque piste. Désormais,
+  la règle ne vaut qu'à moins de 35 m d'un bâtiment. Test : sur la piste Mira, loin de tout bâtiment, 10 s à 15 m/s,
+  aucune infraction ; au pied d'un immeuble, infraction.
+- **Le cercle de 160 m dit vrai** : à découvert dans ce rayon, le pisteur te voit et te suit ; sinon il va où il t'a vu
+  pour la dernière fois et t'y cherche. Test : poursuite lancée, joueur posé à 450 m à découvert : pas rattrapé
+  (pisteur jamais à moins de 458 m), vigilance retombée, pisteur rentré.
+- **Fuite expliquée** : toast au début de la poursuite, « Caché dans les bois » dans le bandeau, légende du plan.
+- **Tests** (commit `eaf89a7`) : suite complète **55 au vert, 2 ignorés** (47,2 min), robot identique à `game.html`.
+- **Téléphone** : pastilles et cercle 1,9 fois plus grands sur la mini-carte. La boussole reste masquée sur téléphone
+  (comme avant) : le ✚ n'y apparaît donc pas.

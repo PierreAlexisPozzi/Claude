@@ -87,6 +87,11 @@ test (exécutions reproductibles au bit près).
 | `persos` | vêtements sans jour (T7) : masque des faces arrière dans les poses du jeu (dos en schuss, télésiège, col, poignet, ourlet, bas de pantalon, col et nuque d'une habitante tête tournée) ; au plus 400 px par vue (liserés rasants) ; planche complète avec `VDS_PERSOS=1`, attribution par pièce avec `VDS_PERSOS_PARTS=1` |
 | `views` | vues de référence à caméras fixes (`tests/views.json` : 6 façades, 3 terrasses, 6 visages × 3 angles, joueur, 2 villages, paysages, forêts, rochers, horizon à trois heures ; quelques paysages aussi sur téléphone) capturées dans `review/vues/<tranche>/` sur ordinateur et téléphone ; écart à `game.html` mesuré |
 
+**T16c — pisteurs, après le test de jeu** (`review/playtest/rapport_2026-11-29.md`) : la vitesse n'est plus
+sanctionnée que dans les stations (à moins de 35 m d'un bâtiment ; la règle valait par erreur sur toutes les pistes) ;
+hors de vue (plus de 160 m à découvert, ou dans les bois), le pisteur va où il t'a vu pour la dernière fois et t'y
+cherche, puis abandonne ; un message explique comment fuir ; pastilles plus grandes sur téléphone.
+
 **T16b — pisteurs sur la carte** (demandé : « lorsque les pisteurs nous cherchent, il faut voir leur emplacement sur la
 carte pour essayer de leur échapper ») :
 - Pendant une poursuite, chaque pisteur lancé à ta recherche est une **pastille rouge à croix blanche** avec une pointe
