@@ -8,6 +8,7 @@ non commercial ; adaptation libre et non officielle du secteur Plagne Centre –
   établie ; elle reste dans l'historique git (commit `aca6934` et antérieurs). Ses résultats de référence sont figés
   dans `web/tests/baselines/`.
 - `review/plan_tranches.md` : le plan de travail en tranches livrables.
+- `studio/` : le studio d'agents IA (organisation, vision, backlog, journal, fiches, revues, QA) ; cycle lancé par la skill `/studio` (voir `studio/STUDIO.md`).
 
 ## Version web (`web/`)
 
