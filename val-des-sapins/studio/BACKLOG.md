@@ -23,8 +23,8 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B12 | P3 | Autres typologies (Plagne 1800, Villages, Soleil) et niveau de détail sans « pop » | P2 | plan, T6 (reste) | à faire |
 | B13 | P3 | Streaming par tuiles | P5, P6 | plan, T17 | à faire |
 | B14 | P3 | Extension du domaine (Bellecôte, Belle Plagne, Montchavin – Les Coches, Champagny) | P2 | plan, T18 | à faire |
-| B15 | P1 | Mira (bleue) : 11 infractions le long des résidences de Plagne Villages, pisteur parti d'une gare à 91 m, amende en 8 s ; rien ne signale le début de la zone lente | P1, P4 | playtest 30/11 §1 | à faire |
-| B16 | P1 | Téléphone : au départ, caméra sous le toit de la gare du sommet, ni skieur ni pente visibles | P4, P5 | playtest 30/11 §3 | à faire |
+| B15 | P1 | Mira (bleue) : 11 infractions le long des résidences de Plagne Villages, pisteur parti d'une gare à 91 m, amende en 8 s ; rien ne signale le début de la zone lente | P1, P4 | playtest 30/11 §1 | en cours (S01) |
+| B16 | P1 | Téléphone : au départ, caméra sous le toit de la gare du sommet, ni skieur ni pente visibles | P4, P5 | playtest 30/11 §3 | en cours (S02) |
 | B17 | P2 | Écran d'accueil coupé : bas de « Chausser les skis » hors écran sur téléphone (405 px pour 390), haut du titre coupé sur ordinateur | P4, P5 | playtest 30/11 §12 | à faire |
 | B18 | P2 | Téléphone : le toast de poursuite couvre le skieur au centre de l'écran | P5 | playtest 30/11 §7 (et 29/11 §4) | à faire |
 | B19 | P2 | Entrer dans un bâtiment pendant une poursuite : aucun message (pause, pas refuge) | P4 | playtest 30/11 §9 (et 29/11 §10) | à faire |
