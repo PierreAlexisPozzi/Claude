@@ -35,3 +35,4 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B24 | P3 | Banderoles 3D « Zone lente » à l'entrée des fronts de neige | P2, P4 | fiche S01 | à faire |
 | B25 | P2 | Vouvoiements dans le HUD, contraires au ton (« Vous traversez le village », `hud.ts:141` ; « Choisissez votre piste » au départ) | Ton | fiches S01, S02 | à faire |
 | B26 | P3 | Recalibrer les temps de référence et le fantôme de Bastien (environ 1 s plus cléments depuis le chrono à la ligne, S02), seulement si un playtest trouve les médailles trop faciles | P3 | fiche S02 | à faire |
+| B27 | P2 | Téléphone 667 × 375 paysage : mini-carte qui touche le score (4 px) et bandeau de figure sur le joystick (antérieurs à S01, annotés dans `hud.spec.ts`) | P5 | revue S01 | à faire |
