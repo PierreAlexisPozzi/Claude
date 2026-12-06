@@ -112,3 +112,95 @@ Relecteur de code, 2026-12-06. Diff non commité de la branche `claude/wizardly-
 Un constat bloquant, certain et démontré : la feuille de style S01 casse la mise en page du HUD sur les téléphones
 en paysage de 760 px de large ou moins, hors de toute zone lente. La correction tient en une ligne (restreindre la
 requête média), plus une taille de test. Les autres points sont des remarques.
+
+---
+
+# Revue n° 2
+
+OK avec remarques
+
+Relecteur de code, 2026-12-06. Diff non commité après les corrections n° 1 (`git diff` + `tests/zone-lente.spec.ts`),
+lu avec la section « Corrections après revue n° 1 » et les « Décisions du directeur après corrections n° 1 »
+(pastille en haut de la colonne centrale en paysage tactile et défauts antérieurs à 667 × 375 : acceptés).
+`npm run typecheck` : sans erreur. Suite Playwright non lancée (rôle de la QA).
+
+## Suivi des constats de la revue n° 1
+1. **Bloquant (paysage ≤ 760 px)** : corrigé. Le bloc du portrait (`hud.css:459`) a pour condition
+   `(max-width:760px) and ((min-height:501px) | (pointer:fine) | (pointer:none))`, soit le complément de
+   `(pointer:coarse) and (max-height:500px)` (à la réserve près du constat 1 ci-dessous). Le bloc du paysage
+   (`hud.css:472`), placé en dernier, redonne exactement les `top` d'avant S01 (comparés ligne à ligne aux l. 395-401
+   et 440-443 : 0 / 36 / 74 / 110 px, `#phone` sans variante `vig-on` comme avant), plus `--slowH`. Spécificités
+   identiques à l'existant, ordre correct. Vérifié par cas :
+   - téléphone paysage ≤ 760 (667 × 375, 740 × 360) et > 760 (844 × 390) : seul le bloc paysage S01 s'applique ;
+   - portrait (390 × 844) : bloc portrait, valeurs d'avant + 40 px en zone ;
+   - ordinateur large : aucun des deux blocs, pastille à 164 px dans la colonne de gauche (inchangé) ;
+   - fenêtre d'ordinateur étroite (≤ 760, `pointer:fine`) : bloc portrait, comme le reste de la mise en page ;
+   - tablettes : 768 × 1024 et plus, aucun bloc (mise en page ordinateur) ; petite tablette en portrait ≤ 760 de
+     large : bloc portrait ; téléphone en écran partagé (≤ 500 px de haut) : bloc paysage, comme avant S01.
+   Le test 6 fige les `top` hors zone à 667 × 375, 740 × 360, 844 × 390 et 390 × 844.
+2. **Délai de grâce** : corrigé. Dans la branche « non active » (`patrol.ts:209-213`), `lx`/`lz` ne sont plus remis à
+   `null` ; `outT` se compte à la position quel que soit l'état. Rechargement seulement après 5 s hors zone, saut de
+   plus de 40 m en un pas (impossible physiquement à 120 Hz) ou drapeau `fresh` posé par `slowHud(true)` à chaque
+   image passée à l'intérieur (`loop.ts:48`), consommé au premier `slowStep` après `exitInterior` (`loop.ts:52`
+   avant `:90`). La sortie d'un intérieur donne bien « dans la zone » et 3 s pleines, comme la fiche le demande
+   (§ 3). Le test 4 joue l'aller-retour en motoneige dans la zone (délai 0, `graceOK` faux).
+3. **« Ralentis ! »** : corrigé, `fast` reprend la condition exacte de la sanction (`patrol.ts:229`).
+4. **Calcul par pas** : corrigé. `cos`/`sin` dans l'index ; approche sondée un pas sur 4 (`apN`), et tout de suite
+   après un saut ; `apN` remis à 0 à chaque sondage. Le cache (`approachD`) ne retarde l'annonce que de 3 pas au plus
+   (≈ 0,4 m à 60 km/h) : sans effet sur les critères 9 et 10 (« trop vite » et « dans la zone » ne passent pas par
+   le cache). `slowView` compare la clé avant de construire le texte ; clé et texte arrondissent la distance de la
+   même façon.
+5. **Tests** : corrigé. Sortie d'intérieur sans condition (`zone-lente.spec.ts:435-437`, porte à moins de 25 m d'un
+   front) ; critère 3a, `inAtStart` et `inside` vérifiés (l. 122-123).
+6. **Commentaire de `slowDist`** : corrigé (`patrol.ts:180-181`).
+7. **Saut du suivi de mission sur ordinateur** : inchangé, conforme (point de playtest seulement).
+
+Annotations de `hud.spec.ts` : `isKnown` ne retient que les chaînes `« <état> : miniWrap × score ( »` et
+`« <état> : trick × joyZone ( »`, pour la seule taille 667 × 375. Tout autre couple, tout débordement de modale et
+toute autre taille restent bloquants ; l'ordre des identifiants est fixe (ordre du DOM), donc un couple inversé ferait
+échouer le test au lieu d'être masqué. Elles ne masquent rien d'autre que les deux défauts antérieurs, sous la réserve
+du constat 2. Sauvegarde, déterminisme, contrat HUD : sans changement depuis la revue n° 1 (rien de nouveau).
+
+## Constats
+
+### 1. Remarque : trou entre les deux requêtes média pour une hauteur entre 500 et 501 px
+- **Fichier** : `web/src/hud/hud.css:459` et `:472`.
+- Le complément est écrit avec `min-height:501px` alors que l'autre bloc dit `max-height:500px`. Un écran tactile de
+  760 px de large ou moins et d'une hauteur fractionnaire entre 500 et 501 px CSS (rapport de pixels non entier,
+  fenêtre partagée sur tablette) ne prend **aucun** des deux blocs S01, mais garde le bloc portrait d'avant
+  (`hud.css:346`) : la pastille reste à son `top` d'ordinateur (gut + 150 px) et `--slowH` vaut 0, d'où un
+  chevauchement probable avec `#vig`/`#chrono` (gut + 172 px) selon la largeur. Cas théorique, non mesuré.
+- **Correction suggérée** : `(max-width:760px) and (min-height:500.02px)`, ou la forme niveau 4
+  `(max-width:760px) and (not ((pointer:coarse) and (max-height:500px)))`.
+
+### 2. Remarque (à vérifier) : en zone, à 667 × 375, la pastille peut aggraver le défaut annoté « trick × joyZone »
+- **Fichier** : `web/src/game/hud.ts:225` (pastille ajoutée à `placed`), `web/tests/hud.spec.ts:146` (annotation).
+- En paysage, avec la pastille visible, le suivi de mission descend de 34 px ; `stackHud` pousse le bandeau de figure
+  sous le suivi, donc 34 px plus bas, plus loin sur le joystick. L'annotation masque ce couple quel que soit l'état et
+  la surface du chevauchement. Aucun état de `hud.spec.ts` ne montre une figure en zone lente : la situation n'est ni
+  testée ni mesurée. Le directeur a accepté le défaut antérieur, pas son aggravation éventuelle.
+- **Correction suggérée** : pour B27, noter ce cas ; dans `hud.spec.ts`, borner l'annotation (surface relevée sur
+  575b9d2) ou la limiter aux états où le défaut existait avant S01.
+
+### 3. Remarque : le test 6 n'affirme pas ce que son titre annonce en zone
+- **Fichier** : `web/tests/zone-lente.spec.ts:491-500`.
+- Le commentaire annonce que « la colonne du centre descend de la hauteur de la pastille, sans chevauchement ». En
+  zone, seul `#slow` contre `#vig` est vérifié ; les `top` de `#chrono` et `#track` (attendus à + 34 px en paysage,
+  + 40 px en portrait) ne sont pas affirmés, ni les chevauchements entre ces blocs. La couverture vient en partie
+  d'ailleurs : test 3, `#slow` contre tous les blocs ; `hud.spec.ts` 667 × 375, tous les couples, mais sans chrono.
+- **Correction suggérée** : `expect(inz.tops).toEqual(BEFORE[key].map(t => t + (h > 500 ? 40 : 34)))` et un contrôle
+  de chevauchement de tous les blocs visibles.
+
+### 4. Remarque : explication inexacte dans la fiche
+- **Fichier** : `studio/specs/S01-mira-zone-lente.md`, « Choix techniques » (délai de grâce) et « Limites connues ».
+- La fiche dit que la sortie d'un intérieur recharge le délai « par un saut de position de plus de 40 m » (« la
+  sortie d'un intérieur passe par là »). Dans le code, elle passe par le drapeau `fresh` que pose `slowHud`
+  (`patrol.ts:254`) : la porte de sortie est à quelques mètres de la position d'entrée. Le comportement est correct,
+  seule l'explication est fausse. Le commentaire de `patrol.ts:198-199` peut induire la même erreur.
+- **Correction suggérée** : écrire « saut de position, ou sortie d'un intérieur (drapeau posé par `slowHud`) ».
+
+## Synthèse
+Tous les constats de la revue n° 1 sont corrigés, et le bloquant l'est proprement : complément exact de la requête du
+paysage, `top` d'avant S01 rétablis et figés par un test à quatre tailles. Le délai de grâce suit la fiche (5 s hors
+zone comptées à la position, rechargement à la sortie d'un intérieur ou après une téléportation). Les annotations de
+`hud.spec.ts` ne visent que les deux défauts antérieurs. Il reste quatre remarques, aucune bloquante.
