@@ -11,7 +11,7 @@ import { lambertVC, mergeParts, pbr } from './materials';
 import { missionChrono } from './missions';
 import { PISTES } from './pistes';
 import { P } from './player';
-import { RIDER, TIERS, __set_riderDirty, addXP, chronoPistes, fmtTime, medalTimes, riderDirty, saveRider } from './progression';
+import { CHRONO_U, RIDER, TIERS, __set_riderDirty, addXP, chronoK0, chronoPistes, fmtTime, medalTimes, riderDirty, saveRider } from './progression';
 import { SMALL_LAYER, scene } from './render';
 import { H } from './terrain';
 import { PLAGNE } from './world-data';
@@ -20,19 +20,38 @@ export let chrono, chronoCool, G_KEY, GHOST_DT, GHOSTS, BUILTIN_GHOSTS, ghostMes
 
 export function __set_splitT(v) { return (splitT = v); }
 
+/* S02 : ligne de départ d'une piste chronométrée. Elle passe par S[k0], perpendiculaire à u = S[k0+3] − S[k0] ;
+   s = distance signée le long de u (négative en amont), w = écart latéral. Demi-largeur de franchissement : la moitié
+   de la banderole, plus 3 m de chaque côté. */
+export function startLine(p) {
+  const S = p.samples, k0 = chronoK0(p), a = S[k0], b = S[Math.min(S.length - 1, k0 + 3)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, h = CHRONO_U[p.name];
+  const [ux, uz] = h === undefined ? [(b.x - a.x) / l, (b.z - a.z) / l] : [Math.sin(h), Math.cos(h)];   // axe imposé (CHRONO_U)
+  return { k0, x: a.x, z: a.z, ux, uz, hw: Math.min(14, p.w - 4) / 2 + 3 };
+}
+// dernière distance signée à chaque ligne de départ (mise à jour à chaque pas, chrono lancé ou non)
+const LINE_S = new Map();
+const COS45 = Math.SQRT1_2;
+
 export function chronoStep(dt) {
   if (chronoCool > 0) chronoCool -= dt;
+  // S02 : le chrono ne part qu'au franchissement de la ligne DÉPART, d'amont en aval, entre les poteaux (± 3 m), dans
+  // le sens de la piste (au plus 45° de u). Une apparition en aval de la ligne ne déclenche rien ; un saut de plus de
+  // 3 m d'un pas à l'autre (téléportation) n'est pas un franchissement.
+  let crossed = null;
+  for (const p of chronoPistes()) {
+    let L = LINE_S.get(p); if (!L) { L = { line: startLine(p), s: null }; LINE_S.set(p, L); }
+    const g = L.line, dx = P.pos.x - g.x, dz = P.pos.z - g.z, s = dx * g.ux + dz * g.uz, w = dz * g.ux - dx * g.uz, s0 = L.s;
+    L.s = s;
+    if (crossed || s0 === null || !(s0 < 0 && s >= 0) || s - s0 > 3 || Math.abs(w) > g.hw) continue;
+    const vh = Math.hypot(P.vel.x, P.vel.z);
+    if (vh > 1e-6 && (P.vel.x * g.ux + P.vel.z * g.uz) / vh >= COS45) crossed = p;
+  }
   if (!chrono) {
-    if (P.state !== 'ski' || P.vel.length() < 2.5 || chronoCool > 0) return;
-    for (const p of chronoPistes()) {
-      const S = p.samples, a = S[3], b = S[6];
-      if (Math.hypot(P.pos.x - a.x, P.pos.z - a.z) > p.w / 2 + 3) continue;
-      if (P.vel.x * (b.x - a.x) + P.vel.z * (b.z - a.z) <= 0) continue;          // going down the piste
-      chrono = { p, t: 0, idx: 3, off: 0 }; $('chrono').hidden = false; document.body.classList.add('chrono-on'); chronoBegin();
-      toast('Départ · ' + p.name, 'Or ' + fmtTime(medalTimes(p)[2]) + (RIDER.runs[p.name] ? ' · record ' + fmtTime(RIDER.runs[p.name].best) : ''), 'go');
-      sfx.chime && sfx.chime(0);
-      return;
-    }
+    if (P.state !== 'ski' || P.vel.length() < 2.5 || chronoCool > 0 || !crossed) return;
+    const p = crossed;
+    chrono = { p, t: 0, idx: chronoK0(p), off: 0 }; $('chrono').hidden = false; document.body.classList.add('chrono-on'); chronoBegin();
+    toast('Départ · ' + p.name, 'Or ' + fmtTime(medalTimes(p)[2]) + (RIDER.runs[p.name] ? ' · record ' + fmtTime(RIDER.runs[p.name].best) : ''), 'go');
+    sfx.chime && sfx.chime(0);
     return;
   }
   const p = chrono.p, S = p.samples;
@@ -63,8 +82,12 @@ export function chronoFinish() {
 }
 
    // Bastien's run: the test bot, every gate, gold time
+// S02 : un fantôme n'est rejoué que si son premier temps de passage (le 0 de g.it) est sur la ligne de départ actuelle
+// de la piste ; un ancien fantôme de Java (0 à l'indice 3) reste stocké, mais n'est plus rejoué
+export function ghostStart(g) { return Array.isArray(g.it) ? g.it.findIndex(v => v !== null && v !== undefined) : -1; }
+
 export function ghostFor(p) {
-  const ok = g => g && g.n === p.samples.length && Array.isArray(g.f) && g.f.length >= 8 && Array.isArray(g.it);
+  const ok = g => g && g.n === p.samples.length && Array.isArray(g.f) && g.f.length >= 8 && Array.isArray(g.it) && ghostStart(g) === chronoK0(p);
   return ok(GHOSTS[p.name]) ? GHOSTS[p.name] : ok(BUILTIN_GHOSTS[p.name]) ? BUILTIN_GHOSTS[p.name] : null;
 }
 
@@ -82,7 +105,7 @@ export function chronoBegin() {
   const p = chrono.p;
   Object.assign(chrono, { rec: [], it: [], recT: 0, ghost: ghostFor(p), gate: 0, miss: 0, lastS: null, q: 1 });
   $('chS').textContent = ''; splitT = 0;
-  chrono.it[3] = 0;
+  chrono.it[chronoK0(p)] = 0;
   if (chrono.ghost) { ghostMesh = ghostMesh || makeGhostMesh(); ghostMesh.visible = true; toast('Fantôme · ' + (chrono.ghost.who || 'votre meilleure descente'), fmtTime(chrono.ghost.t) + (p === SLALOM.p ? ' · ' + SLALOM.gates.length + ' portes, +' + SLALOM.penalty + ' s par porte manquée' : ''), 'say'); }
   else if (p === SLALOM.p) toast('Slalom', SLALOM.gates.length + ' portes, +' + SLALOM.penalty + ' s par porte manquée', 'say');
   $('chD').textContent = ''; $('chD').className = ''; $('chG').textContent = chrono.p === SLALOM.p ? 'Portes 0/' + SLALOM.gates.length : '';
@@ -104,7 +127,7 @@ export function chronoTrack(dt) {
   }
   if (c.p === SLALOM.p) slalomStep();
   // splits: a brief flash at each quarter of the run (vs the ghost when there is one), the running delta stays small
-  const nS = c.p.samples.length, f = (c.idx - 3) / Math.max(1, nS - 7);
+  const nS = c.p.samples.length, k0 = chronoK0(c.p), f = (c.idx - k0) / Math.max(1, nS - 4 - k0);
   if (c.q <= 3 && f >= c.q / 4) {
     const gt = g && g.it[c.idx], el = $('chS');
     if (gt !== undefined && gt !== null && g) { const d = c.t + c.miss * SLALOM.penalty - gt; el.textContent = 'Inter ' + c.q + ' · ' + (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1) + ' s'; el.className = d < 0 ? 'ahead' : 'behind'; }
@@ -124,7 +147,7 @@ export function chronoEnd() {
     toast('Slalom · ' + (c.miss ? c.miss + ' porte' + (c.miss > 1 ? 's' : '') + ' manquée' + (c.miss > 1 ? 's' : '') + ' · +' + ex + ' s' : 'toutes les portes !'), c.p.name, c.miss ? 'off' : 'tier2');
   }
   const ex = c.p === SLALOM.p ? c.miss * SLALOM.penalty : 0, t = c.t + ex;
-  const own = GHOSTS[c.p.name], valid = own && own.n === c.p.samples.length;
+  const own = GHOSTS[c.p.name], valid = own && own.n === c.p.samples.length && ghostStart(own) === chronoK0(c.p);
   if (!valid || t < own.t) {
     GHOSTS[c.p.name] = { n: c.p.samples.length, t: Math.round(t * 10) / 10, f: c.rec, it: c.it };
     try { STORE.setItem(G_KEY, JSON.stringify(GHOSTS)); } catch (e) { /* storage blocked or full: the ghost lasts this visit */ }
@@ -179,14 +202,18 @@ export function updateChronoHud() {
   $('chM').style.color = k >= 0 ? TIERS[k].c : 'var(--ink-faint)';
 }
 
+// S02 : poteaux posés par buildChronoGates (piste, banderole, indice, positions au sol), pour les tests
+export const CHRONO_GATES = [];
+
 // gates: two posts and a banner across the piste (visual only, no collision)
 export function buildChronoGates() {
   const post = new THREE.CylinderGeometry(0.09, 0.11, 3.6, 8); post.translate(0, 1.8, 0);
   const pm = pbr({ color: '#2a2f38', roughness: 0.5 });
-  for (const p of chronoPistes()) for (const [i, label] of [[3, 'DÉPART'], [p.samples.length - 4, 'ARRIVÉE']]) {
-    const S = p.samples, a = S[i], b = S[Math.min(S.length - 1, i + 1)], hd = Math.atan2(b.x - a.x, b.z - a.z), lx = Math.cos(hd), lz = -Math.sin(hd);
+  for (const p of chronoPistes()) for (const [i, label] of [[chronoK0(p), 'DÉPART'], [p.samples.length - 4, 'ARRIVÉE']]) {   // S02 : départ à S[k0]
+    const S = p.samples, a = S[i], b = S[Math.min(S.length - 1, i + 1)], hu = label === 'DÉPART' ? CHRONO_U[p.name] : undefined, hd = hu ?? Math.atan2(b.x - a.x, b.z - a.z), lx = Math.cos(hd), lz = -Math.sin(hd);   // S02 : banderole dans l'axe imposé de la ligne
     const bw = Math.min(14, p.w - 4), g = new THREE.Group();
     for (const s of [-1, 1]) { const m = new THREE.Mesh(post, pm); m.position.set(a.x + lx * s * bw / 2, H(a.x + lx * s * bw / 2, a.z + lz * s * bw / 2) - 0.2, a.z + lz * s * bw / 2); g.add(m); }
+    CHRONO_GATES.push({ piste: p.name, label, i, posts: g.children.map(m => [m.position.x, m.position.z]) });
     const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
     x.fillStyle = label === 'DÉPART' ? '#1f7a3a' : '#b8262b'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1024, 8); x.fillRect(0, 120, 1024, 8);
     for (let k = 0; k < 16; k++) { x.fillStyle = k % 2 ? '#111' : '#fff'; x.fillRect(k * 64, 8, 64, 10); x.fillRect(k * 64 + 32, 110, 32, 10); }

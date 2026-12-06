@@ -19,7 +19,20 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
-### S01-mira-zone-lente · 2026-12-06 · commit (ce commit)
+### S02-camera-depart · 2026-12-06 · commit (ce commit)
+- **Backlog** : B16
+- **Fait** : départ au point d'arrivée du Télésiège Bécoin, tourné vers la pente (caméra hors de la gare sur téléphone) ;
+  chrono lancé seulement au franchissement de la ligne DÉPART (amont → aval, entre les poteaux ± 3 m, cap ≤ 45°,
+  ≥ 9 km/h), ce qui laisse le temps de rejoindre la piste choisie ; ligne de Java déplacée à S[9] (référence 61 s,
+  médailles 92/73/61), ancien fantôme conservé mais non rejoué ; axe de la ligne de Puy du Fou réorienté.
+- **Contrôle** : arbitrages du directeur après réalisation (Java 61 s gardé, critère 16 révisé ; Puy du Fou corrigé) ·
+  revue OK avec remarques · QA OK (critères 19/19 ; camera-depart, sonde indépendante, boot, hud, save, slalom, robot,
+  economy, mobile, telephone, sorties, zone-lente, patrol, perf 612/365 inchangés)
+- **Allers-retours** : 0 (une reprise avant contrôle)
+- **Reste / limites** : franchissement consommé sans chrono → B30 (P1) ; autres remarques → B31 ; marge de 58 appels de
+  dessin sur téléphone au départ (342/400) ; temps et fantôme de Bastien → B26 ; sortie de bâtiment → B22.
+
+### S01-mira-zone-lente · 2026-12-06 · commit 9a75e57
 - **Backlog** : B15
 - **Fait** : zone lente limitée aux fronts de neige (rayon 39 m, index de cellules de 40 m), annonce avant l'entrée
   (pastille « Zone lente » avec distance, alerte « Ralentis ! » au-delà de la limite, hachures sur le plan), délai de

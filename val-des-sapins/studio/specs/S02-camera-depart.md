@@ -2,7 +2,7 @@
 
 - **Backlog** : B16 (et demande du propriétaire du 06/12 sur le chrono) · **Pilier** : P4 (compris sans manuel),
   P5 (téléphone à égalité), P1 (la glisse d'abord) · **Taille** : M (A : S ; B : S à M ; C : S)
-- **Statut** : validé (décisions du directeur et du propriétaire en fin de fiche). Trois parties :
+- **Statut** : livré (revue OK avec remarques, QA OK 19/19 ; écarts arbitrés par le directeur, voir « Décisions du directeur après réalisation »). Trois parties :
   - partie A : point de départ ;
   - partie B : déclenchement des chronos ;
   - partie C : ligne de départ de Java déplacée.
@@ -419,4 +419,130 @@ prochaine descente chronométrée de Java, qui le remplace. Le format ne change 
 n'est perdu (critère 17).
 
 ## Réalisation
-_(rempli par le développeur : fichiers modifiés, choix, tests ajoutés et résultats, limites.)_
+
+### Fichiers modifiés
+- `web/src/game/boot.ts` : `spawnPose(L)` (nouveau) donne le point de départ : `L.out` / `outYaw` si `L.outPass` et
+  `L.out` existent, sinon `L.exit` / `exitYaw` (repli). `boot()` l'utilise. Exposés à `window.__ski` pour les tests :
+  `SPAWN_LIFT`, `spawnPose`, `startLine`, `ghostFor`, `chronoAbort`, `CHRONO_GATES`.
+- `web/src/game/progression.ts` : `CHRONO_K0 = { Java: 9 }` et `chronoK0(p)` (3 par défaut) ; `CHRONO_REF['Java']`
+  65 → 61 (médailles 92 / 73 / 61) ; `CHRONO_U = { 'Puy du Fou': -0.613 }`, axe imposé de la ligne (décision 2
+  après réalisation).
+- `web/src/game/chronos.ts` :
+  - `startLine(p)` : ligne par `S[k0]`, `u` = `S[k0+3]` − `S[k0]` normalisé (ou le cap de `CHRONO_U`), demi-largeur
+    `min(14, p.w − 4)/2 + 3` ;
+  - `chronoStep` : à chaque pas, distance signée `s` à la ligne de chaque piste chronométrée (table `LINE_S`, mise à
+    jour même chrono lancé, pour ne jamais garder une valeur périmée). Départ si `s` passe de < 0 à ≥ 0, `|w|` ≤
+    demi-largeur, vitesse horizontale à 45° au plus de `u`, plus les conditions inchangées (`ski`, 2,5 m/s,
+    `chronoCool`). Un saut de plus de 3 m d'un pas à l'autre (téléportation) n'est pas un franchissement (1 pas =
+    1/120 s, soit 0,3 m à 130 km/h) ; premier pas sans valeur précédente : rien ;
+  - chrono démarré avec `idx = k0`, `it[k0] = 0` ; intermédiaires calculés depuis `k0` (identique pour `k0` = 3) ;
+  - `ghostStart(g)` : premier indice non nul de `g.it`. `ghostFor` et `chronoEnd` exigent `ghostStart(g) === k0` :
+    l'ancien fantôme de Java n'est plus rejoué, reste stocké, et la prochaine descente terminée le remplace ;
+  - banderole DÉPART posée à `S[k0]` (orientation inchangée, `S[k0]` → `S[k0+1]` : 1,6° de `u` pour Java, poteaux à
+    0,19 m de la ligne) ; pour une piste de `CHRONO_U` (Puy du Fou), la banderole DÉPART suit l'axe imposé ;
+    `CHRONO_GATES` garde la position des poteaux pour les tests.
+- `web/src/game/missions.ts` : repère « Départ · <piste> » à `S[chronoK0(p)]`.
+- `web/tests/boot.spec.ts` (exception documentée, décision 1) : la partie au nouveau départ vérifie la position à
+  moins de 0,5 m de `L.out`, le cap à 0,01 rad de `outYaw`, l'état `ski`, et des appels de dessin à moins de 1,1 fois
+  la référence. Puis une **seconde partie, ramenée sur l'ancien départ** (`L.exit`, `exitYaw`, avant `start`), est
+  comparée à l'identique à `etat-initial.json`, position et cap après 2 s et appels de dessin compris. C'est plus
+  strict que « reprendre pos et yaw de la référence » : les appels de dessin ne sont comparables que vus du même
+  endroit (366 au nouveau départ contre 365 dans la référence prise à l'ancien).
+- `web/tests/slalom.spec.ts` (exception documentée, décision 6) : `référence − 2 s ≤ clean.best ≤ référence`, 38 portes,
+  0 manquée, le reste identique. **Retouche du scénario** : l'attente avant la descente droit dans la pente passe de
+  300 à 800 pas. Le commentaire disait « laisse passer le délai entre deux chronos » (6 s), mais 300 pas ne font que
+  2,5 s. L'ancien disque rattrapait le skieur après le délai, la ligne non : sans la retouche, `straight` ne démarrait
+  plus (0 porte manquée). Avec elle, `straight` = { miss: 38, started: true }, comme la référence.
+
+### Tests ajoutés : `web/tests/camera-depart.spec.ts` (5 tests)
+| Test | Critères |
+|---|---|
+| départ (ordinateur) et départ (téléphone 844 × 390, tactile) | 1, 2, 3, 4, 5, 7 (capture `test-results/camera-depart/depart-<format>.png`, haut de l'image clair et bleuté), 9, 15, 14 ; appels de dessin sous les plafonds |
+| chronos : ligne, biais, repli, banderole, repère | 8 (`spawnPose` avec `out` ou `outPass` indéfini), 10 (les 10 pistes, ± 60°, 15 km/h imposés), 11 (les 10 pistes), 13, 18, 19 |
+| Java : référence, fantôme, record | 16, 17 |
+| arrivées en remontée sur téléphone | 6, 12 (10 télésièges et télécabines, vraie montée, 12 images puis 4 s sans commande) |
+
+Mesures principales :
+- départ, à 2 s : caméra en (−1263,37 ; 594,69 ; 214,45) sur ordinateur et en (−1263,40 ; 595,56 ; 216,76) sur
+  téléphone ; tête du skieur projetée en (0 ; −0,09) et (0 ; −0,10) ; relief à 30 m : −4,13 m ; aucun des 20 points
+  du segment caméra → tête n'est dans une gare ou un bâtiment ;
+- tout droit, à gauche, à droite, immobile (8 s) et pilote sur Pavane (20 s) : aucun chrono, sur les deux formats ;
+- Java depuis le départ (viser `S[7]`, puis suivre la piste) : chrono de Java à 7,5 s, `idx` 9, s = 0,05 m,
+  w = −1,8 m, 23 km/h ;
+- cap à 60° (s = −5 m, w = 0) : la ligne est franchie entre les poteaux à 15 km/h, aucun chrono (20 cas sur 20) ;
+- depuis `S[1]` en avançant : chrono à s ≤ 0,05 m sur les 10 pistes, `chrono.t` = 0, toast « Départ · <piste> » ;
+  Java à `S[9]` après être passé par `S[8]` ;
+- banderole de Java : poteaux à ±0,19 m de la ligne, obstacle le plus proche à 26 m, remontée à 14 m, Joseph à 25 m ;
+- arrivées en remontée (téléphone) : caméra hors des gares (recul 9,2 m), aucun chrono, 10 sur 10.
+
+Le carnet affiche 1:32.0 / 1:13.0 / 1:01.0 pour Java.
+
+### Résultats
+- `npm run typecheck` : OK.
+- `npx playwright test tests/camera-depart.spec.ts` : `5 passed (6.3m)`.
+- Contre le `dist/` d'avant la modification : `5 failed` sur les 4 premiers tests du fichier et sur la parité de
+  `boot`. Le test des arrivées passait déjà : aucune arrivée ne franchissait de ligne, comme le disait la fiche.
+  Les échecs « avant » viennent surtout des accesseurs absents (`SPAWN_LIFT`, `ghostFor`). La preuve de
+  comportement tient aux mesures de la fiche (Java à 1,42 s, slalom à 5,69 s) et au temps du slalom, passé de 86,25
+  à 85,45 s.
+- Non-régression, `boot`, `slalom`, `robot`, `save`, `economy` : `10 passed (2.3m)` au premier passage, avec 2 échecs
+  `boot` et `slalom` corrigés ci-dessus. Puis `boot` et `slalom` : `3 passed (52.0s)`.
+- `hud`, `sorties`, `perf`, `mobile`, `telephone`, `zone-lente`, `patrol` : `15 passed (13.8m)`.
+- `robot` : parité inchangée (113/115 pistes, 17 chutes).
+- `views` n'a pas été lancé : la vue `jeu-depart` changera, c'est voulu. Les captures du critère 7 sont faites par
+  le test.
+
+### Décisions du directeur après réalisation
+1. **Critère 16 : référence de Java gardée à 61 s.** Le rapport référence / pilote (61 / 53,6 ≈ 1,14) est cohérent
+   avec l'ancien Java (65 / 55 ≈ 1,18) et avec `robot.json` (1,0 à 1,4). Le critère devient : « pilote < 61 s et
+   rapport référence / temps du pilote entre 1,0 et 1,4 ». Test adapté : 53,6 s, rapport 1,14.
+2. **Puy du Fou : un joueur qui suit la piste doit être chronométré.** Réalisé sans déplacer la ligne (toujours à
+   `S[3]`) :
+   - son axe est orienté selon la direction moyenne des deux approches mesurées : tout droit depuis `S[1]` (cap
+     −0,831 rad au franchissement) et pilote qui suit la piste (cap −0,395 rad). La moyenne est −0,613 rad
+     (`CHRONO_U`), contre −1,338 rad pour `S[3]` → `S[6]` ;
+   - angles au franchissement avec le nouvel axe : 13° tout droit, 5° pour le pilote (contre 29° et 54° avant) ;
+   - la banderole DÉPART de Puy du Fou est tournée dans cet axe ;
+   - le cas à ±60° reste valide : 20 cas sur 20 sans chrono, Puy du Fou compris ;
+   - cas générique ajouté au test : sur les 10 pistes, le skieur qui avance tout droit et le pilote qui suit la piste
+     depuis `S[1]` déclenchent tous deux le chrono, à 45° au plus (de 0° à 21°), sur la ligne, `t` = 0, avec le toast.
+     Le test vérifie aussi que sa ligne recalculée est celle du jeu (`startLine`).
+3. **Écarts 3, 4 et 5 acceptés.** Pour l'écart 4 : au départ, le téléphone dessine 342 appels, soit une **marge de
+   58 appels sous le plafond de 400**. C'est à surveiller pour toute fiche qui ajoute des objets visibles depuis le
+   sommet du Bécoin.
+
+Résultats après ces décisions, en premier plan, port 4301 :
+- `camera-depart.spec.ts` : `5 passed (6.3m)` ;
+- `boot.spec.ts` et `slalom.spec.ts` : `3 passed (52.1s)`.
+
+### Écarts et limites (avant les décisions ci-dessus)
+1. **Critère 16, mesure de contrôle : non tenue, référence laissée à 61 s, décision du directeur attendue.**
+   - Le pilote met **53,6 s** de la ligne `S[9]` à l'arrivée en descente isolée (1 chute) et **50,2 s** dans la
+     séquence du test `robot` (0 chute ; 55,3 s depuis `S[3]`, donc 5,1 s de `S[3]` à la ligne et non 3,85 s).
+     On est loin de la fourchette 59–63 s.
+   - La prémisse « le pilote fixe les références » ne tient pas : dans `robot.json`, les références valent 1,0 à
+     1,4 fois le temps du pilote (Java 65 pour 55 s, Grande Pente 72 pour 64 s, slalom 79 pour 61 s, Gavotte 185
+     pour 158 s).
+   - La règle de repli (« on prend son temps arrondi ») donnerait 50 ou 54 s. L'or de Java serait alors au temps du
+     pilote, soit nettement plus dur qu'avant et que les autres pistes. C'est un choix d'équilibrage que je n'ai pas
+     fait seul.
+   - 61 s garde le rapport habituel : environ 1,15 à 1,2 fois le pilote.
+   - Le test vérifie seulement que le pilote fait moins de 61 s (l'or reste à sa portée) et consigne son temps.
+2. **Puy du Fou : la règle des 45° refuse le pilote qui suit la piste.**
+   - Le haut de la piste tourne à angle droit autour de `S[3]` : la tangente y fait environ 50° avec
+     `u` = `S[3]` → `S[6]`.
+   - Posé à `S[1]` et avançant tout droit (lecture littérale du critère 11), le skieur franchit la ligne à 29° et le
+     chrono part. En revanche, le pilote qui suit les échantillons la franchit à 54° et **n'a pas de chrono**
+     (mesure consignée par le test, non exigée).
+   - Les 9 autres pistes partent dans les deux cas.
+   - Un joueur qui prend le virage par l'extérieur peut donc ne pas être chronométré sur Puy du Fou.
+   - Pistes possibles, hors fiche : `u` pris sur la tangente locale, ou une ligne de Puy du Fou déplacée. À arbitrer.
+3. **Appels de dessin au départ** : 356 sur ordinateur et 342 sur téléphone, contre 267 et 246 à l'ancien départ
+   (même mesure : 120 images, puis `renderInfo`). C'est sous les plafonds (1 700 et 400), mais la marge tactile
+   tombe à 58. La vue embrasse maintenant la pente et le stade de slalom. `perf` (Plagne Centre) est inchangé.
+4. Intermédiaires « Inter 1/2/3 » : calculés depuis `k0` au lieu de 3. C'est identique pour les 9 autres pistes ;
+   pour Java, les quarts portent sur le parcours chronométré.
+5. Le texte du carnet (« Le chrono démarre en passant la banderole DÉPART… ») reste juste. Il vouvoie encore,
+   mais il est hors périmètre.
+6. Pas de migration : ni le format de sauvegarde ni celui des fantômes ne change. L'ancien fantôme de Java reste
+   dans `valdessapins.ghosts` jusqu'à la prochaine descente de Java terminée (critère 17 vérifié).
