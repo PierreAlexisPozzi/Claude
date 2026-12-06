@@ -23,7 +23,7 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B12 | P3 | Autres typologies (Plagne 1800, Villages, Soleil) et niveau de détail sans « pop » | P2 | plan, T6 (reste) | à faire |
 | B13 | P3 | Streaming par tuiles | P5, P6 | plan, T17 | à faire |
 | B14 | P3 | Extension du domaine (Bellecôte, Belle Plagne, Montchavin – Les Coches, Champagny) | P2 | plan, T18 | à faire |
-| B15 | P1 | Mira (bleue) : 11 infractions le long des résidences de Plagne Villages, pisteur parti d'une gare à 91 m, amende en 8 s ; rien ne signale le début de la zone lente | P1, P4 | playtest 30/11 §1 | en cours (S01) |
+| B15 | P1 | Mira (bleue) : 11 infractions le long des résidences de Plagne Villages, pisteur parti d'une gare à 91 m, amende en 8 s ; rien ne signale le début de la zone lente | P1, P4 | playtest 30/11 §1 | livré (S01) |
 | B16 | P1 | Téléphone : au départ, caméra sous le toit de la gare du sommet, ni skieur ni pente visibles | P4, P5 | playtest 30/11 §3 | en cours (S02) |
 | B17 | P2 | Écran d'accueil coupé : bas de « Chausser les skis » hors écran sur téléphone (405 px pour 390), haut du titre coupé sur ordinateur | P4, P5 | playtest 30/11 §12 | à faire |
 | B18 | P2 | Téléphone : le toast de poursuite couvre le skieur au centre de l'écran | P5 | playtest 30/11 §7 (et 29/11 §4) | à faire |
@@ -35,4 +35,6 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B24 | P3 | Banderoles 3D « Zone lente » à l'entrée des fronts de neige | P2, P4 | fiche S01 | à faire |
 | B25 | P2 | Vouvoiements dans le HUD, contraires au ton (« Vous traversez le village », `hud.ts:141` ; « Choisissez votre piste » au départ) | Ton | fiches S01, S02 | à faire |
 | B26 | P3 | Recalibrer les temps de référence et le fantôme de Bastien (environ 1 s plus cléments depuis le chrono à la ligne, S02), seulement si un playtest trouve les médailles trop faciles | P3 | fiche S02 | à faire |
-| B27 | P2 | Téléphone 667 × 375 paysage : mini-carte qui touche le score (4 px) et bandeau de figure sur le joystick (antérieurs à S01, annotés dans `hud.spec.ts`) | P5 | revue S01 | à faire |
+| B27 | P2 | Téléphone 667 × 375 paysage : mini-carte qui touche le score (4 px) et bandeau de figure sur le joystick (antérieurs à S01, annotés dans `hud.spec.ts`) ; la pastille de zone lente peut aggraver le second (revue S01 n° 2, constat 2) | P5 | revue S01 | à faire |
+| B28 | P3 | Suites de S01 : media query `min-height:500.02px` à clarifier ; test 6 de `zone-lente.spec.ts` à étendre à `#chrono`, `#track` et au chevauchement ; commentaire `patrol.ts:198-199` et fiche qui attribuent le rechargement à la sortie d'intérieur au saut de plus de 40 m (c'est le drapeau `fresh` de `slowHud`) | Qualité | revue S01 n° 2, constats 1, 3, 4 | à faire |
+| B29 | P2 | Test `views` téléphone en échec, antérieur à S01 : `TypeError … reading 'ax'`, aucune porte du type demandé sur tactile pour les scènes `porte:` / `interieur:` ; les vues téléphone suivantes ne sont pas produites | Qualité | QA S01 n° 2 | à faire |

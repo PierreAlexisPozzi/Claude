@@ -9,7 +9,7 @@
   --verte:#2fa84f; --bleue:#2f6fe0; --rouge:#e0393e; --noire:#0f1216; --park:#f08a24;
   --display:"Barlow Condensed","Bahnschrift SemiCondensed","Bahnschrift","Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
   --body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --r:7px; --gut:14px;
+  --r:7px; --gut:14px; --slowH:0px;
   --st:env(safe-area-inset-top,0px); --sr:env(safe-area-inset-right,0px); --sb:env(safe-area-inset-bottom,0px); --sl:env(safe-area-inset-left,0px);
   color-scheme:dark;
 }
@@ -443,3 +443,42 @@ body.touch .tbtn[data-k]::before{display:none}
   body.vig-on:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + 36px)}
 }
 .qual.hour{margin-top:8px}
+/* S01 : zone lente (front de neige) : pastille sous la plaque de vitesse ; texte + pictogramme, jamais la couleur seule */
+#slow{position:fixed;top:calc(var(--st) + var(--gut) + 150px);left:calc(var(--sl) + var(--gut));box-sizing:border-box;width:max-content;max-width:calc(100vw - 28px);padding:4px 12px 4px 6px;display:flex;align-items:center;gap:8px;border-left:3px solid #ffb020;font:700 13px/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);white-space:nowrap}
+#slow .sico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;box-sizing:border-box;border-radius:50%;background:#fff;border:3px solid #d22b26;color:#11161d;font:800 11px/1 var(--display);letter-spacing:0}
+#slow.fast{border:3px solid #ff6a3a;border-left-width:7px;background:rgba(70,14,8,.92);color:#fff;animation:slowAlert .3s ease-out}
+@keyframes slowAlert{from{background:rgba(255,106,58,.95)}to{background:rgba(70,14,8,.92)}}   /* un éclat bref, sans clignotement ni changement de taille */
+#slow.fast .sico{border-radius:4px;border-color:#11161d;background:#ffb020;font-size:15px}
+#slow.exit{border-left-color:var(--ink-faint);color:var(--ink-dim)}
+#slow.exit .sico{border-color:var(--ink-faint);background:transparent;color:var(--ink-dim);font-size:13px}
+@media (prefers-reduced-motion:reduce){#slow,#slow.fast{animation:none;transition:none}}
+.toast.slow{border-right-color:#ffb020}
+.legend .dot.hatch{background:repeating-linear-gradient(45deg,#c84614 0 2px,rgba(255,176,32,.25) 2px 5px);border:1px solid #c84614}
+/* téléphone en portrait (et fenêtre étroite) : sous les boutons ; la colonne du centre descend de --slowH. Pas sur un
+   téléphone en paysage de 760 px de large ou moins, qui garde ses règles (bloc suivant) */
+@media (max-width:760px) and (min-height:501px),(max-width:760px) and (pointer:fine),(max-width:760px) and (pointer:none){
+  body.slow-on{--slowH:40px}
+  #slow{top:calc(var(--st) + var(--gut) + 160px);max-width:calc(100vw - 24px);font-size:12px;padding:3px 10px 3px 5px}
+  #vig{top:calc(var(--st) + var(--gut) + 172px + var(--slowH))}
+  body.vig-on #chrono,body.vig-on #line{top:calc(var(--st) + var(--gut) + 212px + var(--slowH))}
+  #chrono,#line{top:calc(var(--st) + var(--gut) + 172px + var(--slowH))}
+  #track,#phone{top:calc(var(--st) + var(--gut) + 238px + var(--slowH))}
+  body:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + 172px + var(--slowH))}
+  body.vig-on #track{top:calc(var(--st) + var(--gut) + 278px + var(--slowH))}
+  body.vig-on:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + 212px + var(--slowH))}
+}
+/* téléphone en paysage : la colonne de gauche est pleine (plaque, boutons, joystick ; 375 px de haut ou moins), la
+   pastille prend le haut de la colonne du centre, qui descend de --slowH (mêmes valeurs qu'avant S01 sinon) */
+@media (pointer:coarse) and (max-height:500px){
+  body.slow-on{--slowH:34px}
+  #slow{top:calc(var(--st) + var(--gut));left:50%;transform:translateX(-50%);max-width:min(300px,40vw);font-size:12px;letter-spacing:.03em;gap:6px;padding:2px 8px 2px 4px}
+  #slow .sico{width:19px;height:19px;border-width:2px;font-size:10px}
+  #vig{top:calc(var(--st) + var(--gut) + var(--slowH))}
+  #chrono,#line{top:calc(var(--st) + var(--gut) + var(--slowH))}
+  body.vig-on #chrono,body.vig-on #line{top:calc(var(--st) + var(--gut) + 36px + var(--slowH))}
+  #track,#phone{top:calc(var(--st) + var(--gut) + 74px + var(--slowH))}
+  body:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + var(--slowH))}
+  body.vig-on #track{top:calc(var(--st) + var(--gut) + 110px + var(--slowH))}
+  body.vig-on:not(.chrono-on):not(.line-on) #track{top:calc(var(--st) + var(--gut) + 36px + var(--slowH))}
+  .legend .lgSlow{flex:1 0 100%;contain:inline-size}   /* sa propre ligne, sans élargir le plan (boîtes de game.html) */
+}

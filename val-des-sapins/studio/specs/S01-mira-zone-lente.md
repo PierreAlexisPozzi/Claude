@@ -1,7 +1,7 @@
 # S01-mira-zone-lente : une zone lente limitée aux fronts de neige, annoncée avant d'y entrer
 
 - **Backlog** : B15 · **Pilier** : P1 (la glisse d'abord), secondaire P4 (compris sans manuel) · **Taille** : L
-- **Statut** : validé
+- **Statut** : livré (revue n° 2 OK avec remarques, QA n° 2 OK 15/15)
 
 ## Problème joueur
 
@@ -252,7 +252,200 @@ ordinateur 1000 × 560.
 
 ## Réalisation
 
-_(rempli par le développeur : fichiers modifiés, choix, tests ajoutés et résultats, limites.)_
+Développeur, 2026-12-06. Rien n'est commité.
+
+**Fichiers modifiés**
+- `web/src/game/patrol.ts` : nouvelle règle de zone lente (remplace la grille de 20 m de T16c), délai de grâce,
+  pastille, hachures de carte ; motif « Trop vite en zone lente » ; dialogue du pisteur (« 30 km/h en zone lente » au
+  lieu de « prudence en station ») ; commentaire d'en-tête mis à jour.
+- `web/src/game/hud.ts` : pastille masquée à l'intérieur (`slowHud`) ; `stackHud` place le suivi de mission, le
+  téléphone, les toasts et le bandeau sous la pastille.
+- `web/src/game/maps.ts` : hachures dessinées une fois dans l'image de la carte (`buildMapImage`), donc sur la mini-carte
+  et le plan.
+- `web/src/game/boot.ts` : accès de test `SLOW`, `inSlowZone`, `slowDist`, `slowFronts`, `slowHatch`, `slowReset`
+  (`inStation` reste, même sens que `inSlowZone`).
+- `web/src/hud/hud.html` : `#slow` (enfant direct de `#hud`, avec `#slowI` et `#slowT`), ligne de légende du plan.
+- `web/src/hud/hud.css` : styles de la pastille, du toast et de la légende ; décalage sur téléphone en portrait.
+- `web/tests/zone-lente.spec.ts` (nouveau), `web/tests/hud.spec.ts`, `web/tests/carte-pisteurs.spec.ts`.
+- `review/mesures_T10.md` (l. 11) : nouvelle définition.
+
+**Choix techniques**
+- *Bâtiments de front de neige* : un commerce (`shopList` non vide), une terrasse ou une gare, et un centre à moins de
+  350 m d'un nom de village (`villageLabels`). Ponts exclus. On en compte 44 sur ordinateur (49 commerçants moins les 5
+  commerces isolés) et 33 sur tactile (98 bâtiments posés).
+- *Distance exacte* au rectangle du bâtiment. L'index est fait de cases de 40 m qui listent les bâtiments proches. Il
+  est calculé à la première demande. Une requête lit une case et calcule quelques distances : aucun parcours des 158
+  bâtiments.
+- **Écart à signaler : le bord effectif est à 39 m, pas à 35 m** (`SLOW_R = 39`). Avec 35 m pile, le point du rapport
+  (633, −216) du critère 4 est hors zone : il est à 38 m du mur de la gare du téléski des Aollets, le bâtiment de front
+  de neige le plus proche. La fiche admet une précision de ± 5 m. J'ai donc placé le bord à 39 m : (633, −216) est en
+  zone et un point à 40 m n'y est pas (critère 7). L'affichage reste « 30 km/h » et la légende ne cite pas de rayon. Si
+  le directeur préfère 35 m strict, il suffit de changer `SLOW_R`. Il faut alors retirer (633, −216) des points vrais du
+  critère 4 (tests `zone-lente` 1 et 5).
+- *Délai de grâce* : à l'entrée dans la zone, la sanction est suspendue 3 s. Le compte part de l'entrée et ne
+  s'interrompt pas en sortant. Le délai se recharge après 5 s hors de la zone, ou après un saut de position (plus de
+  40 m en un pas : téléportation, sortie d'un intérieur). C'est ce qui donne un délai plein en sortant d'un
+  intérieur. Depuis la revue n° 1, la motoneige et les remontées ne rechargent plus le délai (voir plus bas).
+- *Signal* : l'état est calculé à chaque pas de simulation (`slowStep`, partie commencée seulement : rien pour le
+  robot ni le slalom). Le DOM n'est touché que si le texte change. L'approche teste un point tous les 2 m le long de la
+  vitesse, jusqu'à max(40 m, 3,5 s × vitesse), plafonné à 90 m. « Trop vite » s'affiche au-dessus de 9 m/s
+  (32,4 km/h), dans les seules conditions de la sanction (à ski et au sol, depuis la revue n° 1). Pendant 1 s après la sortie, l'état « dans la zone »
+  est maintenu, sans clignotement si l'on rentre aussitôt. Ensuite, « Fin de zone lente » s'affiche 2 s. Toast « Zone
+  lente » une fois par session, en mémoire seulement.
+- *Placement* :
+  - ordinateur : sous la plaque de vitesse (y = 164) ;
+  - téléphone en paysage : en haut de la colonne du centre (y = 10). La vigilance, le chrono et le suivi de mission
+    descendent alors de 34 px. Ce placement a changé à la revue n° 1, voir plus bas ;
+  - téléphone en portrait : sous les boutons (y = 172). La vigilance, le chrono, la Première trace et le suivi de
+    mission descendent de 40 px (`--slowH`, seulement quand la pastille est visible).
+  Pictogramme : panneau rond « 30 » ; en alerte, ⚠ sur fond ambre, bordure de 3 px et bord gauche de 7 px. Un bref
+  éclat de fond sans changement de taille, supprimé avec `prefers-reduced-motion`.
+- *Cartes* : hachures obliques ambre (2 px sur 6), bord marqué, léger fond. Elles sont dessinées une fois dans l'image
+  de 620 px de la carte, par-dessus les pistes et sous les remontées et les bâtiments. Légende « Zone lente ·
+  30 km/h », avec une pastille hachurée. Coût mesuré au chargement : **11 à 17 ms** en rendu logiciel, en temps réel,
+  pour une image de 620 px (test 3, `hatchMs`).
+- Sauvegarde : aucun champ nouveau, pas de migration. Aucun objet 3D, aucun tirage aléatoire, aucune dépendance.
+
+**Bâtiments commerçants écartés par la règle des 350 m.** Les données ne gardent pas le nom OSM des commerces, seulement
+leur type. Aucun de ces bâtiments n'a de nom OSM.
+| Position | Type | Commerces | Distance au village le plus proche |
+|---|---|---|---|
+| (−1274, −44) | block | Café · snack (sommet, près du départ) | 780 m (Aime 2000) |
+| (954, 176) | woodres | Restaurant (haut de Mira) | 605 m (Plagne Villages) |
+| (−679, −1179) | block | Restaurant | 505 m (Aime 2000) |
+| (146, −436) | woodres | Location de skis | 410 m |
+| (244, −644) | woodres | Location de skis, Services · laverie | 394 m |
+
+**Coût pour les missions chronométrées** : mesuré au pilote, de l'échantillon 418 de Mira jusqu'à 30 m du point
+d'arrivée de Plagne Villages.
+- « ravito » et « ravito2 » (Belvédère, Plagne Villages) : 48,9 s au pilote standard (3 infractions), 57,4 s au pilote
+  respectueux (0 infraction), soit **+8,5 s** pour des limites de 600 et 900 s.
+- « fondue » (Plagne 1800, point d'arrivée à 15 m d'une zone) : estimé à moins de 5 s pour 300 s (fin de parcours de
+  40 à 70 m à 28 km/h au lieu de 65). Non mesuré au pilote : aucune piste ne passe à moins de 30 m du point.
+- « croissants » (sommet) : arrivée hors zone, coût nul.
+
+**Tests**
+- `tests/zone-lente.spec.ts` (nouveau, 5 tests) :
+  - 1. la règle : critères 4, 7, 6, 3 (a et b) et 5 ;
+  - 2. Mira : critères 1, 2, 8 (a, b, c), 9, 10 et 11 ;
+  - 3. lisibilité et cartes aux trois tailles : critères 12 et 13, dont un cas chargé avec mission et vigilance. Le
+    mouvement réduit est demandé sur les deux téléphones ;
+  - 4. hors zone : critère 14, et sortie d'un intérieur ;
+  - 5. téléphone 844 × 390 : critère 15.
+  Ces tests échouent avant la modification : `slowFronts`, `SLOW` et `#slow` n'existent pas, et (916, 209) était
+  « en station ».
+- `tests/hud.spec.ts` : trois états web ajoutés, « zone lente · approche / dans la zone / trop vite ». Mission et
+  vigilance sont affichées et les pisteurs gelés. Comme les toasts, `#slow` est exclu de la comparaison des boîtes
+  avec game.html, où il n'existe pas ; le contrôle de chevauchement s'applique toujours.
+- `tests/carte-pisteurs.spec.ts`, test « vitesse sanctionnée en station seulement », étape 2 (l. 72-74). Deux
+  changements minimes, comme la fiche le demandait :
+  - l'immeuble testé est pris parmi les bâtiments de front de neige (`slowFronts()`), au lieu du premier `block`
+    venu, qui est un logement ;
+  - la boucle dure 4 s au lieu de 1 (80 tours de 6 pas de 1/120 s au lieu de 20). La sanction attend désormais 3 s
+    de grâce après l'entrée : à 1 s, l'étape échouerait pour cette seule raison.
+  Les étapes 1 et 3 ne changent pas.
+
+Résultats (rendu logiciel, `VDS_WORKERS=1`, build de `src/` actuel) :
+`npm run typecheck` : sans erreur. Chaque fichier a été lancé seul, sur le build de `src/` actuel :
+- `zone-lente.spec.ts` : `5 passed (2.3m)`
+- `hud.spec.ts` : `3 passed (2.5m)`, 24 états, 0 problème dans chacune des trois tailles
+- `carte-pisteurs.spec.ts` : `2 passed (30.6s)`
+- `patrol.spec.ts` : `1 passed (13.9s)`
+- `boot.spec.ts` : `2 passed (28.1s)`
+- `save.spec.ts` : `6 passed (1.3m)`
+- `robot.spec.ts` : `1 passed (12.7s)`
+- `perf.spec.ts` : `1 passed (5.4m)`
+- `economy.spec.ts` : `2 passed (33.8s)`
+- `nuit.spec.ts` : `1 passed (21.7s)`
+- `telephone.spec.ts` : `1 passed (22.8s)`
+- `mobile.spec.ts` : `1 passed (14.5s)`
+- `slalom.spec.ts` : `1 passed (7.4s)`
+
+Non lancés, laissés à la QA : `views.spec.ts` et le reste de la suite.
+
+Mesures relevées par `zone-lente.spec.ts` :
+- Mira au pilote standard : 3 infractions, en (588, −213), (549, −200) et (525, −192) ; aucune pour x > 640 ;
+  1 flocon au plus ; aucun pisteur parti ; un seul toast « Zone lente » ; une seule « Fin de zone lente ».
+- Mira au pilote respectueux : 0 infraction.
+- Plagne Centre à 41 km/h pendant 10 s : 3 infractions (à 3,0 s, 5,5 s et 8,0 s). Mont Saint-Sauveur au pilote :
+  7 infractions, 3 flocons, poursuite.
+- 14 pistes du critère 5 : 0 infraction chacune.
+- Annonce : 58 m avant la zone à 61 km/h ; 40 m à 30 km/h. Entrée et « trop vite » affichés au pas suivant
+  (moins de 0,02 s).
+- Délai de grâce : (a) 0 infraction ; (b) première infraction 3,0 s après l'entrée ; (c) infraction 1,8 s après la
+  nouvelle entrée, délai restant 0.
+- Téléphone : 98 bâtiments, 33 bâtiments de front de neige, 428 échantillons de piste en zone contre 447 sur
+  ordinateur ; aucun échantillon n'est en zone sur téléphone seulement.
+- `zone-lente.spec.ts` n'a pas été relancé sur l'ancien build. Son échec avant modification se déduit sans exécution :
+  `slowFronts`, `SLOW` et `#slow` n'existaient pas, et les mesures de la fiche donnaient des infractions à x > 640.
+
+**Limites connues**
+- Bord à 39 m au lieu de 35 m (voir plus haut).
+- La première infraction (0,5) n'affiche toujours rien : le toast vient à la 2ᵉ. La fiche ne demandait pas de changer
+  ce point ; la pastille « Ralentis ! » donne maintenant le retour.
+- Un saut de position (plus de 40 m en un pas) recharge le délai. Une téléportation d'un point en zone vers un autre
+  point en zone redonne donc 3 s de grâce : c'est voulu, la sortie d'un intérieur passe par là.
+- La légende du plan passe sur sa propre ligne en paysage tactile, pour ne pas élargir le plan : les boîtes du plan
+  doivent rester celles de game.html.
+- Les motifs « Trop vite dans la station » de `tests/patrol.spec.ts` et `tests/views.spec.ts` (appels directs
+  d'`infraction`) n'ont pas été modifiés.
+
+**Critères non couverts** : aucun critère n'est sans test. Deux réserves :
+- critère 4 : il n'est satisfait qu'avec le bord à 39 m (voir l'écart plus haut) ;
+- critère 13 : le coût des hachures est mesuré et noté, mais il n'a pas de seuil.
+
+### Corrections après revue n° 1
+
+Revue `studio/revues/S01-mira-zone-lente.md`, KO. Chaque point est traité ; le point 7 est conforme et n'a pas été
+modifié.
+
+1. **Bloquant, téléphones en paysage de 760 px de large ou moins** (`hud.css`) :
+   - le bloc S01 du portrait ne vaut plus que hors du paysage tactile :
+     `(max-width:760px) and (min-height:501px), (max-width:760px) and (pointer:fine), (max-width:760px) and (pointer:none)`.
+     C'est le complément exact de `(pointer:coarse) and (max-height:500px)` ;
+   - le bloc du paysage, placé en dernier, redonne aussi les `top` d'avant S01 (avec `--slowH` à 0 hors zone).
+     Mesure sur le build actuel, avec mission, chrono et vigilance affichés, hors zone : #vig, #chrono et #track sont à
+     10, 46 et 120 px en 667 × 375, 740 × 360 et 844 × 390. Ce sont les valeurs du build du commit 575b9d2. En
+     portrait 390 × 844 : 184, 224 et 290, inchangés ;
+   - **le placement en paysage a changé**. À 375 px de haut, la colonne de gauche est pleine : plaque, boutons, puis
+     joystick dès 171 px, ou 156 px à 360 px de haut. La pastille ne tient plus sous les boutons. Elle prend donc le
+     haut de la colonne du centre (y = 10), et la vigilance, le chrono et le suivi de mission descendent de 34 px quand
+     elle est visible. C'est un écart à la lettre de la fiche (« en haut à gauche ou juste dessous ») ; le directeur
+     peut le refuser. Sur ordinateur et en portrait, rien ne change ;
+   - `tests/hud.spec.ts` : taille 667 × 375 tactile ajoutée. game.html n'a pas de référence à cette taille, donc
+     seul le contrôle de chevauchement s'applique. Deux défauts y existaient **avant S01** : la mini-carte touche le
+     score de 4 px, et le bandeau de figure (44 % de la hauteur) descend sur le joystick. Je les ai mesurés sur le
+     build du commit 575b9d2 : mêmes boîtes, 26 problèmes de ces deux seuls types sur 21 états. Ils sont notés en
+     annotation (« défaut antérieur à S01 ») et ne bloquent pas ; tout autre chevauchement bloque. Je propose de les
+     mettre au backlog ;
+   - `tests/zone-lente.spec.ts` : la taille 667 × 375 est ajoutée au test 3 (lisibilité). Un nouveau test 6 vérifie
+     les `top` d'avant S01 hors zone, en 667 × 375, 740 × 360, 844 × 390 et 390 × 844, et l'absence de chevauchement
+     en zone.
+2. **Délai de grâce** (`patrol.ts`, `slowStep`) : passer par la motoneige ou une remontée ne remet plus la position à
+   zéro. Le temps hors de la zone se compte à la position du joueur, quel que soit son état. Seul un vrai saut de
+   position (plus de 40 m en un pas) ou la sortie d'un intérieur recharge le délai. Test 4 : le délai épuisé en zone
+   ne revient pas après une montée et une descente de la motoneige (délai 0, rechargement non disponible).
+3. **« Ralentis ! »** n'apparaît plus que dans les conditions de la sanction : `P.state === 'ski' && !P.air && vitesse > 9 m/s`.
+4. **Calcul par pas** : cos et sin sont calculés une fois par bâtiment, dans l'index. L'approche est sondée un pas sur
+   4 (1/30 s), et tout de suite après un saut de position. `slowView` compare une clé (état, distance arrondie à 10 m,
+   masquage) avant de construire le texte.
+5. **Tests** :
+   - la sortie d'un intérieur se fait par une porte à moins de 25 m d'un bâtiment de front de neige ; on vérifie
+     `inZone`, l'état et le délai plein, sans condition ;
+   - au critère 3a, `inAtStart` et `inside` sont vérifiés.
+6. **Commentaire de `slowDist`** corrigé : distance au plus proche bâtiment listé dans la case, `Infinity` si la case
+   est vide.
+
+Résultats après correction (build de `src/` actuel, `VDS_WORKERS=1`, port 4301) :
+- `zone-lente.spec.ts` : tests 1 à 5, `5 passed (2.6m)` ; test 6 (ajouté ensuite, sur le même `src/`) lancé seul,
+  `1 passed (45.4s)`
+- `hud.spec.ts` : `4 passed (3.2m)`, 0 problème bloquant dans chacune des quatre tailles
+- `carte-pisteurs.spec.ts` : `2 passed (28.1s)`
+- `patrol.spec.ts` : `1 passed (12.5s)`
+- `mobile.spec.ts` : `1 passed (15.1s)`
+
+Les autres tests du premier passage (save, robot, perf, economy, nuit, telephone, slalom, boot) n'ont pas été
+relancés. `npm run typecheck` : sans erreur.
 
 ## Décisions du directeur (validation, 2026-12-06)
 Fiche **validée**. Réponses aux questions ouvertes :
@@ -265,3 +458,13 @@ Fiche **validée**. Réponses aux questions ouvertes :
 6. Affichage « 30 km/h » avec sanction au-delà de 32 km/h : **conservé** (marge de tolérance volontaire).
 Hors périmètre aussi : le vouvoiement de `hud.ts:141` (« Vous traversez le village ») → entrée de backlog (P2),
 à ne pas corriger dans cette fiche.
+
+### Décision du directeur après réalisation (2026-12-06)
+Bord de zone à **39 m** (`SLOW_R = 39`) au lieu de 35 m : **accepté**. Il reste dans la tolérance de ± 5 m de la
+fiche, satisfait les critères 4 et 7, et garde en zone le point (633, −216) mesuré par le playtest.
+
+### Décisions du directeur après corrections n° 1 (2026-12-06)
+- Pastille en haut de la colonne centrale (y = 10) sur tous les téléphones en paysage : **acceptée**. La colonne de
+  gauche est pleine à 360–375 px de haut ; l'emplacement reste hors du rectangle central (critère 12).
+- Chevauchements à 667 × 375 antérieurs à S01 (mini-carte contre score, bandeau de figure sur le joystick) : annotés
+  dans `hud.spec.ts` pour cette taille seulement ; **mis au backlog (B27)**, à corriger dans une fiche à part.

@@ -19,6 +19,19 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S01-mira-zone-lente · 2026-12-06 · commit (ce commit)
+- **Backlog** : B15
+- **Fait** : zone lente limitée aux fronts de neige (rayon 39 m, index de cellules de 40 m), annonce avant l'entrée
+  (pastille « Zone lente » avec distance, alerte « Ralentis ! » au-delà de la limite, hachures sur le plan), délai de
+  grâce de 3 s rechargé après 5 s hors zone, un saut de plus de 40 m ou une sortie d'intérieur ; motif d'amende « Trop
+  vite en zone lente ». Mira au pilote standard : 3 infractions au lieu de 11, niveau 1, aucune amende.
+- **Contrôle** : revue n° 1 KO (HUD des téléphones de 760 px ou moins en paysage) → revue n° 2 OK avec remarques ·
+  QA n° 2 OK (critères 15/15 ; zone-lente, hud, carte-pisteurs, patrol, mobile, boot, save, robot, slalom, telephone,
+  economy, nuit, interieurs, photo, sorties, lampadaires, perf 612/365 appels inchangés)
+- **Allers-retours** : 1
+- **Reste / limites** : remarques de revue → B27 (aggravation possible à 667 × 375) et B28 ; échec `views` téléphone
+  antérieur → B29 ; banderoles 3D → B24 ; pisteur parti d'une gare devant le joueur → B23.
+
 ### Playtest · 2026-11-30 · commit 1047a0d
 - **Objet** : vérification de B01 (corrections T16c) et B08, revue de B02 à B07, premières minutes.
 - **Résultat** : B01 confirmé (aucune infraction sur 6 des 8 descentes du 29/11, contre 9 à 13 ; fuite à ski possible,
@@ -26,4 +39,3 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
   B02, B03, B04, B05 et B07 toujours présents. 7 nouvelles entrées : B15 à B21.
 - **Limites** : missions, nuit et remontées non rejouées ; rendu logiciel.
 
-Aucun cycle de réalisation livré pour l'instant.

@@ -5,7 +5,8 @@
    jamais concernés) :
    - collision avec un skieur (+1,6) ;
    - passage à moins de 3 m d'un skieur au-delà de 50 km/h (+0,6) ;
-   - plus de 32 km/h dans une station (front de neige, rues) (+0,5 toutes les 2,5 s) ;
+   - plus de 32 km/h en zone lente (+0,5 toutes les 2,5 s, après 3 s de grâce à l'entrée) : à moins de 35 m d'un
+     bâtiment de front de neige (commerce, terrasse ou gare, à moins de 350 m du nom d'un village ; S01) ;
    - motoneige à plus de 30 km/h à moins de 15 m d'un skieur (+0,5 toutes les 2,5 s).
    La vigilance va de 0 à 5 flocons. Sans poursuite, elle retombe doucement ; pendant une poursuite, seulement si les
    pisteurs ne t'ont pas approché depuis 2 minutes ; caché en forêt, vite (les bois d'OSM sont des trous dans la navmesh :
@@ -29,9 +30,10 @@ import { PEOPLE } from './people';
 import { LIFTS, isClear, zoneAt } from './pistes';
 import { scene } from './render';
 import { P } from './player';
-import { H, HALF, TC, obstacles, trees } from './terrain';
+import { H, HALF, TC, WORLD, obstacles, trees } from './terrain';
 import { coverAt } from './vegetation';
 import { BUILDINGS } from './assembly';
+import { villageLabels } from './buildings';
 
 export const PATROL_N = 3;
 export const VIG = { heat: 0, level: 0, why: '', cd: { near: 0, speed: 0, sled: 0 }, caught: 0, fines: 0, lastFine: 0, lostT: 0 };
@@ -144,35 +146,151 @@ function setLevel() {
 }
 
 /* ---- boucle (horloge du jeu) ---- */
-/* T16c : « dans une station » = à moins de 35 m d'un bâtiment (fronts de neige, rues, abords des immeubles et des
-   chalets). Grille de 20 m calculée à la première demande. Avant, le test était zoneAt(x, z) >= 0, l'index de la piste
-   sous le joueur : la règle s'appliquait sur toutes les pistes du domaine. */
-const ST_C = 20, ST_R = 35; let ST_GRID: Set<string> | null = null;
-export function inStation(x, z) {
-  if (!ST_GRID) {
-    ST_GRID = new Set();
-    for (const b of BUILDINGS) {
-      if (b.bridge || (b.pal && b.pal.bridge)) continue;
-      const R = Math.hypot(b.w, b.d) / 2 + ST_R, c = Math.cos(b.rot), s = Math.sin(b.rot);
-      for (let gx = Math.floor((b.x - R) / ST_C); gx <= Math.floor((b.x + R) / ST_C); gx++) for (let gz = Math.floor((b.z - R) / ST_C); gz <= Math.floor((b.z + R) / ST_C); gz++) {
-        const px = (gx + 0.5) * ST_C - b.x, pz = (gz + 0.5) * ST_C - b.z, u = Math.abs(px * c - pz * s) - b.w / 2, v = Math.abs(px * s + pz * c) - b.d / 2;
-        if (Math.hypot(Math.max(0, u), Math.max(0, v)) < ST_R) ST_GRID.add(gx + ',' + gz);
-      }
+/* S01 : zone lente. Une zone lente est un front de neige de village : à moins de 35 m annoncés (distance exacte au
+   rectangle du bâtiment, bord effectif à 39 m : voir SLOW_R) d'un bâtiment « de front de neige », c'est-à-dire qui porte un commerce, une terrasse ou une gare ET dont le
+   centre est à moins de 350 m du nom d'un village. Les logements (résidences, chalets, immeubles sans commerce) ne
+   comptent plus, ni les commerces isolés (restaurant d'altitude). Index : seaux de 40 m qui listent les bâtiments
+   proches, calculés à la première demande ; une requête lit un seau (quelques bâtiments) et calcule la distance exacte.
+   (T16c : avant, tout bâtiment comptait, testé sur une grille de 20 m, d'où un rayon réel de 21 à 49 m.) */
+/* Rayon : 35 m annoncés, précision de ± 5 m admise par la fiche ; le bord effectif est à 39 m, pour que le point du
+   rapport (633, −216), à 38 m du mur de la gare du téléski des Aollets, reste en zone (critère 4) et qu'un point à 40 m
+   n'y soit pas (critère 7). */
+export const SLOW_R = 39, SLOW_VR = 350, SLOW_KMH = 30, SLOW_GRACE = 3, SLOW_RECHARGE = 5;
+const SB_C = 40; let SLOW_B: Map<number, any[]> | null = null, SLOW_F: any[] | null = null;
+const sbKey = (gx, gz) => (gx + 512) * 1024 + gz + 512;
+/** Bâtiments de front de neige (commerce, terrasse ou gare, à moins de 350 m du nom d'un village ; ponts exclus). */
+export function slowFronts() {
+  if (SLOW_F) return SLOW_F;
+  SLOW_F = []; SLOW_B = new Map();
+  for (const b of BUILDINGS) {
+    if (b.bridge || (b.pal && b.pal.bridge)) continue;
+    if (!((b.shopList && b.shopList.length) || b.terrace || b.station)) continue;
+    if (!villageLabels.some((v) => Math.hypot(v.x - b.x, v.z - b.z) < SLOW_VR)) continue;
+    SLOW_F.push(b);
+    const R = Math.hypot(b.w, b.d) / 2 + SLOW_R, e = { x: b.x, z: b.z, c: Math.cos(b.rot), s: Math.sin(b.rot), hw: b.w / 2, hd: b.d / 2 };   // cos et sin calculés une fois
+    for (let gx = Math.floor((b.x - R) / SB_C); gx <= Math.floor((b.x + R) / SB_C); gx++) for (let gz = Math.floor((b.z - R) / SB_C); gz <= Math.floor((b.z + R) / SB_C); gz++) {
+      const k = sbKey(gx, gz); let l = SLOW_B.get(k); if (!l) SLOW_B.set(k, (l = [])); l.push(e);
     }
   }
-  return ST_GRID.has(Math.floor(x / ST_C) + ',' + Math.floor(z / ST_C));
+  return SLOW_F;
+}
+/** Distance (m) au mur du plus proche bâtiment de front de neige listé dans la case de 40 m du point ; Infinity si la
+ *  case n'en liste aucun (une distance finie peut donc dépasser SLOW_R). */
+export function slowDist(x, z) {
+  if (!SLOW_B) slowFronts();
+  const l = SLOW_B.get(sbKey(Math.floor(x / SB_C), Math.floor(z / SB_C))); if (!l) return Infinity;
+  let best = Infinity;
+  for (const b of l) {
+    const px = x - b.x, pz = z - b.z;
+    const u = Math.abs(px * b.c - pz * b.s) - b.hw, v = Math.abs(px * b.s + pz * b.c) - b.hd;
+    const d = Math.hypot(Math.max(0, u), Math.max(0, v)); if (d < best) best = d;
+  }
+  return best;
+}
+export const inSlowZone = (x, z) => slowDist(x, z) < SLOW_R;
+/** Nom historique (T16c), gardé pour les tests et les outils : « en station » = en zone lente. */
+export const inStation = inSlowZone;
+
+/* Signal au joueur et délai de grâce. État calculé à chaque pas de simulation (partie commencée) :
+   - entrée dans la zone : sanction de vitesse suspendue 3 s ; ce délai ne se recharge qu'après 5 s hors de la zone
+     (ou après un saut de position : téléportation, sortie d'un intérieur). Monter sur la motoneige ou une remontée ne
+     le recharge pas : ces 5 s se comptent à la position du joueur, quel que soit son état ;
+   - pastille #slow : approche (trajectoire prévue, le long de la vitesse, jusqu'à max(40 m, 3,5 s) plafonné à 90 m),
+     dans la zone, trop vite (exacte condition de la sanction : à ski, au sol, > 32,4 km/h), puis « Fin de zone lente » après 1 s
+     hors de la zone, pendant 2 s. Rien en remontée, en motoneige, à l'intérieur ni en mode photo. */
+export const SLOW = { inZone: false, grace: 0, graceOK: true, outT: 99, wasIn: false, exitT: 0, view: '', text: '', approachD: 0, toastDone: false, fresh: false, lx: null as null | number, lz: null as null | number, t: 0, entries: 0, exits: 0, hits: [] as any[], hatchMs: 0, hidden: false, key: '', apN: 0 };
+/** Remet l'état à zéro (tests) ; le toast de première entrée n'est montré qu'une fois par session. */
+export function slowReset(keepToast = true) { Object.assign(SLOW, { t: 0, apN: 0, inZone: false, grace: 0, graceOK: true, outT: 99, wasIn: false, exitT: 0, approachD: 0, fresh: false, lx: null, lz: null, entries: 0, exits: 0, hits: [] }); if (!keepToast) SLOW.toastDone = false; slowView(''); }
+function slowStep(dt) {
+  const S = SLOW; S.t += dt;
+  const active = P.state === 'ski' || P.state === 'air' || P.state === 'crash' || P.state === 'rail';
+  S.grace = Math.max(0, S.grace - dt);
+  const x = P.pos.x, z = P.pos.z, fresh = S.fresh || S.lx === null || Math.hypot(x - S.lx, z - S.lz) > 40;
+  S.fresh = false; S.lx = x; S.lz = z;
+  if (fresh) { S.graceOK = true; S.wasIn = false; S.exitT = 0; }
+  const inz = inSlowZone(x, z);
+  if (!active) {   // remontée, motoneige : pas de signal ; le temps hors de la zone se compte à la position
+    S.inZone = false; S.wasIn = false;
+    if (inz) S.outT = 0; else { S.outT += dt; if (S.outT >= SLOW_RECHARGE) S.graceOK = true; }
+    slowView(''); return;
+  }
+  if (inz && (!S.inZone || fresh)) {   // entrée
+    if (S.graceOK) { S.grace = SLOW_GRACE; S.graceOK = false; }
+    S.entries++; S.wasIn = true; S.exitT = 0;
+    if (!S.toastDone) { S.toastDone = true; toast('Zone lente', 'Près des commerces et des terrasses : ' + SLOW_KMH + ' km/h. Au-delà, les pisteurs te repèrent.', 'slow'); }
+  }
+  S.inZone = inz;
+  if (inz) S.outT = 0; else { S.outT += dt; if (S.outT >= SLOW_RECHARGE) S.graceOK = true; }
+  // approche : points le long de la vitesse actuelle
+  const vx = P.vel.x, vz = P.vel.z, hs = Math.hypot(vx, vz);
+  let ap = S.approachD;
+  if (inz || hs <= 1.5) ap = 0;
+  else if (fresh || ++S.apN >= 4) {   // sondée un pas sur 4 (1/30 s), et tout de suite après un saut de position
+    S.apN = 0; ap = 0;
+    const L = Math.min(90, Math.max(40, 3.5 * hs));
+    for (let d = 2; d <= L; d += 2) if (inSlowZone(x + vx / hs * d, z + vz / hs * d)) { ap = d; break; }
+  }
+  S.approachD = ap;
+  const fast = P.state === 'ski' && !P.air && P.vel.length() > 9;   // exacte condition de la sanction
+  let v = '';
+  if (inz || (S.wasIn && S.outT < 1)) v = fast ? 'fast' : 'in';
+  else if (ap) v = 'approach';
+  else if (S.wasIn && S.outT < 3) { v = 'exit'; if (S.exitT === 0) S.exits++; S.exitT += dt; }
+  else { S.wasIn = false; S.exitT = 0; }
+  slowView(v, ap);
+}
+const SLOW_TXT = { approach: (d) => 'Zone lente dans ' + Math.max(10, Math.round(d / 10) * 10) + ' m · ' + SLOW_KMH + ' km/h', in: () => 'Zone lente · ' + SLOW_KMH + ' km/h', fast: () => 'Zone lente · Ralentis !', exit: () => 'Fin de zone lente' };
+/** Affiche l'état de la pastille #slow (ne touche au DOM que s'il change). */
+export function slowView(v, d = 0) {
+  const S = SLOW, key = (v || '') + (v === 'approach' ? Math.max(1, Math.round(d / 10)) : '') + (S.hidden ? '/h' : '');
+  if (key === S.key) return;   // le texte n'est reconstruit que s'il change
+  const txt = v && !S.hidden ? SLOW_TXT[v](d) : '';
+  S.key = key; S.view = v || ''; S.text = txt;
+  const el = $('slow'); if (!el) return;
+  const on = !!txt;
+  if (el.hidden === on) { el.hidden = !on; document.body.classList.toggle('slow-on', on); }
+  if (!on) return;
+  el.className = 'panel ' + S.view; $('slowI').textContent = S.view === 'fast' ? '⚠' : S.view === 'exit' ? '✓' : SLOW_KMH; $('slowT').textContent = txt;
+}
+/** Masquée à l'intérieur et en mode photo (la simulation est arrêtée) ; à la sortie d'un intérieur, l'état repart de
+ *  zéro : « dans la zone » directement, sans approche, avec un délai de grâce plein. */
+export function slowHud(off) {
+  if (off) { SLOW.fresh = true; if (!SLOW.hidden) { SLOW.hidden = true; slowView(''); } }
+  else if (SLOW.hidden) SLOW.hidden = false;
+}
+/** Hachures des zones lentes dans l'image de la carte (S × S pixels pour tout le domaine), une fois au chargement. */
+export function slowHatch(g, S) {
+  slowFronts();
+  const k = S / WORLD, img = g.getImageData(0, 0, S, S), D = img.data, mask = new Uint8Array(S * S);
+  let n = 0;
+  for (const key of SLOW_B.keys()) {
+    const gx = Math.floor(key / 1024) - 512, gz = (key % 1024) - 512;
+    const x0 = Math.max(0, Math.floor((gx * SB_C + HALF) * k)), x1 = Math.min(S - 1, Math.ceil(((gx + 1) * SB_C + HALF) * k));
+    const y0 = Math.max(0, Math.floor((gz * SB_C + HALF) * k)), y1 = Math.min(S - 1, Math.ceil(((gz + 1) * SB_C + HALF) * k));
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) if (!mask[py * S + px] && inSlowZone((px + 0.5) / k - HALF, (py + 0.5) / k - HALF)) { mask[py * S + px] = 1; n++; }
+  }
+  for (let py = 1; py < S - 1; py++) for (let px = 1; px < S - 1; px++) {
+    const q = py * S + px; if (!mask[q]) continue;
+    const edge = !mask[q - 1] || !mask[q + 1] || !mask[q - S] || !mask[q + S], stripe = (px + py) % 6 < 2;
+    const a = edge ? 0.9 : stripe ? 0.8 : 0.18, i = q * 4;   // bordure, hachures obliques, léger fond ambre
+    D[i] = D[i] * (1 - a) + 200 * a; D[i + 1] = D[i + 1] * (1 - a) + 70 * a; D[i + 2] = D[i + 2] * (1 - a) + 20 * a;
+  }
+  g.putImageData(img, 0, 0);
+  return n;
 }
 export const SEE_R = 160;   // à découvert et plus près, un pisteur te voit
 
 const _near = (x, z, r) => { for (const n of npcs) if (n.mode === 'ski' && n.show === 'ski' && Math.abs(n.x - x) < r && Math.abs(n.z - z) < r && Math.hypot(n.x - x, n.z - z) < r) return n; return null; };
 
 export function patrolStep(dt) {
-  if (!running || PATROL.frozen) return;
+  if (!running) return;
+  slowStep(dt);   // S01 : zone lente (signal, délai de grâce)
+  if (PATROL.frozen) return;
   const sp = P.vel.length(), cd = VIG.cd;
   for (const k in cd) cd[k] = Math.max(0, cd[k] - dt);
   if (P.state === 'ski' && !P.air) {
     if (sp > 14 && cd.near <= 0 && _near(P.pos.x, P.pos.z, 3)) { infraction(0.6, 'Passage trop près d\'un skieur, trop vite'); cd.near = 4; }
-    if (sp > 9 && cd.speed <= 0 && inStation(P.pos.x, P.pos.z)) { infraction(0.5, 'Trop vite dans la station'); cd.speed = 2.5; }   // T16c : zoneAt (piste sous le joueur) valait sur toutes les pistes
+    if (sp > 9 && cd.speed <= 0 && SLOW.inZone && SLOW.grace <= 0) { infraction(0.5, 'Trop vite en zone lente'); cd.speed = 2.5; SLOW.hits.push({ t: SLOW.t, x: Math.round(P.pos.x), z: Math.round(P.pos.z) }); }   // S01 : fronts de neige seulement, après le délai de grâce
   }
   if (P.state === 'sled' && sp > 8.3 && cd.sled <= 0 && _near(P.pos.x, P.pos.z, 15)) { infraction(0.5, 'Motoneige trop près des skieurs'); cd.sled = 2.5; }
   // la vigilance retombe : vite caché en forêt ; à découvert, seulement sans poursuite, ou si les pisteurs ne t'ont pas
@@ -250,7 +368,7 @@ export function caught(a) {
   const p = PATROL.hutAt || PATROL.post;
   const x = p.x + 3, z = p.z + 3;
   P.tunnel = null; P.pos.set(x, H(x, z), z); P.vel.set(0, 0, 0); P.state = 'ski'; P.air = null; P.lift = null; P.rail = null; __set_camSnap(true);
-  PISTEUR.idle = 'Contrôle du service des pistes : ' + VIG.why.toLowerCase() + '. Amende de ' + fine + ' €' + (paid < fine ? ' (tu n\'avais que ' + paid + ' €, on en reste là)' : '') + '. On te ramène au poste de secours pour un rappel des règles : vitesse maîtrisée, distance avec les autres skieurs, prudence en station.';
+  PISTEUR.idle = 'Contrôle du service des pistes : ' + VIG.why.toLowerCase() + '. Amende de ' + fine + ' €' + (paid < fine ? ' (tu n\'avais que ' + paid + ' €, on en reste là)' : '') + '. On te ramène au poste de secours pour un rappel des règles : vitesse maîtrisée, distance avec les autres skieurs, 30 km/h en zone lente.';
   openDialog(PISTEUR);
   toast('Amende des pisteurs : −' + paid + ' €', 'Retour au poste de secours', 'vig');
 }
