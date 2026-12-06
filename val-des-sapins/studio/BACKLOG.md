@@ -30,3 +30,7 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B19 | P2 | Entrer dans un bâtiment pendant une poursuite : aucun message (pause, pas refuge) | P4 | playtest 30/11 §9 (et 29/11 §10) | à faire |
 | B20 | P2 | S'arrêter juste hors du cercle ne suffit pas (rattrapé en 19 s à 175 m), alors que le toast laisse croire le contraire | P4 | playtest 30/11 §10 | à faire |
 | B21 | P2 | Équilibrage : 2,5 s en forêt suffisent à arrêter une poursuite à 2 flocons (trop facile) | P1 | playtest 30/11 §11 | à faire |
+| B22 | P1 | Sortie de bâtiment : caméra dans le bâtiment pour 233 portes sur 268 (téléphone), skieur invisible | P4, P5 | fiche S02 | à faire |
+| B23 | P2 | Pisteur qui part d'une gare devant le joueur (`dispatch`, gare à 91 m) : rattrapage quasi immédiat | P1 | fiche S01 | à faire |
+| B24 | P3 | Banderoles 3D « Zone lente » à l'entrée des fronts de neige | P2, P4 | fiche S01 | à faire |
+| B25 | P2 | Vouvoiements dans le HUD, contraires au ton (« Vous traversez le village », `hud.ts:141` ; « Choisissez votre piste » au départ) | Ton | fiches S01, S02 | à faire |
