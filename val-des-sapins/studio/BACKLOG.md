@@ -34,3 +34,4 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B23 | P2 | Pisteur qui part d'une gare devant le joueur (`dispatch`, gare à 91 m) : rattrapage quasi immédiat | P1 | fiche S01 | à faire |
 | B24 | P3 | Banderoles 3D « Zone lente » à l'entrée des fronts de neige | P2, P4 | fiche S01 | à faire |
 | B25 | P2 | Vouvoiements dans le HUD, contraires au ton (« Vous traversez le village », `hud.ts:141` ; « Choisissez votre piste » au départ) | Ton | fiches S01, S02 | à faire |
+| B26 | P3 | Recalibrer les temps de référence et le fantôme de Bastien (environ 1 s plus cléments depuis le chrono à la ligne, S02), seulement si un playtest trouve les médailles trop faciles | P3 | fiche S02 | à faire |
