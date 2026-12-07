@@ -1,7 +1,7 @@
 # S03-ligne-armee : la ligne DÉPART reste armée après le franchissement
 
 - **Backlog** : B30 · **Pilier** : P3 (toujours une raison de rejouer), P4 (compris sans manuel) · **Taille** : M
-- **Statut** : validé
+- **Statut** : livré (revue OK avec remarques, QA OK)
 
 ## Problème joueur
 Le joueur qui s'arrête devant la banderole DÉPART puis repart, qui la passe en sautant, ou qui la passe juste après
@@ -268,4 +268,110 @@ chrono en cours est annulé.
 5. Filtre de téléportation mesuré dans le plan (partie de B31) : accepté dans le périmètre.
 
 ## Réalisation
-_(rempli par le développeur : fichiers modifiés, choix, tests ajoutés et résultats, limites.)_
+
+### Fichiers modifiés
+- `web/src/game/chronos.ts` : `chronoStep` réécrit autour d'une ligne armée (`ARMED`, une seule à la fois) et de la
+  position du pas précédent (`LAST`) ; nouvelles fonctions exportées `chronoDisarm()` et `chronoArmed()` ;
+  `chronoCool` supprimé (variable, décompte, affectations dans `chronoAbort`, `chronoFinish` et `__init_6379`).
+- `web/src/game/interiors.ts` : `enterDoor` appelle `chronoDisarm()` (import de `./chronos`).
+- `web/src/game/boot.ts` : accesseur de test `__ski.chronoArmed()` → `{ piste, s, w }` ou `null`.
+- `web/tests/ligne-armee.spec.ts` : nouveau (3 tests).
+
+### Choix techniques
+- **Ordre d'un pas** (`chronoStep`) : 1) déplacement dans le plan depuis le pas précédent (> 3 m = téléportation) ;
+  2) désarmement de la ligne armée si téléportation, état `lift`/`sled`, `s < 0`, `s > 12` ou `|w| > hw` ; 3) recherche
+  d'un franchissement (s de < 0 à ≥ 0, `|w| ≤ hw`, vitesse horizontale non nulle à 45° au plus de `u`, ni chrono en
+  cours, ni téléportation, ni `lift`/`sled`) : il arme la ligne ; 4) sans chrono, lancement si une ligne est armée, état
+  `ski` ou `air`, `P.vel.length() ≥ 2,5` et vitesse à 45° au plus de `u`. Le lancement désarme. Un skieur lancé arme
+  et lance au même pas : le cas courant est inchangé.
+- **Plusieurs franchissements au même pas** (lignes voisines) : le premier dans l'ordre de `chronoPistes()` est
+  retenu, comme en S02. Un franchissement à un pas ultérieur remplace l'armement (règle 1).
+- **Filtre des téléportations dans le plan** : remplace `s − s0 > 3` (décision 5). `LINE_S` garde la dernière `s` de
+  chaque ligne ; au rechargement, rien n'est armé.
+- **Bâtiment** : `enterDoor` désarme explicitement (pendant l'intérieur, `stepSim` n'est pas appelé). L'import
+  `interiors → chronos` ne change pas l'ordre d'évaluation des modules : `interiors` atteint déjà `chronos` par
+  `./player` (→ `./progression` → `./chronos`), importé avant.
+- **Temps** : `chrono.t = 0`, `idx = k0`, `it[k0] = 0` au lancement, comme avant (règle 4) ; toast et son inchangés.
+- Aucun tirage aléatoire, aucun objet de scène, aucune donnée sauvegardée ajoutés.
+
+### Tests ajoutés et résultats (`tests/ligne-armee.spec.ts`, ordinateur 1000 × 560)
+Ligne de résultat : `3 passed (48.0s)`.
+
+| Critère | Preuve |
+|---|---|
+| 1 | 10 pistes : franchissement entre 2,4 et 5,7 km/h (exigé < 9), lancement entre 0,6 et 3,1 s, `s` de 0,46 à 3,18 m, `w` < 0,06 m, `chrono.t` = 0, toast « Départ · <piste> » |
+| 2 | 10 pistes : 3 s d'arrêt entre `s` = 0,50 et 0,55 m, `chronoArmed()` = la piste à chaque pas, aucun chrono ; reprise : lancement en 0,57 à 2,85 s, `s` ≤ 3,5 m, `t` = 0, toast |
+| 3 | Java, Stade de slalom, Snowpark : vrai saut (touche relâchée à 1,2 m de la ligne, élan de 5 m/s imposé), état `air` au franchissement à 19,6 à 20,5 km/h, chrono lancé à ce pas, `s` ≤ 0,025 m, `t` = 0 |
+| 4 | Java et Stade, arrivée (`chronoFinish`) et « Sortie de piste » : franchissement 0,43 s après l'événement, chrono au pas du franchissement, `s` ≤ 0,07 m |
+| 5 | 10 pistes : (a) côté, des deux côtés, (b) aval, (c) amont, (d) téléportation à (+5, +5), (f) remontée ; désarmement au pas même de l'événement (décalage 0), puis aucun chrono en 3 s à 15 km/h ; en (c) réarmement et lancement sur la ligne (`s` ≤ 0,5 m exigé, 0,02 m au plus sur les pistes consignées). (e) bâtiment, sur Java : `null` dès `enterDoor`, puis après `exitInterior` et au retour au même endroit de la bande |
+| 6 | 40 cas : 20 du critère 10 de S02 (`w` = 0 au départ, franchissement à `|w|` = 8,7 m, entre les poteaux) et 20 avec franchissement au milieu de la ligne ; `chronoArmed()` toujours `null`, aucun chrono ; cas « milieu » : 2,6 s en axe dans la bande |
+| 7 | 10 pistes × 2 côtés : armée, arrêt à `s` = 1,00 m, départ à 70° jusqu'à `|w|` = 10,5 m : aucun chrono |
+| 8, 9 | `tests/camera-depart.spec.ts` inchangé : `5 passed (7.6m)` |
+| 10 | Java depuis l'arrêt : franchissement à 4,3 km/h, lancement à `s` = 1,02 m, arrivée en 50,6 s (or) ; fantôme `ghostStart` = 9, `ghostFor(Java)` le renvoie ; à la descente suivante (depuis S[1]), `chrono.ghost.t` = 50,6, celui du départ arrêté |
+| 11 | `valdessapins.ghosts` : Java a les clés `n, t, f, it`, `it[9]` = 0 ; `RIDER.runs.Java` : `best, medal` ; clés de `valdessapins.rider` inchangées ; critère 17 de S02 dans `camera-depart.spec.ts` (vert) ; `save.spec.ts` vert |
+| 12, 13 | Mesures ci-dessous |
+
+**Échec avant la modification** (build du commit de base, même test copié dans une sonde temporaire, depuis
+supprimée, avec `chronoArmed` remplacé par `() => null`) : critère 1, aucun chrono (Gavotte en premier) ; critère 3,
+franchissement en l'air sans chrono sur les 3 pistes ; critère 4, aucun chrono après une arrivée (délai) ; critère 5,
+pas d'armement ; critère 12, pas de lancement depuis l'arrêt. Les critères 6 et 7 passent avant comme après (ils
+vérifient une absence de chrono).
+
+**Non-régression** (serveur `vite preview` sur 4301, `VDS_WORKERS=1`) :
+- `npm run typecheck` : vert.
+- `camera-depart.spec.ts` : `5 passed (7.6m)`, sans modification du fichier.
+- `boot.spec.ts`, `slalom.spec.ts`, `save.spec.ts` : `9 passed (2.5m)`.
+- `hud.spec.ts`, `interieurs.spec.ts`, `patrol.spec.ts` : `6 passed (6.9m)`.
+- `sorties.spec.ts` : `1 passed (3.2m)`.
+- `robot.spec.ts` : `1 passed (11.9s)` ; web 113/115 pistes, 17 chutes, 18/18 remontées.
+- Appels de dessin : aucun objet ajouté ; la mesure au départ de `camera-depart.spec.ts` reste sous les plafonds.
+- `views` et `perf` non lancés (consigne ; aucun objet de rendu touché).
+
+### Mesures consignées
+**Critère 12, lignes** (pente au droit de la ligne entre `s` = −2 et +2 m ; distance de lancement = `s` au lancement
++ 0,3 m, depuis l'arrêt à `s` = −0,3 m) :
+
+| Piste | Pente | Sans commande | Avec « avancer » |
+|---|---|---|---|
+| Gavotte | 2,6 % | ne part pas | 1,43 m |
+| Mont Saint-Sauveur | 17,6 % | 1,88 m | 0,92 m |
+| Puy du Fou | −1,2 % | ne part pas | 1,80 m |
+| Stade de slalom | 17,7 % | 1,84 m | 0,76 m |
+| Grande Pente | 0,8 % | ne part pas | 1,52 m |
+| Java | 3,5 % | ne part pas | 1,32 m |
+| Émile Allais | −2,4 % | ne part pas | 1,59 m |
+| Crête-Côte | −4,4 % | ne part pas | 3,48 m |
+| Snowpark | 12,8 % | 2,36 m | 0,88 m |
+| École Aime 2000 | 12,3 % | 3,41 m | 0,94 m |
+
+Six lignes sur dix sont sur un replat (−4,4 % à 3,5 %) : sans commande, le skieur arrêté ne bouge pas et n'arme rien ;
+avec « avancer », il part toujours dans la bande (3,5 m au plus, Crête-Côte, en contre-pente). Les chiffres du tableau
+« Pente » de la fiche (20 %, 10 %, 7 %) ne s'appliquent qu'à 4 lignes.
+
+**Critère 12, arrivées** (distance dans le plan entre `S[n−4]` et le segment entre poteaux de la ligne DÉPART la plus
+proche d'une autre piste) : la plus courte est Snowpark → ligne de Crête-Côte, 110,8 m ; puis Émile Allais → Crête-Côte
+303 m ; toutes les autres sont au-delà de 400 m. **Aucune arrivée à moins de 30 m (ni de 12 m) d'une ligne DÉPART** :
+pas d'enchaînement de chronos possible par la suppression du délai.
+
+**Critère 13 (B26), Java, pilote** : départ arrêté à `s` = −0,3 m avec « avancer » : 50,6 s (lancé à `s` = 1,02 m,
+1,03 s après la pose) ; départ depuis `S[1]`, lancé à 23,4 km/h sur la ligne : 50,39 s. **Écart : +0,21 s** pour le
+départ arrêté (référence or : 61 s).
+
+### Limites connues, écarts
+- **Critère 4, « Sortie de piste »** : l'annulation est provoquée par `chronoAbort('Sortie de piste')`, la fonction que
+  le jeu appelle après 6 s hors piste, sans jouer ces 6 s. L'arrivée est provoquée en plaçant `chrono.idx` sur `S[n−4]`
+  (la vraie `chronoFinish` s'exécute au pas suivant). Pour garder le chrono en cours, le skieur revient de 5 m en
+  amont (sous le seuil de 40 m de l'événement « téléportation », qui annulerait le chrono).
+- **Critère 5 (f)** : l'embarquement réel téléporte le skieur à la gare (désarmement par la téléportation, pas par
+  l'état). Le test force donc l'état `lift` pendant un pas, sans déplacement (`liftSkip` > 0), puis remet le skieur à ski
+  au même endroit : c'est bien l'état `lift` qui désarme.
+- **Critère 6** : 15 km/h en axe pendant 3 s font 12,5 m, plus que la bande (12 m) : le skieur reste 2,6 s dans la bande
+  dans le cas « milieu ». Dans le cas S02 (`w` = 0 au départ), le franchissement se fait à `|w|` = 8,7 m (entre les
+  poteaux, `hw` = 10 m sur les 10 pistes) et le skieur sort sur le côté pendant les 0,5 s à 60° : c'est pourquoi le test
+  ajoute le cas « milieu ».
+- **Critère 8** : vérifié sur ordinateur seulement (le test de S02 fait de même) ; le critère 9 l'est sur les deux
+  formats par `camera-depart.spec.ts`.
+- Les tests de `ligne-armee.spec.ts` tournent sur ordinateur (1000 × 560) : la règle ne dépend pas du format, ni de
+  l'heure.
+- `camera-depart.spec.ts` n'a pas été modifié ; aucun de ses cas n'a changé de résultat. Ses attentes de 800 pas
+  « délai entre deux chronos écoulé » sont devenues inutiles, mais restent sans effet.

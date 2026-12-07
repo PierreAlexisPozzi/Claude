@@ -19,6 +19,17 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S03-ligne-armee · 2026-12-07 · commit (ce commit)
+- **Backlog** : B30
+- **Fait** : franchir la ligne DÉPART l'arme à toute vitesse ; le chrono part dans une bande de 12 m en aval dès
+  9 km/h (à ski ou en l'air), temps compté depuis le lancement ; désarmement en amont, hors bande, sur le côté, par
+  téléportation (> 3 m dans le plan), remontée, motoneige ou entrée dans un bâtiment ; délai de 6 s supprimé.
+- **Contrôle** : revue OK avec remarques · QA OK (ligne-armee 3/3, sonde indépendante joueur Q1–Q5, camera-depart,
+  boot, hud, save, slalom, robot, economy, mobile, telephone, sorties, interieurs, zone-lente, patrol)
+- **Allers-retours** : 0
+- **Reste / limites** : traversée vers la Grande Pente qui lance le chrono de Java → B32 (P1) ; faux départ → B33 ;
+  allocations et tests → B34 ; 6 lignes sur replat (départ arrêté : il faut « avancer ») ; pas de message « prêt ».
+
 ### S02-camera-depart · 2026-12-06 · commit (ce commit)
 - **Backlog** : B16
 - **Fait** : départ au point d'arrivée du Télésiège Bécoin, tourné vers la pente (caméra hors de la gare sur téléphone) ;

@@ -16,7 +16,7 @@ import { SMALL_LAYER, scene } from './render';
 import { H } from './terrain';
 import { PLAGNE } from './world-data';
 
-export let chrono, chronoCool, G_KEY, GHOST_DT, GHOSTS, BUILTIN_GHOSTS, ghostMesh, splitT, SLALOM;
+export let chrono, G_KEY, GHOST_DT, GHOSTS, BUILTIN_GHOSTS, ghostMesh, splitT, SLALOM;
 
 export function __set_splitT(v) { return (splitT = v); }
 
@@ -31,24 +31,43 @@ export function startLine(p) {
 // dernière distance signée à chaque ligne de départ (mise à jour à chaque pas, chrono lancé ou non)
 const LINE_S = new Map();
 const COS45 = Math.SQRT1_2;
+/* S03 : ligne armée. Le franchissement arme la ligne (sans minimum de vitesse) ; le chrono part ensuite dès que le
+   skieur roule à 9 km/h au moins, dans le sens de la piste, tant qu'il reste dans la bande de 12 m en aval de la ligne,
+   entre les poteaux. ARMED = { p, line } ou null ; LAST = position du pas précédent (filtre des téléportations, dans
+   le plan). Rien de tout cela n'est sauvegardé. */
+const ARM_BAND = 12, TELE_JUMP = 3;
+let ARMED = null, LAST = null;
+const lineSW = (g) => { const dx = P.pos.x - g.x, dz = P.pos.z - g.z; return { s: dx * g.ux + dz * g.uz, w: dz * g.ux - dx * g.uz }; };
+const inAxis = (g) => { const vh = Math.hypot(P.vel.x, P.vel.z); return vh > 1e-6 && (P.vel.x * g.ux + P.vel.z * g.uz) / vh >= COS45; };
+/** désarme la ligne (entrée dans un bâtiment, chrono lancé) */
+export function chronoDisarm() { ARMED = null; }
+/** accesseur de test : la ligne armée, { piste, s, w }, ou null */
+export function chronoArmed() { if (!ARMED) return null; const q = lineSW(ARMED.line); return { piste: ARMED.p.name, s: q.s, w: q.w }; }
 
 export function chronoStep(dt) {
-  if (chronoCool > 0) chronoCool -= dt;
-  // S02 : le chrono ne part qu'au franchissement de la ligne DÉPART, d'amont en aval, entre les poteaux (± 3 m), dans
-  // le sens de la piste (au plus 45° de u). Une apparition en aval de la ligne ne déclenche rien ; un saut de plus de
-  // 3 m d'un pas à l'autre (téléportation) n'est pas un franchissement.
-  let crossed = null;
+  // S02 : seul un franchissement de la ligne DÉPART, d'amont en aval, entre les poteaux (± 3 m), dans le sens de la
+  // piste (au plus 45° de u), compte. Une apparition en aval de la ligne ne déclenche rien.
+  // S03 : un déplacement de plus de 3 m dans le plan d'un pas à l'autre (téléportation) n'est pas un franchissement et
+  // désarme la ligne ; remontée et motoneige désarment aussi.
+  const jump = LAST !== null && Math.hypot(P.pos.x - LAST.x, P.pos.z - LAST.z) > TELE_JUMP;
+  LAST = { x: P.pos.x, z: P.pos.z };
+  const ride = P.state === 'lift' || P.state === 'sled';
+  if (ARMED) {
+    const q = lineSW(ARMED.line);
+    if (jump || ride || q.s < 0 || q.s > ARM_BAND || Math.abs(q.w) > ARMED.line.hw) ARMED = null;
+  }
+  let armedNow = false;
   for (const p of chronoPistes()) {
     let L = LINE_S.get(p); if (!L) { L = { line: startLine(p), s: null }; LINE_S.set(p, L); }
-    const g = L.line, dx = P.pos.x - g.x, dz = P.pos.z - g.z, s = dx * g.ux + dz * g.uz, w = dz * g.ux - dx * g.uz, s0 = L.s;
+    const g = L.line, { s, w } = lineSW(g), s0 = L.s;
     L.s = s;
-    if (crossed || s0 === null || !(s0 < 0 && s >= 0) || s - s0 > 3 || Math.abs(w) > g.hw) continue;
-    const vh = Math.hypot(P.vel.x, P.vel.z);
-    if (vh > 1e-6 && (P.vel.x * g.ux + P.vel.z * g.uz) / vh >= COS45) crossed = p;
+    if (armedNow || chrono || jump || ride || s0 === null || !(s0 < 0 && s >= 0) || Math.abs(w) > g.hw || !inAxis(g)) continue;
+    ARMED = { p, line: g }; armedNow = true;   // une seule ligne armée : un nouveau franchissement remplace le précédent
   }
   if (!chrono) {
-    if (P.state !== 'ski' || P.vel.length() < 2.5 || chronoCool > 0 || !crossed) return;
-    const p = crossed;
+    if (!ARMED || (P.state !== 'ski' && P.state !== 'air') || P.vel.length() < 2.5 || !inAxis(ARMED.line)) return;
+    const p = ARMED.p;
+    ARMED = null;
     chrono = { p, t: 0, idx: chronoK0(p), off: 0 }; $('chrono').hidden = false; document.body.classList.add('chrono-on'); chronoBegin();
     toast('Départ · ' + p.name, 'Or ' + fmtTime(medalTimes(p)[2]) + (RIDER.runs[p.name] ? ' · record ' + fmtTime(RIDER.runs[p.name].best) : ''), 'go');
     sfx.chime && sfx.chime(0);
@@ -65,10 +84,10 @@ export function chronoStep(dt) {
   if (chrono.idx >= S.length - 4) chronoFinish();
 }
 
-export function chronoAbort(why) { if (!chrono) return; toast('Chrono annulé', chrono.p.name + ' · ' + why, 'off'); ghostMesh && (ghostMesh.visible = false); document.body.classList.remove('chrono-on'); chrono = null; chronoCool = why === 'Sortie de piste' ? 2 : 0; $('chrono').hidden = true; }
+export function chronoAbort(why) { if (!chrono) return; toast('Chrono annulé', chrono.p.name + ' · ' + why, 'off'); ghostMesh && (ghostMesh.visible = false); document.body.classList.remove('chrono-on'); chrono = null; $('chrono').hidden = true; }
 
 export function chronoFinish() {
-  const extra = chronoEnd(), { p } = chrono, t = chrono.t + extra, mt = medalTimes(p); chrono = null; document.body.classList.remove('chrono-on'); chronoCool = 6; $('chrono').hidden = true;
+  const extra = chronoEnd(), { p } = chrono, t = chrono.t + extra, mt = medalTimes(p); chrono = null; document.body.classList.remove('chrono-on'); $('chrono').hidden = true;
   const medal = t <= mt[2] ? 2 : t <= mt[1] ? 1 : t <= mt[0] ? 0 : -1, run = RIDER.runs[p.name] || { best: Infinity, medal: -1 };
   let xp = 0;
   if (!RIDER.stats.pistes.includes(p.name)) { RIDER.stats.pistes.push(p.name); xp += 60; }
@@ -229,7 +248,6 @@ export function __init_6379() {
 
 /* ---- timed descents: start gate near the top of each piste, finish gate near the bottom ---- */
 chrono = null;
-chronoCool = 0;
 /* ---- ghosts: your best descent of every timed run is replayed, translucent, during the next attempt, with the
    live gap at the same point of the run. Kept in their own storage key; a ghost recorded on another version of a run
    (its sample count differs) is ignored. The slalom has a built-in ghost (the instructor's run, recorded by the bot). */
