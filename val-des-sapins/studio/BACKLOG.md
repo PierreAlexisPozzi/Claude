@@ -33,7 +33,7 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B22 | P1 | Sortie de bâtiment : caméra dans le bâtiment pour 233 portes sur 268 (téléphone), skieur invisible | P4, P5 | fiche S02 | à faire |
 | B23 | P2 | Pisteur qui part d'une gare devant le joueur (`dispatch`, gare à 91 m) : rattrapage quasi immédiat | P1 | fiche S01 | à faire |
 | B24 | P3 | Banderoles 3D « Zone lente » à l'entrée des fronts de neige | P2, P4 | fiche S01 | à faire |
-| B25 | P2 | Vouvoiements dans le HUD, contraires au ton (« Vous traversez le village », `hud.ts:141` ; « Choisissez votre piste » au départ) | Ton | fiches S01, S02 | à faire |
+| B25 | P2 | Vouvoiements dans le HUD, contraires au ton (« Vous traversez le village », `hud.ts:141` ; « Choisissez votre piste » au départ ; carnet « vous quittez », `journal.ts:73`) | Ton | fiches S01, S02 | à faire |
 | B26 | P3 | Recalibrer les temps de référence et le fantôme de Bastien (environ 1 s plus cléments depuis le chrono à la ligne, S02), seulement si un playtest trouve les médailles trop faciles | P3 | fiche S02 | à faire |
 | B27 | P2 | Téléphone 667 × 375 paysage : mini-carte qui touche le score (4 px) et bandeau de figure sur le joystick (antérieurs à S01, annotés dans `hud.spec.ts`) ; la pastille de zone lente peut aggraver le second (revue S01 n° 2, constat 2) | P5 | revue S01 | à faire |
 | B28 | P3 | Suites de S01 : media query `min-height:500.02px` à clarifier ; test 6 de `zone-lente.spec.ts` à étendre à `#chrono`, `#track` et au chevauchement ; commentaire `patrol.ts:198-199` et fiche qui attribuent le rechargement à la sortie d'intérieur au saut de plus de 40 m (c'est le drapeau `fresh` de `slowHud`) | Qualité | revue S01 n° 2, constats 1, 3, 4 | à faire |
