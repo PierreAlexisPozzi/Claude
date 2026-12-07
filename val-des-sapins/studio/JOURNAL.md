@@ -7,6 +7,7 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 | Date | Commit | Plaisir | Clarté | Difficulté | Fluidité | Rapport |
 |---|---|---|---|---|---|---|
 | 2026-11-30 | `1047a0d` | 4 | 3 | 3 | 3 | `../review/playtest/rapport_2026-11-30.md` |
+| 2026-12-07 | `ea717ca` | 4 | 3 | 3 | 3 | `../review/playtest/rapport_2026-12-07.md` |
 
 ## Cycles
 
@@ -19,7 +20,15 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
-### S04-ligne-intention · 2026-12-07 · commit (ce commit)
+### Playtest · 2026-12-07 · commit ea717ca
+- **Objet** : vérification de S01 à S04 (zone lente, départ, chronos), premières minutes ; ordinateur, téléphone
+  paysage et portrait.
+- **Résultat** : S01, S02, S03 confirmés ; S04 confirmé avec deux réserves (Java coupé serré sans chrono → B35
+  précisé : la ligne n'est jamais armée ; chrono différé qui surprend → B38). B18 aggravé par le toast « Zone lente »
+  et passé en P1 ; B05 étendu à l'ordinateur ; nouvelle entrée B39. B04, B06, B17, B23, B25 toujours présents.
+- **Limites** : simulation sans rendu continu, chrono au pouce sur téléphone non joué, B02 non remesuré.
+
+### S04-ligne-intention · 2026-12-07 · commit c2ba540
 - **Backlog** : B32
 - **Fait** : armement inchangé à 45°, mais le chrono ne part que lorsque le skieur est revenu à 30° de l'axe (20° pour
   Java) dans la bande de 12 m ; temps compté depuis la banderole si le passage s'est fait en mouvement ; fantôme
