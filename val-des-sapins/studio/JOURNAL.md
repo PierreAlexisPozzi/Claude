@@ -19,7 +19,19 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
-### S03-ligne-armee · 2026-12-07 · commit (ce commit)
+### S04-ligne-intention · 2026-12-07 · commit (ce commit)
+- **Backlog** : B32
+- **Fait** : armement inchangé à 45°, mais le chrono ne part que lorsque le skieur est revenu à 30° de l'axe (20° pour
+  Java) dans la bande de 12 m ; temps compté depuis la banderole si le passage s'est fait en mouvement ; fantôme
+  comblé depuis la ligne. Sur 612 trajets depuis le départ du jeu : 0 chrono d'une piste non visée (30 avant).
+- **Contrôle** : revue OK avec remarques (faille d'équité au départ arrêté → B36) · QA OK 12/12 (sonde joueur : Grande
+  Pente 40/40 sans chrono, Java sur la ligne 35/35 et en coupant 20/20 chronométrés, Liaison Aime 2000 et Mont
+  Saint-Sauveur sans chrono parasite ; 13 suites de non-régression vertes)
+- **Allers-retours** : 0
+- **Reste / limites** : Java coupé très serré (S[14]–S[16]) sans chrono → B35 (P1) ; affichage et tests → B37 ;
+  marges de Java étroites, à vérifier au playtest.
+
+### S03-ligne-armee · 2026-12-07 · commit 7df7a1a
 - **Backlog** : B30
 - **Fait** : franchir la ligne DÉPART l'arme à toute vitesse ; le chrono part dans une bande de 12 m en aval dès
   9 km/h (à ski ou en l'air), temps compté depuis le lancement ; désarmement en amont, hors bande, sur le côté, par

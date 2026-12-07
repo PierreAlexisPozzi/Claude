@@ -1,7 +1,7 @@
 # S04-ligne-intention : le chrono ne part que si le skieur prend la piste
 
 - **Backlog** : B32 · **Pilier** : P1 (la glisse d'abord), P3 (toujours une raison de rejouer), P4 (compris sans manuel) · **Taille** : M
-- **Statut** : validé
+- **Statut** : livré (revue OK avec remarques, QA OK 12/12)
 
 ## Problème joueur
 Depuis le départ du jeu, le skieur qui part vers la Grande Pente passe sous la banderole DÉPART de Java en biais, et le
@@ -236,4 +236,104 @@ Notations :
 4. Vouvoiement de `journal.ts:73` : ajouté à B25, hors fiche.
 
 ## Réalisation
-_(rempli par le développeur : fichiers modifiés, choix, tests ajoutés et résultats, limites.)_
+
+### Fichiers modifiés
+- `web/src/game/progression.ts` : table `CHRONO_CAP = { 'Java': 20 }` (degrés) et `chronoCap(p)` (30 par défaut), à
+  côté de `CHRONO_K0` et `CHRONO_U`.
+- `web/src/game/chronos.ts` :
+  - `startLine(p)` rend en plus `cl`, le cosinus du cap de lancement de la piste (les champs existants sont inchangés ;
+    la comparaison de `camera-depart.spec.ts` porte sur `x`, `z`, `ux`, `uz`, `hw`) ;
+  - armement inchangé (45°, `inAxis`) ; lancement : état `ski` ou `air`, `P.vel.length() ≥ 2,5` et cosinus de l'angle
+    avec `u` ≥ `cl` (règle 2) ;
+  - règle 3 : `ARMED` retient `t` (temps depuis le franchissement), `fly` (≥ 2,5 m/s, à ski ou en l'air, au
+    franchissement puis à chaque pas) et `recT`. Au lancement, `chrono.t = ARMED.t` si `fly`, sinon 0 ;
+    `it[k0] = 0` dans tous les cas (`chronoBegin` inchangé) ; toast et son au lancement, comme avant.
+- `web/tests/ligne-intention.spec.ts` (nouveau, 3 tests).
+
+### Choix techniques
+- **Fantôme comblé avec les positions réelles.** Pendant l'armement d'un départ lancé, les images sont enregistrées
+  avec la même règle que `chronoTrack` (accumulateur `recT`, une image chaque fois qu'il passe 0,1 s), dans un tableau
+  de module réutilisé (`ARM_REC`, vidé à chaque armement). Au lancement, elles sont recopiées dans `chrono.rec` et
+  `chrono.recT` reprend l'accumulateur. Le fantôme obtenu est donc **exactement** celui qu'aurait enregistré un chrono
+  parti au pas du franchissement : mêmes images, même cadence, même format (x, y, z, cap arrondis). Il est rejoué
+  comme tout autre fantôme (vérifié : `ghostFor(Java)` le renvoie et la descente suivante le rejoue).
+- Convention existante des images, conservée : `chronoTrack` pousse la première image après 0,1 s de chrono, donc
+  l'image `j` est la position à environ `(j + 1) × 0,1` s. La fiche suppose `k × 0,1` s. Je n'ai pas changé cette
+  convention (hors périmètre, elle touche tous les fantômes existants et celui du moniteur). Le critère 8 passe quand
+  même : l'image `round(t0 / 0,1)` est à 0,97 m de la position du lancement (l'image précédente à 0,32 m).
+- Pas de nouvel objet par pas : `ARMED` est créé à l'armement, comme avant, avec trois champs de plus ; les images de
+  l'armement vont dans un tableau réutilisé (une écriture toutes les 0,1 s, seulement pendant un armement lancé).
+- Départ arrêté : dès qu'un pas armé est sous 2,5 m/s ou hors des états `ski` / `air` (chute), `fly` passe à faux,
+  le temps et les images ne sont plus tenus, et le chrono part à 0 sans image comblée (S03 inchangé).
+- Intérieur, téléportation, remontée, motoneige : désarment comme avant ; `ARMED` est oublié avec son temps.
+- Aucun tirage aléatoire, rien de sauvegardé de plus, aucun identifiant du HUD touché.
+
+### Tests et résultats
+Ordre : test écrit, lancé sur le build de la base 5f31f57 (échec attendu), puis sur le build modifié.
+
+| Fichier | Avant (base) | Après |
+|---|---|---|
+| `tests/ligne-intention.spec.ts` (critères 1 à 6, 8, 9, 12) | `3 failed` (critère 1 : Java lancé à 43,7° ; critère 5 : lancé à 25,5° ; critère 8 : aucun départ lancé en biais) | `3 passed (1.3m)` |
+| `tests/ligne-armee.spec.ts` (critères 7, 10 de S03 ; inchangé) | — | `3 passed (50.9s)` |
+| `tests/camera-depart.spec.ts` (critères 4, 9, 10, 11 ; inchangé) | — | `5 passed (7.5m)` |
+| `tests/slalom.spec.ts` + `tests/hud.spec.ts` (inchangés) | — | `5 passed (3.8m)` |
+| `tests/robot.spec.ts` + `tests/save.spec.ts` + `tests/boot.spec.ts` (inchangés) | — | `9 passed (2.5m)` |
+
+`npm run typecheck` : sans erreur. Aucun test existant n'a été modifié.
+
+### Mesures consignées par le test
+- **Critère 1 (Q5)** : ligne de Java franchie à 43,7° (20 km/h plafond, 12,1 km/h) et 43,9° (45 km/h, 23,4 km/h),
+  w = 0,76 et 0,72 m ; `chronoArmed()` = Java au pas du franchissement ; sortie par le côté, `chronoArmed()` = null ;
+  aucun chrono.
+- **Critère 2** : 612 trajets (28 s). Chronos d'une autre piste : **0** (30 avant). Franchissements non voulus : Java 29
+  (dont un à 7,2 km/h jamais à 9 km/h dans la bande), angle minimal dans la bande à ≥ 9 km/h **23,1°** (Grande Pente
+  `S[60]`, 12 km/h) ; Stade 2, minimum 42,3°.
+- **Critère 3** : ligne de l'École franchie dans 6 cas sur 12 (39,6° à 42,3°, 61 km/h), aucun chrono de l'École.
+- **Critère 4** : `S[7]` à 65 km/h, Java franchie à **10,2°**, lancée au pas du franchissement, s = 0,002 m, w = −1,88 m.
+- **Critères 5 et 6** (angle au franchissement → lancement) :
+
+  | Cible, plafond | Franchissement | Lancement : angle, s, w | `t0` (pas) |
+  |---|---|---|---|
+  | `S[10]`, 20 | 10,2° | 10,2°, 0,03 m, −4,26 m | 0 (même pas) |
+  | `S[10]`, 45 | 25,5° | 19,8°, 0,85 m, −3,09 m | 0,133 s (16) |
+  | `S[11]`, 20 | 32,9° | 19,8°, 2,59 m, −4,19 m | 0,842 s (101) |
+  | `S[11]`, 45 | 34,2° | 19,6°, 4,56 m, −3,30 m | 0,808 s (97) |
+  | `S[12]`, 20 | 29,3° | 19,9°, 6,46 m, −3,90 m | 2,025 s (243) |
+  | `S[12]`, 45 | 30,5° | 19,9°, 7,35 m, −2,96 m | 1,267 s (152) |
+  | `S[13]`, 20 | 26,9° | 19,8°, 10,29 m, −3,62 m | 3,000 s (360) |
+  | `S[13]`, 45 | 26,3° | 19,7°, 11,54 m, −3,32 m | 1,900 s (228) |
+
+  Dans les 7 cas lancés après le franchissement, aucun passage sous 9 km/h ; `chrono.t` = pas × 1/120 exactement,
+  `it[9]` = 0, toast « Départ · Java » au pas du lancement.
+- **Critère 8** : descente complète en coupant vers `S[12]` à 45 km/h : `t0` = 1,267 s, 13 images comblées (toutes
+  dans la bande, de s = 0,6 à 7,7 m), temps final 50,28 s, **502 images** (round(t / 0,1) = 503), `ghostStart` = 9,
+  image 13 à 0,97 m du lancement, `ghostFor(Java)` le renvoie, rejoué à la descente suivante. Le même trajet sur la
+  base (lancé à 30,5° au franchissement) donnait aussi **50,28 s** : le départ en biais ne rapporte plus rien.
+- **Critère 9** : angle maximal 21,3° (Émile Allais, pilote ; 20,8° Crête-Côte « avancer ») ; Java 13,5° ; les 20
+  départs partent au pas du franchissement, `t0` = 0, toast.
+- **Critère 12** : `acos(startLine(p).cl)` = 20° pour Java, 30° pour les 9 autres. Armé à 1 m/s puis 25° à 15 km/h :
+  Java, aucun chrono en 2 s (241 pas, dans la bande, deux côtés) ; Stade, chrono au premier pas, `t0` = 0.
+
+### Angles mesurés pour Java et marges (décision 1 du directeur)
+| Cas | Mesure | Seuil | Marge |
+|---|---|---|---|
+| Parasites vers la Grande Pente : angle minimal dans la bande (≥ 9 km/h) | 23,1° | 20° | **3,1°** |
+| Voulu, sur la ligne, depuis `S[1]` (« avancer » et pilote) | 13,5° | 20° | 6,5° |
+| Voulu, sur la ligne, depuis le départ en visant `S[7]` | 10,2° | 20° | 9,8° |
+| Voulu, en coupant (`S[10]` à `S[13]`) : distance au lancement | jusqu'à 11,54 m (`S[13]`, 45 km/h) | 12 m (bande) | **0,46 m** |
+| Autres pistes, voulu (critère 9) | 21,3° | 30° | 8,7° |
+| Autres lignes, parasites (Stade, École) | 42,3° et 39,6° | 30° | 9,6° |
+
+### Écarts et limites
+- **Marge de redressement de Java : 0,46 m**, un peu moins que les 0,6 m annoncés (11,54 m mesurés pour `S[13]` à 45
+  km/h, contre 11,4 m dans la sonde). Un joueur qui coupe encore plus serré que `S[13]` sortirait de la bande avant
+  d'être sous 20° : la ligne est désarmée et aucun chrono ne part. À vérifier au playtest, comme prévu par le
+  directeur.
+- **`t0` jusqu'à 3,0 s** (`S[13]` à 20 km/h plafond, 12 à 19 km/h), au-delà des 1,8 s annoncés : le HUD affiche alors
+  3,0 s au « Départ ». C'est exact (temps depuis la banderole), mais plus visible que prévu.
+- Convention des images du fantôme : voir « Choix techniques » (image `j` ≈ `(j + 1) × 0,1` s, inchangée).
+- Critère 4 : l'angle (≤ 15°) est mesuré dans `ligne-intention.spec.ts` (même scénario que le critère 14 de S02, sur
+  ordinateur) ; `camera-depart.spec.ts` n'est pas modifié et passe sur les deux formats.
+- Critères 7, 10 et 11 : couverts par `ligne-armee.spec.ts` et `camera-depart.spec.ts`, inchangés et verts.
+- Non lancés ici (suite complète de la QA) : `zone-lente`, `mobile`, `telephone`, `perf` ; `views` non lancé (consigne).
+- La sonde du game designer n'a pas été copiée dans `tests/` ; aucune sonde `tests/_*.spec.ts` ne reste.

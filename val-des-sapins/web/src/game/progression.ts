@@ -30,6 +30,11 @@ export function chronoK0(p) { return CHRONO_K0[p.name] ?? 3; }
    l'approche tout droit depuis S[1] (cap −0,831) et 54° avec le skieur qui suit la piste (cap −0,395), refusé. L'axe
    retenu est leur direction moyenne (−0,613) ; la ligne passe toujours par S[3]. */
 export const CHRONO_U = { 'Puy du Fou': -0.613 };
+/* S04 : cap de lancement (degrés), angle maximal entre la vitesse horizontale et l'axe u de la ligne pour que le
+   chrono d'une ligne armée parte (l'armement reste à 45°). 30° par défaut ; 20° pour Java, dont la ligne est longée en
+   biais (23° à 44°) par le skieur qui va du départ du jeu vers la Grande Pente. */
+export const CHRONO_CAP = { 'Java': 20 };
+export function chronoCap(p) { return CHRONO_CAP[p.name] ?? 30; }
 
 export function __set_riderDirty(v) { return (riderDirty = v); }
 
