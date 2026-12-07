@@ -1,7 +1,7 @@
 # Vision de Val des Sapins
 
-> Brouillon rédigé d'après le README, le plan en tranches et les consignes déjà données au fil des tranches.
-> **À relire et corriger par le propriétaire du projet** : c'est la référence de toutes les décisions du studio.
+> Validée par le propriétaire le 07/12/2026. C'est la référence de toutes les décisions du studio ; seul le
+> propriétaire la modifie.
 
 ## En une phrase
 
