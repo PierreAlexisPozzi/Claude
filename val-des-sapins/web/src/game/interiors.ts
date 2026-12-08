@@ -23,6 +23,7 @@ import { H } from './terrain';
 import { NIGHT, liftsOpen } from './night';
 import { SKY } from './sky';
 import { DOORS, doorName } from './doors';
+import { chronoDisarm } from './chronos';
 import { buildRoom, interiorMats } from './rooms';
 import { BUILDINGS } from './assembly';
 import { FLOOR } from './buildings';
@@ -138,6 +139,7 @@ export function enterDoor(d) {
   for (const s of R.screens) { s.t = 1; drawScreen(s); }
   Object.assign(INSIDE, { open: true, door: d, room: R, x: R.spawn.x, z: R.spawn.z, yaw: R.spawn.yaw, pitch: -0.06, bob: 0, walk: 0, near: null });
   INSIDE.count++;
+  chronoDisarm();   // S03 : entrer dans un bâtiment désarme la ligne DÉPART
   P.vel.set(0, 0, 0); queued.clear();
   // la chaîne de rendu passe sur la pièce ; occlusion ambiante à l'échelle d'une pièce
   const n8 = post.n8.configuration;

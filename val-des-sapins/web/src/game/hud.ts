@@ -19,6 +19,7 @@ import { camera } from './render';
 import { ALT0 } from './terrain';
 import { touchHud } from './touch';
 import { PLAGNE } from './world-data';
+import { slowHud } from './patrol';
 
 export let toasts, CMP_PX, CMP_HALF, cmpMk, cmpLiftT, cmpLift, lastVillage, trickTimer, hudAcc;
 
@@ -164,6 +165,7 @@ export function fillFacts() {
 export function showTrick(t, s) { $('trickT').textContent = t; $('trickS').textContent = s || ''; $('trick').classList.add('show'); trickTimer = 2.4; }
 
 export function updateHud(dt) {
+  slowHud(INSIDE.open);   // S01 : pas de pastille de zone lente à l'intérieur
   if (trickTimer > 0) { trickTimer -= dt; if (trickTimer <= 0) $('trick').classList.remove('show'); }
   if (splitT > 0 && (__set_splitT(splitT - (dt))) <= 0) $('chS').textContent = '';
   updateToasts(dt);
@@ -220,7 +222,7 @@ export function stackHud() {
   const vis = el => !el.hidden && el.getClientRects().length > 0, box = el => el.getBoundingClientRect();
   const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 8;
   const tb = $('toasts'), trk = $('trick'), placed = [];
-  for (const id of ['chrono', 'line']) { const e = $(id); if (vis(e)) placed.push(box(e)); }
+  for (const id of ['slow', 'chrono', 'line']) { const e = $(id); if (e && vis(e)) placed.push(box(e)); }   // S01 : la pastille de zone lente, sous la plaque de vitesse
   const push = (el, from) => {
     el.style.top = ''; if (!vis(el)) return null;
     let r = box(el); if (el === trk) { const t = el.querySelector('.t').getBoundingClientRect(), u = el.querySelector('.s').getBoundingClientRect(); r = { left: Math.min(t.left, u.width ? u.left : 1e9), right: Math.max(t.right, u.right), top: r.top, bottom: r.bottom }; }

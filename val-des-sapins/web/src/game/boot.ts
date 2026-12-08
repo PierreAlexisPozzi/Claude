@@ -8,7 +8,7 @@ import { BUILDINGS, FURN, NEAR, assembleBuilding, buildFurniture, firPrototype, 
 import { buildVillages, villageLabels } from './buildings';
 import { __set_camSnap, __set_photoCam, camSnap, photoCam, updateCamera } from './camera';
 import { buildCannonMeshes, cannons, genCannons, initPlumes } from './cannons';
-import { GHOSTS, SLALOM, buildChronoGates, buildSlalom, chrono } from './chronos';
+import { CHRONO_GATES, GHOSTS, SLALOM, buildChronoGates, buildSlalom, chrono, chronoAbort, chronoArmed, ghostFor, startLine } from './chronos';
 import { $, IS_TOUCH, V3, clamp } from './core';
 import { fauna, initFauna, updateFauna } from './fauna';
 import { buildMarkers } from './furniture';
@@ -35,7 +35,7 @@ import { buildBackdrop, buildTunnels, farHeight } from './tunnels';
 import { COVER, coverAt, placeRocks, placeTrees } from './vegetation';
 import { SKI } from './pistes';
 import { addXP, lockOf } from './progression';
-import { PATROL, VIG, caught, inStation, infraction, loadNav } from './patrol';
+import { PATROL, SLOW, VIG, caught, inSlowZone, inStation, infraction, loadNav, slowDist, slowFronts, slowHatch, slowReset } from './patrol';
 import { ANIM, measureFeet, animReset } from './animation';
 import { WALK, blockedAt, routeVillage } from './walkers';
 import { RAG, loadRagdoll } from './ragdoll';
@@ -65,9 +65,16 @@ import { SKY } from './sky';
 export let steps;
 
 
+/* S02 : point de départ du jeu = point d'arrivée du télésiège de départ (L.out, T15c) : hors de la gare, face à la
+   pente, la caméra de poursuite dégagée sur ordinateur comme sur téléphone. Repli sans L.out calculé (téléski, pas de
+   place trouvée, données de La Plagne absentes) : L.exit, comme avant. */
+export function spawnPose(L) {
+  return L.outPass && L.out ? { x: L.out[0], z: L.out[1], yaw: L.outYaw } : { x: L.exit[0], z: L.exit[1], yaw: L.exitYaw };
+}
+
 export function boot(i) {
   if (i >= steps.length) {
-    const L = SPAWN_LIFT(); P.pos.set(L.exit[0], 0, L.exit[1]); P.pos.y = H(P.pos.x, P.pos.z); P.yaw = L.exitYaw;
+    const L = SPAWN_LIFT(), sp = spawnPose(L); P.pos.set(sp.x, 0, sp.z); P.pos.y = H(P.pos.x, P.pos.z); P.yaw = sp.yaw;
     $('loadmsg').textContent = IS_TOUCH ? 'Touchez « Chausser les skis » pour commencer.' : 'Entrée ou clic pour commencer.';
     initHours();   // T15b : heure enregistrée (10 h sans choix)
     $('go').disabled = false;
@@ -116,9 +123,9 @@ window.__ski = {
   camNow() { updateCamera(0, true); }, camSettle() { __set_camSnap(false); },   /* T11 : fin du « téléport » comme après une image de jeu */
   nearNow() { NEAR.acc = 1; for (let i = 0; i < 40; i++) { updateNearTrees(camera.position, 99); updateNearRocks(camera.position); updateNearBuildings(camera.position, 1e4); } updateFurniture(camera.position); updateLabels(camera.position); updateFauna(0.016, clock, camera.position); },
   fauna, FURN, rocks, isClear, coverAt, cover: COVER, POOLS,
-  eco, ECO_RUN, ITEMS, purchase, equip, hasPass, xpFactor, exportSave, importSave, parseSave, restoreBackup, shop(id) { openShop(person(id)); }, closeUi() { closeShop(); closeDialog(); }, SKI_NOW() { return SKI; }, lockOf, addXP, VIG, PATROL, infraction, loadNav, caught, ANIM, measureFeet, animReset, crash, WALK, QUEUE, queueSlot, blockedAt, routeVillage, chairSwing, crowdTick(dt) { liftClock(dt); __set_clock(clock + dt); updateNPCs(dt, clock); }, get clock() { return clock; }, get DECKS() { return DECKS; },   /* T12 */ RAG, loadRagdoll,   /* T13 */ PHONE, phoneOpen, CHAIN, offerFor, retryMission, acceptFromPhone, finishMission, failMission,   /* T14 */ NIGHT, liftsOpen, hemi, tryBoard,   /* T15a */ LAMPS, hideLamps, exitsText, liftDrop, stationStyle, toggleHeadlamp, HOURS, cycleHour, setPlayHour, programs() { return renderer.info.programs.length; },   /* T15b */ chasers, inStation, toggleMap, mapXY(x, z) { const W = $('bigmap').width; return [(x + MAP_HALF) / MAP_WORLD * W, (z + MAP_HALF) / MAP_WORLD * W]; },   /* T16b */ DOORS, DOORS_STATS, doorName, nearDoor, INSIDE, LIGHT, relight, checkRoom, shopPerson, enterDoor, exitInterior, nearAct, toggleLift, viewPoint, warmInteriors, interiorTick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) interiorFrame(dt, false); }, interiorCalls() { const I = INSIDE.IS; if (!I) return 0; renderer.render(I.scene, I.cam); return renderer.info.render.calls; },   /* T16 */ mogulW: mogulWeight,   /* T9 */ batch: BATCH, setHour: setSunTime, SKY, TERRACES, FRONTS, get TERRACE_FOLK() { return TERRACE_FOLK; }, get LE_FRANCE() { return LE_FRANCE; }, photoMode(on) { togglePhoto(on); }, humanDebug(m) { setHumanDebug(m); }, PHOTO, get REJECTED() { return REJECTED; }, get SLID() { return SLID; }, get venues() { return PLAGNE ? PLAGNE.venues || [] : []; }, get shops() { return PLAGNE ? PLAGNE.shops || [] : []; }, farHeight, anyH, groomW, zoneGrid,
+  eco, ECO_RUN, ITEMS, purchase, equip, hasPass, xpFactor, exportSave, importSave, parseSave, restoreBackup, shop(id) { openShop(person(id)); }, closeUi() { closeShop(); closeDialog(); }, SKI_NOW() { return SKI; }, lockOf, addXP, VIG, PATROL, infraction, loadNav, caught, ANIM, measureFeet, animReset, crash, WALK, QUEUE, queueSlot, blockedAt, routeVillage, chairSwing, crowdTick(dt) { liftClock(dt); __set_clock(clock + dt); updateNPCs(dt, clock); }, get clock() { return clock; }, get DECKS() { return DECKS; },   /* T12 */ RAG, loadRagdoll,   /* T13 */ PHONE, phoneOpen, CHAIN, offerFor, retryMission, acceptFromPhone, finishMission, failMission,   /* T14 */ NIGHT, liftsOpen, hemi, tryBoard,   /* T15a */ LAMPS, hideLamps, exitsText, liftDrop, stationStyle, toggleHeadlamp, HOURS, cycleHour, setPlayHour, programs() { return renderer.info.programs.length; },   /* T15b */ chasers, inStation, /* S01 */ SLOW, inSlowZone, slowDist, slowFronts, slowHatch, slowReset, toggleMap, mapXY(x, z) { const W = $('bigmap').width; return [(x + MAP_HALF) / MAP_WORLD * W, (z + MAP_HALF) / MAP_WORLD * W]; },   /* T16b */ DOORS, DOORS_STATS, doorName, nearDoor, INSIDE, LIGHT, relight, checkRoom, shopPerson, enterDoor, exitInterior, nearAct, toggleLift, viewPoint, warmInteriors, interiorTick(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) interiorFrame(dt, false); }, interiorCalls() { const I = INSIDE.IS; if (!I) return 0; renderer.render(I.scene, I.cam); return renderer.info.render.calls; },   /* T16 */ mogulW: mogulWeight,   /* T9 */ batch: BATCH, setHour: setSunTime, SKY, TERRACES, FRONTS, get TERRACE_FOLK() { return TERRACE_FOLK; }, get LE_FRANCE() { return LE_FRANCE; }, photoMode(on) { togglePhoto(on); }, humanDebug(m) { setHumanDebug(m); }, PHOTO, get REJECTED() { return REJECTED; }, get SLID() { return SLID; }, get venues() { return PLAGNE ? PLAGNE.venues || [] : []; }, get shops() { return PLAGNE ? PLAGNE.shops || [] : []; }, farHeight, anyH, groomW, zoneGrid,
   trailTick(dt) { __set_clock(clock + (dt)); updateTrails(dt, clock); }, trailStats() { return { me: trailsMe ? trailsMe.i : 0, others: trailsOthers ? trailsOthers.i : 0 }; },
-  tunnelLocal, SLALOM, GHOSTS, LINE, trackT, get pose() { return pose; }, get plant() { return plant; }, get FREE_LINES() { return FREE_LINES; }, get chrono() { return chrono; }, RIDER, MISSIONS, PEOPLE, DEFIS, missionTargets, riderEvent, chronoPistes, medalTimes, missionStep, riderLevel, talk(id) { openDialog(person(id)); }, dlgChoose(i) { dlgActs[i][1](); }, dlgText() { return $('dlgText').textContent; }, journal: toggleJournal, get chrono() { return chrono; }, saveRider, unlockAll() { RIDER.allOpen = true; fillMapLists(); }, resetChallenges() { Object.assign(RIDER, { xp: 0, stats: STATS0(), tiers: {}, runs: {}, missions: {}, active: null, legacyLifts: [] }); saveRider(); fillMapLists(); updateMarkers(); refreshTracker(); updateLevelChip(); }, teleportLiftTop, get obstacles() { return obstacles.length; },
+  tunnelLocal, SLALOM, SPAWN_LIFT, spawnPose, startLine, ghostFor, chronoAbort, chronoArmed, CHRONO_GATES, GHOSTS, LINE, trackT, get pose() { return pose; }, get plant() { return plant; }, get FREE_LINES() { return FREE_LINES; }, get chrono() { return chrono; }, RIDER, MISSIONS, PEOPLE, DEFIS, missionTargets, riderEvent, chronoPistes, medalTimes, missionStep, riderLevel, talk(id) { openDialog(person(id)); }, dlgChoose(i) { dlgActs[i][1](); }, dlgText() { return $('dlgText').textContent; }, journal: toggleJournal, get chrono() { return chrono; }, saveRider, unlockAll() { RIDER.allOpen = true; fillMapLists(); }, resetChallenges() { Object.assign(RIDER, { xp: 0, stats: STATS0(), tiers: {}, runs: {}, missions: {}, active: null, legacyLifts: [] }); saveRider(); fillMapLists(); updateMarkers(); refreshTracker(); updateLevelChip(); }, teleportLiftTop, get obstacles() { return obstacles.length; },
   setVel(x, y, z) { P.vel.set(x, y, z); }, stackHud,
   quality(n) { applyQuality(n); }, post, BLEND, scene, sunFar, trailMat: TRAIL_MAT, PIPE, pipeLocal,
   photo(o) { __set_photoCam(o); $('hud').hidden = !!o; if (o) $('start').hidden = true; },

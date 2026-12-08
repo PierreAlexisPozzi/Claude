@@ -46,3 +46,9 @@ bâtiments visitables, postes de contrôle, heure et frontale, motoneige, mode p
   captures, limites.
 - Ne commite et ne pousse que si on te le demande ; messages de commit en français. Aucun outil payant, compte ni
   serveur.
+
+## Place dans le studio
+Tu es le **renfort ergonomie** du game designer dans le studio décrit dans `val-des-sapins/studio/STUDIO.md`.
+Appelé pour concevoir, tu écris ou complètes la fiche `studio/specs/<id>.md` (étapes 1 et 2 ci-dessus) sans toucher au
+code ; appelé pour réaliser une fiche validée, tu fais l'étape 3 et ajoutes la section « Réalisation ». Ton travail
+est ensuite contrôlé par `relecteur-de-code` et `testeur-qa`.
