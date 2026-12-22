@@ -1,7 +1,7 @@
 # S09-commerces-halls : des commerces et des halls à la hauteur des chalets
 
 - **Backlog** : B41 (demande du propriétaire, 22/12/2026) · **Pilier** : P2, P5 · **Taille** : L
-- **Statut** : lot 1 réalisé et relu par le directeur ; temps de construction en cours de remesure ; lots 2 et 3 à faire
+- **Statut** : lot 1 accepté par le directeur ; lot 2 en cours ; lot 3 à faire
 
 ## Problème joueur
 S06 a refait chalets, appartements, studios et bars. Les autres pièces datent de T16
@@ -109,7 +109,8 @@ Aucun programme compilé à l'entrée après préchauffage.
 - **Deux défauts trouvés par le nouveau test et corrigés** : les locations de skis dont la graine dépasse 2^31 plantaient ; le
   plan restait vide si l'on entrait dans l'office avant le préchauffage.
 - **Temps de construction** : le test retient la meilleure de deux entrées par porte. Avec trois processus en parallèle, la
-  toute première location de skis est montée à 434 ms dans le test et à 555 ms pendant les captures.
+  toute première location de skis est montée à 434 ms dans le test et à 555 ms pendant les captures. Remesuré par le
+  directeur, seul sur la machine, deux passages : première entrée à 195 et 226 ms au plus. Critère tenu.
 
 ### Tests
 Build de production sur le port 4311, code de jeu final, jusqu'à trois processus en parallèle :
