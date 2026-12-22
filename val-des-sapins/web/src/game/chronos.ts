@@ -11,7 +11,7 @@ import { lambertVC, mergeParts, pbr } from './materials';
 import { missionChrono } from './missions';
 import { PISTES } from './pistes';
 import { P } from './player';
-import { CHRONO_U, RIDER, TIERS, __set_riderDirty, addXP, chronoCap, chronoK0, chronoPistes, fmtTime, medalTimes, riderDirty, saveRider } from './progression';
+import { CHRONO_U, RIDER, TIERS, __set_riderDirty, addXP, chronoCap, chronoK0, chronoPistes, chronoSerre, fmtTime, medalTimes, riderDirty, saveRider } from './progression';
 import { SMALL_LAYER, scene } from './render';
 import { H } from './terrain';
 import { PLAGNE } from './world-data';
@@ -26,7 +26,8 @@ export function __set_splitT(v) { return (splitT = v); }
 export function startLine(p) {
   const S = p.samples, k0 = chronoK0(p), a = S[k0], b = S[Math.min(S.length - 1, k0 + 3)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, h = CHRONO_U[p.name];
   const [ux, uz] = h === undefined ? [(b.x - a.x) / l, (b.z - a.z) / l] : [Math.sin(h), Math.cos(h)];   // axe imposé (CHRONO_U)
-  return { k0, x: a.x, z: a.z, ux, uz, hw: Math.min(14, p.w - 4) / 2 + 3, cl: Math.cos(chronoCap(p) * Math.PI / 180) };   // S04 : cl = cosinus du cap de lancement
+  const q = chronoSerre(p), serre = q && { wMin: q.wMin, wBiais: q.wBiais, band: q.band, cl: Math.cos(q.cap * Math.PI / 180) };   // S05 : départ serré (null sauf Java)
+  return { k0, x: a.x, z: a.z, ux, uz, hw: Math.min(14, p.w - 4) / 2 + 3, cl: Math.cos(chronoCap(p) * Math.PI / 180), serre };   // S04 : cl = cosinus du cap de lancement
 }
 // dernière distance signée à chaque ligne de départ (mise à jour à chaque pas, chrono lancé ou non)
 const LINE_S = new Map();
@@ -37,15 +38,27 @@ const COS45 = Math.SQRT1_2;
    le plan). Rien de tout cela n'est sauvegardé. */
 const ARM_BAND = 12, TELE_JUMP = 3;
 let ARMED = null, LAST = null;
-/* S04 : départ lancé en biais. ARMED.t = temps écoulé depuis le franchissement ; ARMED.fly = la vitesse a été d'au moins
-   2,5 m/s (à ski ou en l'air) à chaque pas depuis le franchissement ; ARMED.recT = accumulateur des images du fantôme,
-   tenu comme chrono.recT. ARM_REC = images du fantôme (x, y, z, cap) enregistrées pendant l'armement, datées depuis la
-   banderole ; tableau réutilisé d'un armement à l'autre. Au lancement d'un départ lancé, chrono.t = ARMED.t et le
-   fantôme reprend ces images : il reste daté depuis la banderole. Sinon (départ arrêté) chrono.t = 0, comme dans S03. */
+/* S04 : départ lancé en biais. S05 : l'origine du temps est le premier pas à 9 km/h au moins (à ski ou en l'air) après le
+   dernier pas plus lent, ou le franchissement si le skieur n'a jamais été plus lent (ARMED.relance = faux).
+   ARMED.fly = il roulait à 9 km/h au moins au dernier pas ; ARMED.t = temps écoulé depuis l'origine (0 au pas de
+   l'origine : un départ arrêté dans l'axe est lancé à ce pas, à 0, comme dans S03) ; ARMED.recT = accumulateur des images
+   du fantôme, tenu comme chrono.recT. ARM_REC = images du fantôme (x, y, z, cap) datées depuis la même origine ; tableau
+   réutilisé d'un armement à l'autre. Au lancement, chrono.t = ARMED.t et le fantôme reprend ces images. */
 const ARM_REC = [];
 const lineSW = (g) => { const dx = P.pos.x - g.x, dz = P.pos.z - g.z; return { s: dx * g.ux + dz * g.uz, w: dz * g.ux - dx * g.uz }; };
 const cosU = (g) => { const vh = Math.hypot(P.vel.x, P.vel.z); return vh > 1e-6 ? (P.vel.x * g.ux + P.vel.z * g.uz) / vh : -2; };
 const inAxis = (g) => cosU(g) >= COS45;
+/* S05 : départ serré. Le skieur passe la ligne à l'intérieur du virage (w < 0) en revenant vers l'axe, soit au-delà du
+   poteau (w < −hw), soit dans un biais plus fort que le cap de lancement. La ligne reste alors armée jusqu'à g.serre.band.
+   1 : règles de S04 dans les 12 premiers mètres, puis cap strict ; 2 : cap strict partout (trop près des trajets vers la
+   Grande Pente) ; 0 : départ ordinaire, S04 sans changement. */
+const tightKind = (g, w) => {
+  if (!g.serre || w >= 0 || P.vel.z * g.ux - P.vel.x * g.uz <= 0) return 0;
+  if (w < -g.hw) return 2;
+  return cosU(g) >= g.cl ? 0 : w < g.serre.wBiais ? 2 : 1;
+};
+/* cosinus du cap de lancement de la ligne armée à la distance s */
+const launchCos = (A, s) => A.tight === 2 || (A.tight === 1 && s > ARM_BAND) ? A.line.serre.cl : A.line.cl;
 const flying = () => (P.state === 'ski' || P.state === 'air') && P.vel.length() >= 2.5;
 const recFrame = (a) => { a.push(Math.round(P.pos.x * 10) / 10, Math.round(P.pos.y * 10) / 10, Math.round(P.pos.z * 10) / 10, Math.round(P.yaw * 100) / 100); };
 /** désarme la ligne (entrée dans un bâtiment, chrono lancé) */
@@ -62,13 +75,13 @@ export function chronoStep(dt) {
   LAST = { x: P.pos.x, z: P.pos.z };
   const ride = P.state === 'lift' || P.state === 'sled';
   if (ARMED) {
-    const q = lineSW(ARMED.line);
-    if (jump || ride || q.s < 0 || q.s > ARM_BAND || Math.abs(q.w) > ARMED.line.hw) ARMED = null;
-    else if (ARMED.fly) {
-      // S04 : le temps court depuis la banderole tant que le skieur ne passe pas sous 9 km/h ; le fantôme est tenu à jour
-      ARMED.t += dt;
-      if (!flying()) ARMED.fly = false;
-      else { ARMED.recT += dt; if (ARMED.recT >= GHOST_DT) { ARMED.recT -= GHOST_DT; recFrame(ARM_REC); } }
+    const g = ARMED.line, q = lineSW(g), wMin = ARMED.wide ? g.serre.wMin : -g.hw;
+    if (jump || ride || q.s < 0 || q.s > (ARMED.tight ? g.serre.band : ARM_BAND) || q.w < wMin || q.w > g.hw) ARMED = null;
+    else {
+      ARMED.s = q.s;
+      if (!flying()) { ARMED.fly = false; ARMED.relance = true; }
+      else if (!ARMED.fly) { ARMED.fly = true; ARMED.t = 0; ARMED.recT = 0; ARM_REC.length = 0; }   // S05 : relance, nouvelle origine du temps
+      else { ARMED.t += dt; ARMED.recT += dt; if (ARMED.recT >= GHOST_DT) { ARMED.recT -= GHOST_DT; recFrame(ARM_REC); } }
     }
   }
   let armedNow = false;
@@ -76,18 +89,24 @@ export function chronoStep(dt) {
     let L = LINE_S.get(p); if (!L) { L = { line: startLine(p), s: null }; LINE_S.set(p, L); }
     const g = L.line, { s, w } = lineSW(g), s0 = L.s;
     L.s = s;
-    if (armedNow || chrono || jump || ride || s0 === null || !(s0 < 0 && s >= 0) || Math.abs(w) > g.hw || !inAxis(g)) continue;
-    ARMED = { p, line: g, t: 0, recT: 0, fly: flying() }; ARM_REC.length = 0; armedNow = true;   // une seule ligne armée : un nouveau franchissement remplace le précédent
+    if (armedNow || chrono || jump || ride || s0 === null || !(s0 < 0 && s >= 0) || w > g.hw || !inAxis(g)) continue;
+    const tight = tightKind(g, w), wide = w < -g.hw;
+    if (wide && (!tight || w < g.serre.wMin)) continue;                    // au-delà du poteau intérieur : départ serré seulement
+    const fly = flying();
+    ARMED = { p, line: g, s, t: 0, recT: 0, fly, relance: !fly, tight, wide }; ARM_REC.length = 0; armedNow = true;   // une seule ligne armée : un nouveau franchissement remplace le précédent
   }
   if (!chrono) {
-    // S04 : le chrono part sous le cap de lancement de la piste (30°, 20° pour Java), plus strict que l'armement (45°)
-    if (!ARMED || !flying() || cosU(ARMED.line) < ARMED.line.cl) return;
-    const p = ARMED.p, fly = ARMED.fly, t0 = fly ? ARMED.t : 0, recT = ARMED.recT;
+    // S04 : le chrono part sous le cap de lancement de la piste (30°, 20° pour Java), plus strict que l'armement (45°) ;
+    // S05 : cap strict pour un départ serré
+    if (!ARMED || !flying() || cosU(ARMED.line) < launchCos(ARMED, ARMED.s)) return;
+    const { p, t: t0, recT, relance } = ARMED;
     ARMED = null;
     chrono = { p, t: t0, idx: chronoK0(p), off: 0 }; $('chrono').hidden = false; document.body.classList.add('chrono-on'); chronoBegin();
-    if (fly && t0 > 0) { for (let i = 0; i < ARM_REC.length; i++) chrono.rec.push(ARM_REC[i]); chrono.recT = recT; }   // fantôme comblé depuis la banderole
+    if (t0 > 0) { for (let i = 0; i < ARM_REC.length; i++) chrono.rec.push(ARM_REC[i]); chrono.recT = recT; }   // fantôme comblé depuis l'origine du temps
     ARM_REC.length = 0;
-    toast('Départ · ' + p.name, 'Or ' + fmtTime(medalTimes(p)[2]) + (RIDER.runs[p.name] ? ' · record ' + fmtTime(RIDER.runs[p.name].best) : ''), 'go');
+    // S05 : départ différé, le message dit d'où le temps est compté (espace insécable : « Or 1:01.0 » n'est pas coupé en fin de ligne)
+    const since = t0 < 0.5 ? '' : relance ? 'Compté depuis ta relance après la banderole · ' : 'Compté depuis la banderole · ';
+    toast('Départ · ' + p.name, since + (since ? 'Or\u00a0' : 'Or ') + fmtTime(medalTimes(p)[2]) + (RIDER.runs[p.name] ? ' · record ' + fmtTime(RIDER.runs[p.name].best) : ''), 'go');
     sfx.chime && sfx.chime(0);
     return;
   }

@@ -35,6 +35,14 @@ export const CHRONO_U = { 'Puy du Fou': -0.613 };
    biais (23° à 44°) par le skieur qui va du départ du jeu vers la Grande Pente. */
 export const CHRONO_CAP = { 'Java': 20 };
 export function chronoCap(p) { return CHRONO_CAP[p.name] ?? 30; }
+/* S05 : départ serré, en coupant l'intérieur du virage (côté w < 0 de la ligne) pour rejoindre la piste plus bas. Depuis
+   le départ du jeu, viser S[14] à S[16] de Java passe la ligne à w = −9,8 à −11,9 m et garde 19° à 26° de biais jusqu'à
+   s = 14 à 24 m, puis se remet dans l'axe ; un trajet vers la Grande Pente garde son biais (12,4° au moins jusqu'à 28 m).
+   wMin : bord intérieur de la ligne pour ces départs (au lieu de −hw) ; band : profondeur de la bande (m, au lieu de 12) ;
+   cap : cap de lancement strict (degrés) là où les règles de S04 ne s'appliquent pas ; wBiais : un franchissement en biais
+   à l'intérieur de cette limite n'a droit qu'au cap strict. Les autres pistes n'ont pas de départ serré. */
+export const CHRONO_SERRE = { 'Java': { wMin: -12.5, wBiais: -9.5, band: 28, cap: 8 } };
+export function chronoSerre(p) { return CHRONO_SERRE[p.name] ?? null; }
 
 export function __set_riderDirty(v) { return (riderDirty = v); }
 

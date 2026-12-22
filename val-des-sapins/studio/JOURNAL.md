@@ -20,6 +20,17 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S05-java-serre · 2026-12-22 · commit (ce commit)
+- **Backlog** : B35, B38, B36
+- **Fait** : Java pris au plus court (`S[14]` à `S[16]`) est chronométré : ligne élargie de 2,5 m côté intérieur, bande de
+  28 m et cap strict de 8°, réglages propres à Java ; le message dit « Compté depuis la banderole » quand le chrono part
+  en différé ; le temps court depuis la dernière reprise à 9 km/h (plus de gain par un départ lent en biais).
+- **Contrôle** : cycle allégé à la demande du propriétaire (quota). Relecture du diff par le directeur OK ; tests du
+  développeur : java-serre 4/4, ligne-intention et ligne-armee 6/6, camera-depart 5/5, slalom et hud 5/5, save, boot
+  et robot 9/9. 0 chrono parasite sur 612 + 375 + 4 275 trajets. Pas de QA indépendante.
+- **Allers-retours** : 0
+- **Reste / limites** : B42.
+
 ### Playtest · 2026-12-07 · commit ea717ca
 - **Objet** : vérification de S01 à S04 (zone lente, départ, chronos), premières minutes ; ordinateur, téléphone
   paysage et portrait.
