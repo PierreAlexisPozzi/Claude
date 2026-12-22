@@ -30,7 +30,7 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B19 | P2 | Entrer dans un bâtiment pendant une poursuite : aucun message (pause, pas refuge) | P4 | playtest 30/11 §9 (et 29/11 §10) | à faire |
 | B20 | P2 | S'arrêter juste hors du cercle ne suffit pas (rattrapé en 19 s à 175 m), alors que le toast laisse croire le contraire | P4 | playtest 30/11 §10 | à faire |
 | B21 | P2 | Équilibrage : 2,5 s en forêt suffisent à arrêter une poursuite à 2 flocons (trop facile) | P1 | playtest 30/11 §11 | à faire |
-| B22 | P1 | Sortie de bâtiment : caméra dans le bâtiment pour 233 portes sur 268 (téléphone), skieur invisible | P4, P5 | fiche S02 | à faire |
+| B22 | P1 | Sortie de bâtiment : caméra dans le bâtiment pour 233 portes sur 268 (téléphone), skieur invisible | P4, P5 | fiche S02 | fiche prête (S08) |
 | B23 | P2 | Pisteur qui part d'une gare devant le joueur (`dispatch`, gare à 91 m) : rattrapage quasi immédiat | P1 | fiche S01 | à faire |
 | B24 | P3 | Banderoles 3D « Zone lente » à l'entrée des fronts de neige | P2, P4 | fiche S01 | à faire |
 | B25 | P2 | Vouvoiements dans le HUD, contraires au ton (« Vous traversez le village », `hud.ts:141` ; « Choisissez votre piste » au départ ; carnet « vous quittez », `journal.ts:73`) | Ton | fiches S01, S02 | à faire |
@@ -49,7 +49,7 @@ Source des entrées initiales : rapport de playtest du 29/11/2026 (`../review/pl
 | B38 | P2 | Chrono différé (Java en coupant vers S[12]–S[13]) : il apparaît 6,5 à 10,9 m après la banderole en affichant déjà 0:02.1 à 0:02.8, banderole derrière le skieur ; le joueur peut croire à un bug. Piste : toast « Départ · Java (+2,4 s depuis la ligne) » ou affichage dès l'armement | P4 | playtest 07/12 §3 | livré (S05) |
 | B39 | P3 | Pastille de zone lente qui clignote (3 disparitions en 1,3 s en freinant ou tournant) ; à Plagne Centre (−202 ; −107), deux zones presque jointives enchaînent « Fin de zone lente » et « Zone lente dans 20 m » en 1 s | P4 | playtest 07/12 §5 | à faire |
 | B40 | P1 | Intérieurs trop nus et plats : les rapprocher de l'image fournie par le propriétaire (salle commune au coin du feu : cheminée, sapin, longue table dressée, pierre, poutres, bougies) pour chalets, appartements, studios et bar | P2, P5 | demande du propriétaire, 22/12 | livré (S06) |
-| B41 | P2 | Étendre la qualité de S06 aux commerces, hall, local à skis, bureaux et postes de contrôle | P2 | fiche S06 | à faire |
+| B41 | P2 | Étendre la qualité de S06 aux commerces, hall, local à skis, bureaux et postes de contrôle | P2 | fiche S06 | fiche prête (S09) |
 | B42 | P3 | Suites de S05, à juger au playtest : temps affiché au départ jusqu'à 5,6 s (`S[16]` à 12 km/h) ; message long sur téléphone (« Compté depuis ta relance après la banderole ») ; Java coupé au-delà de `S[17]` toujours sans chrono ni message | P4 | réalisation S05 | à faire |
 | B43 | P2 | Téléphone : aucun chalet visitable (`buildings.ts` n'y garde que les 90 plus grands bâtiments) ; en garder quelques-uns près des villages sans dépasser 400 appels de dessin | P2, P5 | réalisation S06 | en cours (S07) |
 | B44 | P3 | Finitions de S06 : studio et deux-pièces plus simples que le chalet, plan du chalet unique (miroir une fois sur deux), couronne sombre la nuit, trait fin dans l'enduit au-dessus de certaines fenêtres, fenêtre du chalet peu lumineuse de jour | P2 | captures S06 | à faire |

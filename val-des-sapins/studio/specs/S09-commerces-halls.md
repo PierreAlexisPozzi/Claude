@@ -1,0 +1,69 @@
+# S09-commerces-halls : des commerces et des halls à la hauteur des chalets
+
+- **Backlog** : B41 (demande du propriétaire, 22/12/2026) · **Pilier** : P2, P5 · **Taille** : L
+- **Statut** : validée (à réaliser après la livraison de S08)
+
+## Problème joueur
+S06 a refait chalets, appartements, studios et bars. Les autres pièces datent de T16
+(`review/vues/T16/ordinateur/interieur-*.jpg`) : boîtes à arêtes vives, murs et plafonds gris unis, lumière à plat,
+comptoirs vides. Passer d'un bar chaleureux à ces pièces casse l'illusion.
+
+Défauts relevés sur les captures : hall gris et presque vide ; béton des murs et de l'escalier étiré en rayures ; skis et
+vestes réduits à des planches de couleur ; comptoirs en « papier froissé » ; pains et souvenirs tous identiques ; office
+de tourisme blanc, plan des pistes illisible.
+
+## État actuel
+`rooms.ts` : `hall`, `skiroom`, `control`, `controlG`, `skishop`, `food` (épicerie, boucherie, fromagerie, boulangerie),
+`boutique` (souvenirs, pharmacie), `office` (agence, banque, office de tourisme, laverie). À réutiliser : `room-kit.ts`,
+`room-decor.ts`, l'éclairage `R.cosy` (`interiors.ts` `cosyLight`, `COSY_LOOK`).
+
+## Comportement attendu
+**Une ambiance par famille**, avec les matières, les arêtes arrondies et les ombres de S06. Tout ne doit pas devenir une
+salle au coin du feu.
+
+| Famille | Pièces | Ambiance |
+|---|---|---|
+| A. Montagne chaleureuse | location de skis, boulangerie, fromagerie, boucherie, épicerie, souvenirs | bois, enduit, poutres ou lambris, suspensions chaudes, guirlande discrète en vitrine |
+| B. Accueil soigné | hall, office de tourisme, agence, banque | dalles, bois clair, assises, lumière chaude mais plus claire, grand plan des pistes lisible |
+| C. Clair et pratique | pharmacie, laverie, local à skis | propre et plus lumineux, blanc légèrement chaud, matières crédibles |
+| D. Technique | postes de contrôle et de commande | lampe de bureau, écrans comme points forts, dehors bien visible ; pas de décor de fête |
+
+**Une pièce maîtresse par lieu, visible dès l'apparition :**
+- **Location de skis** : mur de skis avec spatules, fixations et décors variés ; vestes en forme de vestes ; établi.
+- **Boulangerie** : vitrine éclairée de viennoiseries, tartes et pains différents, four ou panetière au fond.
+- **Fromagerie, boucherie** : meules entamées ; jambons et saucissons suspendus.
+- **Épicerie** : rayons variés, cagettes, vin et produits de Savoie. **Souvenirs** : luges, cloches, peluches, boules à neige.
+- **Hall** : coin d'attente (fauteuils, tapis, petit sapin), boîtes aux lettres, ascenseur, escalier sans rayures.
+- **Office de tourisme** : plan des pistes tiré des vraies données du jeu, présentoir de dépliants, comptoir bois.
+- **Local à skis** : râteliers avec les mêmes skis, chaussures qui sèchent, banc, fartage.
+- **Banque, agence, pharmacie, laverie** : finition commune et un ou deux détails propres ; pas davantage.
+
+**Conservé** : dimensions, portes, actions (« Appeler… au comptoir », arrêt de la remontée), écrans, noms des lieux.
+Aucune marque réelle.
+
+## Ordre de réalisation (coupe possible après chaque lot)
+1. Location de skis, boulangerie, hall, office de tourisme. 2. Fromagerie, boucherie, épicerie, souvenirs, local à skis.
+3. Postes, banque, agence, pharmacie, laverie. Un lot non fini n'est pas livré à moitié : il retourne au backlog.
+
+## Hors périmètre
+Personnages dans les pièces, achats ou nouvelles actions, chalets, appartements, studios et bars (→ B44).
+
+## Critères d'acceptation
+1. Captures à l'apparition, sans bouger, de jour (11 h) et de nuit (21 h), 1600 × 1067, des 4 pièces du lot 1 et d'au
+   moins une par famille ; 2 en 844 × 390. Pièce maîtresse visible, aucun objet réduit à un simple pavé coloré au
+   premier plan, aucune texture étirée.
+2. À côté de `review/vues/S06/bar-nuit.jpg`, le directeur juge la qualité comparable, chaque famille gardant son caractère.
+3. Même type, deux graines différentes : pièces distinguables (au moins couleurs, côté et garnissage).
+4. `checkRoom` sur toutes les portes : aucun échec, sol accessible ≥ 0,45, mêmes actions qu'avant.
+5. Appels à l'intérieur ≤ 120 sur ordinateur (Moyenne, ombres comprises) et ≤ 90 sur tactile ; triangles ≤ 600 000 et
+   ≤ 250 000 ; construction ≤ 400 ms ; aucun programme compilé à l'entrée.
+6. Mémoire : aucune croissance après la 2ᵉ entrée, sur 6 entrées et sorties, pour 4 types.
+7. Postes : écrans lisibles, arrêt et relance de la remontée inchangés, extérieur visible de jour comme de nuit.
+8. Chalet, appartement, studio et bar : signatures de `checkRoom` inchangées.
+
+## Non-régression
+`interieurs`, `interieurs-chaleur`, `shops`, `boot`, `save`, `telephone`. Nouveau test `tests/commerces.spec.ts`, découpé en
+tests de quelques minutes. Aucune sauvegarde, dépendance ni téléchargement, aucun tirage du générateur partagé.
+
+## Réalisation
+_À compléter par le développeur._
