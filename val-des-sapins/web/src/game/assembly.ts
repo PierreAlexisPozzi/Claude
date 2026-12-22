@@ -400,10 +400,13 @@ export function assembleBuilding(b) {
 export function updateNearBuildings(cam, budgetMs) {
   const t0 = performance.now();
   // in a dense station only the nearest ones are assembled (each is dozens of meshes)
-  const lim = IS_TOUCH ? 8 : 12, d2 = BUILDINGS.map(b => Math.hypot(b.x - cam.x, b.z - cam.z)), cut = d2.length > lim ? d2.slice().sort((a, c) => a - c)[lim - 1] : Infinity;
+  let lim = IS_TOUCH ? 8 : 12;
+  const d2 = BUILDINGS.map(b => { const d = Math.hypot(b.x - cam.x, b.z - cam.z); return b.late && d > NEAR.lateR + 15 ? 1e5 : d; });
+  if (BUILDINGS.some((b, i) => b.late && d2[i] < NEAR.lateR + 15)) lim -= NEAR.lateCost;   // S07
+  const cut = d2.length > lim ? d2.slice().sort((a, c) => a - c)[lim - 1] : Infinity;
   for (let i = 0; i < BUILDINGS.length; i++) {
     const b = BUILDINGS[i], dd = d2[i] <= cut ? d2[i] : Math.max(d2[i], NEAR.buildR + 71);
-    if (!b.detail && dd < NEAR.buildR && performance.now() - t0 < budgetMs) {
+    if (!b.detail && dd < (b.late ? NEAR.lateR : NEAR.buildR) && performance.now() - t0 < budgetMs) {
       // T4 : les atomes du bâtiment vont dans la réserve partagée (batch.ts) au lieu d'un groupe par bâtiment
       b.detail = assembleBuilding(b); b.dh = POOLS.detail.add(b.detail);
       setShellHidden(b, true);                     // the assembled version has its own masonry plinth
@@ -887,7 +890,10 @@ _ay = new V3(0, 1, 0);
 _ac = new THREE.Color();
 
 /* near firs: a moving set of 48 m chunks around the camera swaps the far cones for assembled trees */
-NEAR = { treeR: IS_TOUCH ? 70 : 130, buildR: IS_TOUCH ? 110 : 230, chunk: 48, protos: null, chunks: new Map(), grid: null, budget: 0 };
+// lateR (S07) : les chalets ajoutés sur téléphone ne sont détaillés (~100 000 triangles chacun) que de près, et ne prennent
+// pas de loin la place d'un des 8 bâtiments détaillés ; lateCost : près d'un chalet détaillé, autant de bâtiments éloignés
+// restent en version simple, pour compenser ses appels de dessin
+NEAR = { treeR: IS_TOUCH ? 70 : 130, buildR: IS_TOUCH ? 110 : 230, lateR: 35, lateCost: 2, chunk: 48, protos: null, chunks: new Map(), grid: null, budget: 0 };
 
 /* ---- buildings assembled from stones, logs, boards, balusters, shutters, snow ---- */
 BUILDINGS = [];

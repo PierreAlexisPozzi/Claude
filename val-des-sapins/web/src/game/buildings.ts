@@ -13,7 +13,7 @@ import { LIFTS, PISTES, ZN, ZR, clearGrid, pisteHeading, rasterSeg, tunnelLocal,
 import { MAX_ANISO, scene } from './render';
 import { CELL, HALF, VN, gridH, heights, mulberry32, obstacles, rnd } from './terrain';
 
-export let DECKS, VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID;
+export let DECKS, VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID, LATE_CHALETS;
 
 
 export function makeFacade(kind) {
@@ -216,11 +216,12 @@ export function footprintWhy(x, z, rot, w, d, maxDrop = 6, shop = false, liftIns
   return null;
 }
 
-export function claim(x, z, rot, w, d) {
+export function claim(x, z, rot, w, d, clear = true) {
   // collision: a row of circles along the long side, plus tree clearance
   const long = w >= d, L = long ? w : d, D = long ? d : w, r = D / 2 + 0.6;
   for (let u = -L / 2 + D / 2; u <= L / 2 - D / 2 + 0.01; u += Math.max(1, D / 2)) { const [px, pz] = long ? toWorld(x, z, rot, u, 0) : toWorld(x, z, rot, 0, u); obstacles.push({ x: px, z: pz, r }); }
   if (L <= D) obstacles.push({ x, z, r });
+  if (!clear) return;   // S07
   for (let u = -w / 2; u <= w / 2; u += 4) for (let v = -d / 2; v <= d / 2; v += 4) { const [px, pz] = toWorld(x, z, rot, u, v); rasterSeg(ZR, ZN - 1, px, pz, px, pz, 9, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); }
 }
 
@@ -543,18 +544,29 @@ export function bldPlPaquebot(x, z, rot, w, d) {
 // La Plagne: every surveyed building (largest first) as the closest of the game's building types, where it does
 // not sit on a run or a lift line; the high-rise stations (Plagne Centre, Aime 2000) get blocks, towers and the
 // long stepped "paquebot", the later villages wood-clad residences and chalets
+/* S07 : les chalets sont les plus petits, donc les derniers de la liste ; la limite du téléphone (90) les écartait tous.
+   Sur téléphone, la boucle continue donc jusqu'au rang 150, comme sur ordinateur, mais au-delà de 90 seuls les chalets
+   sont construits. Les autres bâtiments sont comptés : leur emprise et leurs commerces sont réservés le temps de la
+   boucle (le verdict d'emplacement des chalets suivants est alors celui de l'ordinateur), puis rendus à la fin.
+   Deux de ces chalets portent un commerce d'OSM sur ordinateur, dont un avec terrasse : sur téléphone ils restent de
+   simples chalets, sinon des commerçants déménageraient et les clients des autres terrasses seraient repartagés. */
+const CAP = 150, CAP_TOUCH = 90;
+/* le chalet de rang 151, seul dans son secteur, ne partage ses matières avec aucun voisin : la vue face à sa porte passait
+   de 377 à 414 appels de dessin, au-delà du plafond de 400. Il reste propre à l'ordinateur. */
+const LATE_SKIP = [188, -1216];
 export function buildPlagneBuildings() {
   const hamlets = PLAGNE.places.filter(q => q.kind !== 'peak');
   for (const q of hamlets) villageLabels.push({ name: q.name, x: q.x, z: q.z });
-  const list = PLAGNE.buildings.slice().sort((a, b) => b.w * b.d - a.w * a.d), cap = IS_TOUCH ? 90 : 150;   // ~5 draw calls each: keep the dense stations affordable
-  let placed = 0;
+  const list = PLAGNE.buildings.slice().sort((a, b) => b.w * b.d - a.w * a.d), full = IS_TOUCH ? CAP_TOUCH : CAP;   // ~5 draw calls each: keep the dense stations affordable
+  let placed = 0, built = 0;
+  const heldObst = new Set(), heldShops = [];   // S07 : réservations des bâtiments comptés sans être construits
   for (const b of list) {
-    if (placed >= cap) break;
+    if (placed >= CAP) break;
     let w = b.w, d = b.d, rot = b.rot;
     if (d > w) { [w, d] = [d, w]; rot -= Math.PI / 2; }
     const town = hamlets.reduce((m, q) => Math.hypot(q.x - b.x, q.z - b.z) < Math.hypot(m.x - b.x, m.z - b.z) ? q : m, hamlets[0]).name;
     const modern = /Centre|Aime/.test(town), area = w * d, nm = b.name || '', hsh = (hashSeed(b.x, b.z, 3) % 1000) / 1000;
-    let spec, pal = null;
+    let spec, pal = null, chalet = false;
     if (b.kind === 'construction' || /dameuse|Parking/i.test(nm) && area > 2000) continue;
     if (/Paquebot/i.test(nm)) { pal = PAL.aime; spec = { b: bldPlPaquebot, w: Math.min(w, 205), d: clamp(d, 30, 40) }; }
     else if (/Le France/i.test(nm)) { pal = { ...PAL.france, floors: Math.max(2, Math.round((b.h || 29) / FLOOR)), tower: false }; spec = { b: bldLeFrance, w: Math.min(w, 102), d: clamp(d, 16, 20) }; }   // 28,8 m (BD TOPO) : 10 niveaux, comme sur les photos
@@ -572,7 +584,7 @@ export function buildPlagneBuildings() {
     // bas, au lieu de chalets de pierre au milieu de la station
     else if (modern && area > 90 && b.levels > 0) { pal = { ...(/Aime/.test(town) ? PAL.aime : PAL.centre), floors: Math.max(2, Math.min(b.levels, 4)), tower: false }; spec = { b: bldPlSlab, w: clamp(w, 10, 40), d: clamp(d, 8, 14) }; }
     else if (area > 160) { pal = PAL.village; spec = { b: bldWoodRes, w: clamp(w, 18, 46), d: clamp(d, 11, 15) }; }
-    else spec = { b: (x, z, r, ww, dd) => bldStoneChalet(x, z, r, ww, dd, area < 110), w: clamp(w, 9, 16), d: clamp(d, 8, 11) };
+    else { chalet = true; spec = { b: (x, z, r, ww, dd) => bldStoneChalet(x, z, r, ww, dd, area < 110), w: clamp(w, 9, 16), d: clamp(d, 8, 11) }; }
     // the landmarks stand where they are, whatever runs past them; everything else keeps off runs and lift lines
     const landmark = spec.b === bldPlPaquebot || spec.b === bldLeFrance || /Club Med/i.test(nm);
     let bx = b.x, bz = b.z, stationIn = null;
@@ -602,7 +614,15 @@ export function buildPlagneBuildings() {
       }
       if (why) { REJECTED.push({ x: b.x, z: b.z, w: spec.w, d: spec.d, name: nm, kind: b.kind, why, rank: list.indexOf(b), tried }); continue; }
     }
-    if (spec.b !== bldLeFrance) claim(bx, bz, rot, spec.w, spec.d);   // Le France : seules ses ailes font obstacle (bldLeFrance)
+    const late = placed >= full;   // S07 : au-delà de la limite du téléphone
+    if (late) {
+      const o0 = obstacles.length, s0 = new Set(SHOPS_TAKEN);
+      CUR_FOOT = { x: b.x, z: b.z, rot, w, d }; attachShops({ x: bx, z: bz, rot, w: spec.w, d: spec.d }); CUR_FOOT = null;
+      for (const i of SHOPS_TAKEN) if (!s0.has(i)) heldShops.push(i);
+      if (!chalet || Math.hypot(bx - LATE_SKIP[0], bz - LATE_SKIP[1]) < 5) { claim(bx, bz, rot, spec.w, spec.d, false); for (let i = o0; i < obstacles.length; i++) heldObst.add(obstacles[i]); placed++; continue; }
+      LATE_CHALETS.push({ x: bx, z: bz, rot, w: spec.w, d: spec.d });   // arbres et rochers retirés après leur placement (vegetation.ts) : la forêt ne change pas ailleurs
+    }
+    if (spec.b !== bldLeFrance) claim(bx, bz, rot, spec.w, spec.d, !late);   // Le France : seules ses ailes font obstacle (bldLeFrance)
     // T5 ter : la façade avant (v > 0 : galerie, commerces, terrasse) est tournée vers le front de neige
     if (frontSide(bx, bz, rot, spec.w, spec.d) < 0) rot += Math.PI;
     const tp = spec.b === bldPlPaquebot || spec.b === bldLeFrance ? null : planTerrace(bx, bz, rot, spec.w, spec.d, isPC(pal));
@@ -614,6 +634,7 @@ export function buildPlagneBuildings() {
       CUR_FLOOR = fr.L;
       if (pal.floors) pal = { ...pal, floors: Math.max(2, pal.floors + Math.round((g0 - fr.L) / FLOOR)) };
     }
+    if (tp && late) TERRACES.pop();   // S07 : la neige est aplanie comme sur ordinateur (même altitude), sans la terrasse
     if (tp) {
       const g0 = groundMax(bx, bz, spec.w, spec.d, rot) + 0.3;
       flattenRect(bx, bz, rot, tp.uc - tp.W / 2 - 1, tp.uc + tp.W / 2 + 1, spec.d / 2 - 1.5, spec.d / 2 + tp.g + tp.D + 1, tp.L);
@@ -624,8 +645,8 @@ export function buildPlagneBuildings() {
     const n0 = BUILDINGS.length;
     CUR_FOOT = { x: b.x, z: b.z, rot, w, d };   // emprise IGN : les commerces qu'elle contient vont à cet immeuble
     const o0 = obstacles.length;
-    CUR_PAL = pal; CUR_PAQ = paq; spec.b(bx, bz, rot, spec.w, spec.d); CUR_PAL = null; CUR_FLOOR = null; CUR_PAQ = null; placed++;
-    for (let i = n0; i < BUILDINGS.length; i++) if (!BUILDINGS[i].shopList) attachShops(BUILDINGS[i]);   // chalets et autres : vitrines OSM ou logements
+    CUR_PAL = pal; CUR_PAQ = paq; spec.b(bx, bz, rot, spec.w, spec.d); CUR_PAL = null; CUR_FLOOR = null; CUR_PAQ = null; placed++; built++;
+    for (let i = n0; i < BUILDINGS.length; i++) if (late) Object.assign(BUILDINGS[i], { shopList: [], late: true }); else if (!BUILDINGS[i].shopList) attachShops(BUILDINGS[i]);   // chalets et autres : vitrines OSM ou logements
     CUR_FOOT = null;
     if (stationIn) {   // la gare reste accessible : pas d'obstacle de cet immeuble autour de la gare, de l'embarquement et de l'arrivée
       const pts = [stationIn.board, stationIn.exit && { x: stationIn.exit[0], z: stationIn.exit[1] }].filter(Boolean);
@@ -635,11 +656,13 @@ export function buildPlagneBuildings() {
     // T6 : pas de sapins au cœur ni sur le front de neige de Plagne Centre : 25 m autour des immeubles, 45 m devant leur
     // façade avant
     if (/Centre/.test(town)) for (let i = n0; i < BUILDINGS.length; i++) { const B = BUILDINGS[i]; clearRect(B.x, B.z, B.rot, -B.w / 2 - 25, B.w / 2 + 25, -B.d / 2 - 25, B.d / 2 + 45); }
-    if (tp && BUILDINGS.length > n0) BUILDINGS[BUILDINGS.length - 1].terrace = tp;
+    if (tp && BUILDINGS.length > n0) BUILDINGS[BUILDINGS.length - 1][late ? 'noTerrace' : 'terrace'] = tp;   // S07 : noTerrace, place gardée libre pour la porte (doors.ts)
     if (paq) for (const t of paq.decks) if (BUILDINGS[n0 + t.k]) BUILDINGS[n0 + t.k].terrace = t;
     if (fr && BUILDINGS.length > n0) { const b = BUILDINGS[BUILDINGS.length - 1]; FRONTS.push({ x: b.x, z: b.z, rot: b.rot, w: b.w, d: b.d, L: fr.L, top: b.top, ok: fr.ok }); }
   }
-  console.info('La Plagne: ' + placed + ' buildings of ' + list.length);
+  for (let i = obstacles.length - 1; i >= 0 && heldObst.size; i--) if (heldObst.delete(obstacles[i])) obstacles.splice(i, 1);
+  for (const i of heldShops) SHOPS_TAKEN.delete(i);
+  console.info('La Plagne: ' + built + ' buildings of ' + list.length);
   buildTerraces();
 }
 
@@ -1031,5 +1054,5 @@ CUR_PAL = null;
    the bar or the parapet, with a mulled wine, a beer, a glass of red or a cone of chips. */
 TERRACE_FOLK = [];
 CUR_FLOOR = null;
-DECKS = []; TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = [];
+DECKS = []; TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = []; LATE_CHALETS = [];
 }

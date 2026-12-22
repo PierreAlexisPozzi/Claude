@@ -119,6 +119,7 @@ export function genLamps() {
     for (let u = -mu; u <= mu + 0.01; u += SP_V) for (const v of [-mv, mv]) cand.push([u, v, 0, Math.sign(v)]);
     for (let v = -mv + SP_V; v <= mv - SP_V + 0.01; v += SP_V) for (const u of [-mu, mu]) cand.push([u, v, Math.sign(u), 0]);
     for (const [u, v, nu, nv] of cand) {
+      if (b.noTerrace && v > 0 && Math.abs(u - b.noTerrace.uc) < b.noTerrace.W / 2 + 1.5) { rej('terrasse'); continue; }   // S07 : terrasse omise sur téléphone, pas de mât devant la porte
       // local → monde (inverse du test de rectangle)
       const x = b.x + u * c + v * s, z = b.z - u * s + v * c, ox = nu * c + nv * s, oz = -nu * s + nv * c;
       const w = why(x, z, OBS) || (tooClose(x, z, GAP_V) ? 'voisin' : null);

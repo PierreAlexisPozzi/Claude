@@ -20,7 +20,18 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
-### S06-interieurs-chaleureux · 2026-12-22 · commit (ce commit)
+### S07-chalets-telephone · 2026-12-22 · commit (ce commit)
+- **Backlog** : B43
+- **Fait** : 17 des 18 chalets de l'ordinateur existent sur téléphone, au même endroit et avec la même porte (16 autour
+  de Plagne 1800, 1 près de Plagne Villages) ; ordinateur inchangé. Deux y sont sans commerce ni terrasse.
+- **Contrôle** : cycle allégé (quota). Une reprise par le directeur : le chalet 151, qui faisait passer une vue à 414
+  appels, est retiré du téléphone ; près d'un chalet, deux bâtiments éloignés de plus restent en version simple.
+  Code final : chalets-telephone 4/4 et non-régression ciblée (voir la fiche). Pas de QA indépendante.
+- **Allers-retours** : 1
+- **Reste / limites** : trois vues face à une porte dépassaient déjà 400 appels et montent encore (jusqu'à 503) ; pas
+  d'essai sur un vrai téléphone ; accès en pente à certaines portes.
+
+### S06-interieurs-chaleureux · 2026-12-22 · commit 6821f73
 - **Backlog** : B40, B04, B05
 - **Fait** : chalets, appartements, studios et bars refaits d'après l'image du propriétaire : cheminée, sapin et
   paquets, longue table dressée, vaisselier, pierre, poutres, guirlandes, bougies ; feu à ombres portées et reflets
