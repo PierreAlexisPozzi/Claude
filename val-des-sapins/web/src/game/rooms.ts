@@ -10,8 +10,11 @@ import { atomGeo, MATTER_MAT } from './assembly';
 import { detailMat, pbr } from './materials';
 import { mulberry32 } from './terrain';
 import { KIT_MK, bake, castsShadow, instGeo, isKit, kitGeo } from './room-kit';
-import { ESSENCES, FETES, candle, cosyBed, cosySofa, oldSkis, plankDoor, smallTable, stove, teaThings, armchair, beams, bottle, candlestick, curtains, deepWindow, dresser, farmTable, fireplace, flags, garland, gifts, glow, greens, hang, rubble, setting, shade, strawChair, toy, wreath, xtree } from './room-decor';
+import { ESSENCES, FETES, candle, cosyBed, cosySofa, oldSkis, plankDoor, smallTable, stove, teaThings, armchair, beams, bottle, candlestick, curtains, deepWindow, dresser, farmTable, fireplace, flags, garland, gifts, glow, greens, hang, rubble, setting, shade, sprig, strawChair, toy, wreath, xtree } from './room-decor';
 import { IS_TOUCH, qName } from './core';
+import { PLAN, SHOP_MK } from './shop-kit';
+import { LED, LEDW, flour, lamp, lean, lite, VESTES, bake1, basketAt, boards, boots2, breadOven, easel, framed, helmet, matRug, pavers, peel, poles, print, railOf, shelfGarland, showcase, sign, skiPair, slatCeil, tart, till, wainscot, wallF, woodCounter, woodShelves, woolPile } from './shop-decor';
+import { paintPlan } from './pistes-plan';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), X1 = V(1, 0, 0), Y1 = V(0, 1, 0), Z1 = V(0, 0, 1);
 const C = (c) => (c && c.isColor ? c.clone() : new THREE.Color(c));
@@ -33,6 +36,7 @@ const MK = {
   glass: () => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.13, depthWrite: false, envMapIntensity: 1.4 }),
   lit: () => new THREE.MeshBasicMaterial({ color: '#ffffff' }),
   ...KIT_MK,
+  ...SHOP_MK,
 };
 export const imat = (k) => { if (!IM[k]) { IM[k] = MK[k](); IM[k].vertexColors = true; } return IM[k]; };
 /** compile les matières avant la première entrée (évite une saccade) */
@@ -156,15 +160,15 @@ function onWall(R, side, u, v, p) {
 function wbox(R, side, mat, u, v, p, su, sv, sp, col) { const [x, y, z] = onWall(R, side, u, v, p), ns = side === 'N' || side === 'S'; R.box(mat, x, y, z, ns ? su : sp, sv, ns ? sp : su, col); }
 
 function opening(R, side, q, wm) {
-  const T = R.T || TW;
+  const T = R.T || TW, FM = q.fmat || 'plastic';   // S09 : menuiseries de bois des commerces
   const u0 = q.u - q.w / 2, u1 = q.u + q.w / 2, h = q.v1 - q.v0, vc = (q.v0 + q.v1) / 2, FR = q.frame || '#e9e9e6';
   if (q.kind === 'gap') return;
   if (q.kind === 'win' || q.kind === 'gdoor') {
     // dormant et ouvrant : profils de 7 cm, vitrage au milieu du mur
-    for (const [u, su] of [[u0 + 0.035, 0.07], [u1 - 0.035, 0.07]]) wbox(R, side, 'plastic', u, vc, T / 2, su, h, 0.1, FR);
-    for (const [v, sv] of [[q.v0 + 0.035, 0.07], [q.v1 - 0.035, 0.07]]) wbox(R, side, 'plastic', q.u, v, T / 2, q.w, sv, 0.1, FR);
-    if (q.w > 1.25) wbox(R, side, 'plastic', q.u, vc, T / 2, 0.06, h, 0.09, FR);   // meneau
-    if (h > 1.9 && q.kind === 'win') wbox(R, side, 'plastic', q.u, q.v1 - 0.45, T / 2, q.w, 0.05, 0.09, FR);   // imposte
+    for (const [u, su] of [[u0 + 0.035, 0.07], [u1 - 0.035, 0.07]]) wbox(R, side, FM, u, vc, T / 2, su, h, 0.1, FR);
+    for (const [v, sv] of [[q.v0 + 0.035, 0.07], [q.v1 - 0.035, 0.07]]) wbox(R, side, FM, q.u, v, T / 2, q.w, sv, 0.1, FR);
+    if (q.w > 1.25) wbox(R, side, FM, q.u, vc, T / 2, 0.06, h, 0.09, FR);   // meneau
+    if (h > 1.9 && q.kind === 'win') wbox(R, side, FM, q.u, q.v1 - 0.45, T / 2, q.w, 0.05, 0.09, FR);   // imposte
     wbox(R, side, 'glass', q.u, vc, T / 2, q.w - 0.08, h - 0.08, 0.012, '#dfe8ee'); if (R.cosy) wbox(R, side, 'dusk', q.u, vc, T / 2 - 0.02, q.w - 0.06, h - 0.06, 0.002, '#ffffff');
     if (q.kind === 'gdoor') { wbox(R, side, 'metal', q.u, 1.05, T / 2 + 0.07, q.w * 0.7, 0.04, 0.04, '#c9ccd0'); return; }
     if (q.v0 > 0.3) wbox(R, side, q.sill || 'stone', q.u, q.v0 - 0.02, T / 2 + 0.1, q.w + 0.12, 0.04, 0.26, q.sillCol || '#e4e1da');   // tablette
@@ -364,12 +368,13 @@ function entry(R, side, x, ctx, w = 0.95, o = {}) {
   R.spawn = { x, z: z + dir * 0.85, yaw: side === 'S' ? 0 : Math.PI };
   R.act(x, z + dir * 0.5, 'Sortir', ctx.exit, { r: 1.25, exit: true });
   R.keep = { x0: x - w / 2 - 0.45, x1: x + w / 2 + 0.45, z0: side === 'S' ? z : z - 1.5, z1: side === 'S' ? z + 1.5 : z };
-  return Object.assign({ side, u: x, w, v0: 0, v1: o.h || 2.1, kind: o.kind || 'door', col: o.col, frame: o.frame, glass: o.glass });
+  return Object.assign({ side, u: x, w, v0: 0, v1: o.h || 2.1, kind: o.kind || 'door', col: o.col, frame: o.frame, fmat: o.fmat, glass: o.glass });
 }
 
 /* S06 : logements de vacances : mêmes matières et même lumière que le chalet, à leur échelle */
 const LIMES = ['#e0c090', '#e6cc9e', '#d8bd92', '#dfc6a2', '#cfc0a0'];   // enduits des logements
 const LAINES = ['#8a3a2c', '#6a7a5c', '#9a7a54', '#7a7f8a', '#a0623c', '#5a7484'];   // canapés
+const WARM2 = new THREE.Color(1, 0.7, 0.42), WARM3 = new THREE.Color(1, 0.84, 0.66);   // S09 : suspensions des commerces et des halls, plus claires que le feu
 const APPOINT = [new THREE.Color(1, 0.52, 0.21), new THREE.Color(1, 0.58, 0.28)];
 /** murs, sol de planches, plafond de lambris et solives ; renvoie l'essence, la palette et le dessous des solives */
 function cosyShell(R, d, ops, o = {}) {
@@ -454,36 +459,44 @@ function apt(d, ctx) {
   return R;
 }
 
+/** S09 : hall d'immeuble : coin d'attente et petit sapin, ascenseur, boîtes aux lettres de bois, escalier qui monte dans sa cage */
 function hall(d, ctx) {
-  const R = new Room(d.seed, 8.4, 6.2, 2.8), r = R.r, m = r() < 0.5 ? 1 : -1, { W, D, H } = R;
-  const door = entry(R, 'N', m * 1.2, ctx, 1.6, { kind: 'gdoor', h: 2.3, frame: '#4a4f57' });
-  const ops = [door, { side: 'N', u: m * 1.2 - m * 1.55, w: 1.3, v0: 0, v1: 2.3, kind: 'win', frame: '#4a4f57' }, { side: 'N', u: m * 1.2 + m * 1.55, w: 1.3, v0: 0, v1: 2.3, kind: 'win', frame: '#4a4f57' }];
-  shell(R, { wall: { mat: d.wood ? 'plank' : 'concrete', col: d.wood ? '#c39a6c' : '#d9d4cb' }, walls: { S: { mat: 'paint', col: R.pick(['#e9e4da', '#d8dde2']) } }, floor: { kind: 'tiles', col: R.pick(['#8a8580', '#b9b2a6', '#5a5c60']), col2: R.pick([null, '#d8d2c6']), size: 0.5 }, ops });
-  R.win = { x: m * 1.2, y: 1.15, z: D / 2, w: 4.4, h: 2.3 };
-  R.box('fabric', m * 1.2, 0.008, D / 2 - 0.75, 2.2, 0.016, 1.2, '#2a2b2d');   // tapis-brosse
-  // boîtes aux lettres
-  const mf = R.f(m * -(W / 2 - 0.02) + 0, D / 2 - 1.7, m * Math.PI / 2);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { mf.box('metal', -0.6 + i * 0.32, 1.2 + j * 0.2, 0.12, 0.3, 0.18, 0.24, '#a7adb3'); mf.box('metal', -0.6 + i * 0.32, 1.24 + j * 0.2, 0.243, 0.16, 0.015, 0.004, '#2a2d31'); }
-  mf.solid(-0.12, 0.12, 1.3, 0.3);
-  // ascenseur et escalier au fond
-  const ef = R.f(-m * 1.4, -D / 2 + 0.01);
-  ef.box('metal', 0, 1.1, 0.02, 1.3, 2.2, 0.04, '#8d9298'); ef.box('metal', -0.32, 1.05, 0.045, 0.6, 2.05, 0.012, '#b8bdc2'); ef.box('metal', 0.32, 1.05, 0.045, 0.6, 2.05, 0.012, '#b8bdc2');
-  ef.box('metal', 0.85, 1.1, 0.03, 0.12, 0.25, 0.03, '#6a6e72'); ef.at('disc', 'lit', 0.85, 1.15, 0.05, 0.04, 0.01, 0.04, C('#ffbf5a').multiplyScalar(3));
-  ef.box('lit', 0, 2.3, 0.04, 0.5, 0.08, 0.01, C('#ff9a3a').multiplyScalar(1.6)); ef.solid(0, 0.1, 1.4, 0.2);
-  const st = R.f(m * (W / 2 - 1.1), -D / 2 + 2.7, 0);   // escalier qui monte vers le mur du fond (palier hors champ)
-  for (let i = 0; i < 9; i++) { st.box('concrete', 0, 0.09 + i * 0.18, -i * 0.28, 1.2, 0.18, 0.3, '#b9b4aa'); if (i) st.box('concrete', 0, (i * 0.18) / 2, -i * 0.28, 1.2, i * 0.18, 0.3, '#a8a39a'); }
-  st.box('metal', -m * 0.62, 1.25, -1.12, 0.04, 0.04, 2.6, '#3a3c40'); st.solid(0, -1.12, 1.3, 2.6);
-  // casiers à skis le long du mur latéral, bancs, sèche-chaussures
-  const lf = R.f(m * (W / 2 - 0.27), 0.9, -m * Math.PI / 2);
-  for (let i = 0; i < 6; i++) locker(lf, -1.0 + i * 0.4, 0.38, 1.9, R.pick(['#2f6d9a', '#c9503a', '#3f7a4a', '#d29a3e', '#7a8a9a']));
-  bench(R.f(0.2 * m, 0.3), 1.8); bench(R.f(-0.2 * m + m * -1.8, 0.8, Math.PI / 2), 1.4);
-  const bf = R.f(-m * (W / 2 - 0.05), -0.6, m * Math.PI / 2); bf.box('metal', 0, 0.9, 0.1, 1.8, 0.04, 0.12, '#55595e');
-  for (let k = 0; k < 5; k++) bootsPair(bf, -0.75 + k * 0.38, 0.55, 0.2, R.pick(['#2a2d33', '#e8e8ea', '#d8342c', '#1f5fbf']));
-  bf.solid(0, 0.2, 1.8, 0.5);
-  // tableau d'affichage, plantes
-  const nb = R.f(0, -D / 2 + 0.01); nb.box('wood', 0.3 * m, 1.5, 0.02, 1.2, 0.8, 0.03, '#b88a5a'); for (let k = 0; k < 6; k++) nb.box('plastic', 0.3 * m + (R.r() - 0.5) * 0.9, 1.5 + (R.r() - 0.5) * 0.5, 0.04, 0.2, 0.28, 0.004, R.pick(['#ffffff', '#f2e6a0', '#cfe3f0', '#f3c9c0']));
-  plant(R.f(-m * (W / 2 - 0.5), D / 2 - 0.5), '#5a5c60');
-  panelLight(R, 0, 0.6, 1.2, 0.6, 3.2); panelLight(R, -m * 1.4, -1.9, 1.0, 0.5, 2.4); panelLight(R, m * 2.2, 1.6, 1.0, 0.5, 2.4);
+  const R = new Room(d.seed, 8.4, 6.2, 2.8), r = R.r, m = r() < 0.5 ? 1 : -1, { W, D, H } = R; R.cosy = true; R.mood = 'accueil';
+  const ess = R.pick(ESSENCES), fete = R.pick(FETES), P = R.pick([{ wall: '#e6d6b8', wood: '#b9854e', sol: ['#a89c8a', '#9a8f80', '#b3a692'], cuir: '#8a4a2a', tapis: ['#7a3226', '#d8c49a'] }, { wall: '#dcd3c0', wood: '#a06f3e', sol: ['#8d8f8c', '#7d807e', '#999a94'], cuir: '#4d5f50', tapis: ['#48594c', '#d6cbb0'] }, { wall: '#e4d2b4', wood: '#c4935a', sol: ['#b09a82', '#a28c74', '#bda890'], cuir: '#4a5a6c', tapis: ['#34506a', '#dccba4'] }]);
+  const F = '#6a4a30', door = entry(R, 'N', m * 1.2, ctx, 1.6, { kind: 'gdoor', h: 2.3, frame: F, fmat: 'wood' }); R.spawn.yaw = Math.PI + m * 0.3;   // on entre tourné vers le coin d'attente
+  const sx = m * 3.1, win = (u) => ({ side: 'N', u, w: 1.3, v0: 0, v1: 2.3, kind: 'win', frame: F, fmat: 'wood' }), cage = { side: 'S', u: sx, w: 1.24, v0: 0, v1: 2.62, kind: 'gap' }, ops = [door, win(m * 1.2 - m * 1.55), win(m * 1.2 + m * 1.55), cage];
+  shell(R, { wall: { mat: 'plaster', col: P.wall }, floor: { kind: 'none' }, ceilMat: 'wood', ceil: dk(P.wood, 0.7), ops }); pavers(R, 0.9, 0.62, P.sol, '#6a6258', { jit: 0.1 }); slatCeil(R, dk(P.wood, 0.95), 0.2);
+  for (let i = 0; i < 4; i++) R.box('beam', 0, H - 0.09, -D / 2 + 0.75 + i * 1.55, W, 0.15, 0.16, dk(ess.main, 0.95));
+  R.win = { x: m * 1.2, y: 1.15, z: D / 2, w: 4.4, h: 2.3 }; matRug(R.f(m * 1.2, D / 2 - 0.75), 2.2, 1.1, '#3a332c', '#6a5a44');
+  // mur du fond : claire-voie de bois autour de l'ascenseur, soubassement ailleurs
+  const S = R.f(0, -D / 2), ax = -m * 0.95, lo = Math.min(ax - 1.05, ax + 1.05); boards(R, 'S', 0.1, H, P.wood, { x0: lo, x1: lo + 2.1, bw: 0.07, gap: 0.022, t: 0.035, z: 0.012 }); S.box('wood', ax, H / 2, 0.006, 2.1, H, 0.012, dk(P.wood, 0.35)); S.box('wood', ax, 0.05, 0.03, 2.1, 0.1, 0.06, dk(P.wood, 0.6));
+  for (const s of ['E', 'W']) wainscot(R, s, 1.0, P.wood, { ops });
+  { const ef = S.sub(ax, 0.05); ef.box('moellon', 0, 2.24, 0.03, 1.5, 0.2, 0.12, '#8f877a'); for (const s of [-1, 1]) ef.box('moellon', s * 0.67, 1.07, 0.03, 0.16, 2.14, 0.12, '#8f877a'); ef.box('iron', 0, 1.07, 0.0, 1.2, 2.14, 0.02, '#2a2826'); for (const s of [-1, 1]) { ef.box('steel', s * 0.298, 1.07, 0.02, 0.585, 2.1, 0.02, '#b9b2a6'); ef.box('steel', s * 0.298, 1.07, 0.031, 0.5, 0.05, 0.006, '#8c867c'); ef.box('steel', s * 0.05, 1.05, 0.036, 0.02, 0.5, 0.02, '#cfc6b6'); }
+    print(ef, 'lift', 0, 2.24, 0.0925, 0.2, 0.15); ef.box('lit', 0, 2.24, 0.0905, 0.215, 0.165, 0.002, glow(0.6, 0.24, 0.05)); ef.box('brass', m * 0.92, 1.12, 0.03, 0.1, 0.24, 0.02, '#b98a3a'); for (const q of [0, 1]) ef.tilt('disc', q ? 'brass' : 'lit', m * 0.92, 1.16 - q * 0.08, 0.044, 0.04, 0.014, 0.04, Math.PI / 2, q ? '#8a6526' : glow(3, 1.5, 0.4)); ef.solid(0, 0.05, 1.5, 0.2); }
+  // boîtes aux lettres : meuble de bois, portes et porte-noms
+  { const bx = m * 1.22, bw = 1.75, [nx, ny] = [[5, 4], [4, 4], [5, 3]][(d.seed >>> 3) % 3], w = bw / nx, h = 0.2, y0 = ny > 3 ? 0.98 : 1.1, sur = (d.seed >>> 5) % 3; S.box('wood', bx, y0 + (ny * h) / 2, 0.13, bw + 0.08, ny * h + 0.08, 0.26, dk(P.wood, 0.62)); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const x = bx - bw / 2 + (i + 0.5) * w, y = y0 + (j + 0.5) * h; S.box('wood', x, y, 0.267, w - 0.014, h - 0.014, 0.022, R.jit(P.wood, 0.2)); S.box('iron', x, y + 0.055, 0.28, w * 0.56, 0.016, 0.006, '#1c1815'); print(S, 'nom' + ((i + j * nx) % 8), x, y - 0.005, 0.2795, 0.15, 0.04); S.k('knob', 'brass', x + w * 0.36, y - 0.052, 0.278, 0.018, '#b98a3a'); }
+    S.box('wood', bx, 0.72, 0.16, bw + 0.12, 0.045, 0.34, dk(P.wood, 1.05)); for (const s of [-1, 1]) S.box('wood', bx + s * (bw / 2 - 0.05), 0.35, 0.16, 0.06, 0.7, 0.28, dk(P.wood, 0.7)); sign(S, 'sign_boites', bx, y0 + ny * h + 0.22, 1.25); basketAt(S, bx - 0.55, 0.743, 0.17, 0.34, 0.13, 0.24); const pot = R.pick(['#4f6a72', '#8a5a34', '#cfc3aa']);
+    if (sur === 0) S.k('bowl', 'ceramic', bx + 0.5, 0.743, 0.19, 1.5, pot); else if (sur === 1) { S.k('vase', 'ceramic', bx + 0.5, 0.743, 0.19, 0.72, pot); const [x, z] = S.p(bx + 0.5, 0.19); for (let i = 0; i < 6; i++) sprig(R, x, 0.88, z, new THREE.Vector3(Math.sin(i * 2.4) * 0.9, 0.7, Math.cos(i * 2.4) * 0.9), 0.17, R.jit('#2c573a', 0.3), 0.9, Z1); } else for (let i = 0; i < 9; i++) S.box('fabric', bx + 0.2 + i * 0.045, 0.743 + 0.075 + (i % 3) * 0.008, 0.18, 0.038, 0.15 + (i % 3) * 0.016, 0.16, ['#7a2a24', '#34506a', '#d8cbb0', '#48594c', '#c9a24a'][(i * 2 + sur) % 5]);
+    if ((d.seed >>> 7) & 1) for (const q of [0, 1]) { const v = VESTES[(q * 4 + (d.seed >>> 8)) % 9]; boots2(S, bx - 0.4 + q * 0.75, 0, 0.18, v[0], v[1]); } else for (const q of [-1, 1]) { basketAt(S, bx + q * 0.38, 0, 0.18, 0.5, 0.28, 0.3); for (let i = 0; i < 3; i++) S.k('fold', 'linen', bx + q * 0.38, 0.2 + i * 0.05, 0.18, 0.98, R.jit(P.tapis[i % 2], 0.1)); }   // sous la console : chaussures ou plaids
+     for (let i = 0; i < 4; i++) S.sub(bx - 0.62 + i * 0.045, 0.17).tilt('box', 'linen', 0, 0.83, 0, 0.012, 0.12, 0.17, 0, ['#efe7d4', '#cfe0ea', '#e9cdb8', '#efe7d4'][i]); S.solid(bx, 0.17, bw + 0.1, 0.36); }
+  // escalier : marches de chêne, contremarches d'enduit, limon et garde-corps ; il continue derrière le mur, dans sa cage
+  { const st = R.f(sx, -D / 2 + 2.56), n = 16, hh = 0.18, t = 0.28; for (let i = 0; i < n; i++) { const y = (i + 1) * hh, z = -i * t; st.box('plaster', 0, y / 2 - 0.02, z - 0.16, 1.18, y - 0.04, t, P.wall); st.box('wood', 0, y - 0.02, z - 0.13, 1.24, 0.042, t + 0.06, R.jit(ess.table, 0.12)); }
+    const side = -m * 0.61; for (let i = 0; i < 9; i++) st.box('wood', side + m * 0.008, (i + 1) * hh / 2 - 0.03, -i * t - 0.16, 0.024, (i + 1) * hh - 0.05, t - 0.006, R.jit(P.wood, 0.2)); R.seg('wood', [sx + side, 0.12, -D / 2 + 2.62], [sx + side, 0.12 + 9.4 * hh, -D / 2 + 2.62 - 9.4 * t], 0.05, dk(ess.main, 0.9)); for (let i = 0; i < 9; i++) for (const q of [0.25, 0.75]) st.at('disc', 'iron', side, (i + 1) * hh + 0.44, -i * t - q * t + 0.02, 0.014, 0.9, 0.014, '#26211d');
+    const p0 = [sx + side, hh + 0.92, -D / 2 + 2.62], p1 = [sx + side, hh + 0.92 + 9.1 * hh, -D / 2 + 2.62 - 9.1 * t]; R.seg('wood', p0, p1, 0.055, ess.table); st.box('wood', side, 0.6, 0.06, 0.09, 1.2, 0.09, ess.main); st.k('globe', 'wood', side, 1.25, 0.06, 0.12, ess.main);
+    for (const s of [-1, 1]) R.box('plaster', sx + s * 0.72, 2.2, -D / 2 - 1.2, 0.2, 4.4, 2.1, P.wall); R.box('plaster', sx, 2.2, -D / 2 - 2.3, 1.7, 4.4, 0.2, P.wall); R.box('wood', sx, 4.4, -D / 2 - 1.2, 1.7, 0.1, 2.4, dk(P.wood, 0.7)); R.put('globe', 'lit', sx, 2.95, -D / 2 - 0.55, X1, Y1, Z1, 0.16, 0.16, 0.16, glow(3.4, 2.4, 1.3)); st.solid(0, -1.12, 1.3, 2.7); }
+  // coin d'attente : fauteuils, table, tapis, lampadaire, petit sapin
+  { const cx = -m * 2.55, cz = -1.25; matRug(R.f(cx, cz, m * 0.12), 2.5, 1.9, P.tapis[0], P.tapis[1], { fringe: true, stripes: r() < 0.5 }); xtree(R, -m * (W / 2 - 0.72), -D / 2 + 0.72, 1.95, 0.6, fete, lite()); gifts(R, -m * (W / 2 - 0.72), -D / 2 + 0.72, 0.62, m * 0.75, fete, 4);
+    armchair(R.f(-m * 2.35, -D / 2 + 0.72, -m * 0.12), P.cuir, r() < 0.6 ? '#d6cbb4' : null); armchair(R.f(-m * (W / 2 - 0.62), -0.75, m * 1.45), P.cuir, r() < 0.6 ? '#d6cbb4' : null);
+    const tf = R.f(cx + m * 0.05, cz + 0.05, 0.1); tf.at('round', 'wood', 0, 0.41, 0, 0.78, 0.045, 0.78, ess.table, true); for (let i = 0; i < 3; i++) { const a = i * 2.1; tf.at('post', 'wood', Math.sin(a) * 0.24, 0, Math.cos(a) * 0.24, 0.05, 0.4, 0.05, ess.chair); } teaThings(tf, 0.434, r(), R.pick(['#8a3a24', '#4f6a72', '#c9a24a'])); const [x, z] = tf.p(-0.2, -0.1); candlestick(R, x, 0.434, z, 0.13); for (let i = 0; i < 3; i++) tf.sub(-0.12 + i * 0.012, 0.2, 0.4 + i * 0.2).tilt('pr_leaf' + ((i * 3 + (d.seed % 8)) % 8), 'print', 0, 0.437 + i * 0.002, 0, 0.12, 0.2, 1, -Math.PI / 2, '#ffffff');
+    const lf = R.f(-m * (W / 2 - 0.35), -1.62); lf.at('round', 'iron', 0, 0.015, 0, 0.3, 0.03, 0.3, '#26211d'); lf.at('disc', 'iron', 0, 0.75, 0, 0.024, 1.5, 0.024, '#26211d'); lf.at('shadecloth', 'linen', 0, 1.42, 0, 1, 1, 1, '#ecd9b0'); lf.at('globe', 'lit', 0, 1.5, 0, 0.09, 0.09, 0.09, glow(6, 3.8, 1.8)); }
+  // casiers à skis de bois, banc, chaussures, skis (côté escalier, près de l'entrée)
+  { const cf = R.f(m * (W / 2 - 0.25), 1.35, -m * Math.PI / 2), n = 5; for (let i = 0; i < n; i++) { const x = -1.1 + i * 0.44, c = R.jit(P.wood, 0.14); cf.box('wood', x, 0.98, 0, 0.42, 1.96, 0.46, dk(c, 0.7), i === 0); cf.box('wood', x, 1.0, 0.236, 0.4, 1.84, 0.02, c); for (let k = 0; k < 4; k++) cf.box('iron', x, 1.72 - k * 0.04, 0.248, 0.2, 0.012, 0.004, '#1c1815'); cf.k('knob', 'brass', x + 0.15, 1.02, 0.244, 0.022, '#b98a3a'); } cf.solid(-0.22, 0, 2.2, 0.5); }
+  { const bf = R.f(-m * (W / 2 - 0.3), 1.55, m * Math.PI / 2); bf.box('wood', 0, 0.44, 0, 1.6, 0.05, 0.38, ess.table, true); for (const s of [-1, 1]) bf.box('wood', s * 0.68, 0.21, 0, 0.05, 0.42, 0.34, ess.chair); boots2(bf, -0.45, 0, 0.02, '#2a2d33', '#8a2a20'); boots2(bf, 0.1, 0, 0.04, '#e0dbd0', '#2f5a78'); framed(R.f(-m * W / 2, 1.55, m * Math.PI / 2), 'poster' + ((d.seed >>> 9) % 3), 0, 1.72, 0.9, ess.chair); }
+  // murs : affiche, tableau d'avis, pendule ; lampes
+  { const wf = R.f(-m * W / 2, -0.75, m * Math.PI / 2); framed(wf, 'poster' + (((d.seed >>> 9) + 1) % 3), 0, 1.72, 0.86, ess.chair); const nb = S.sub(m * 2.28, 0); nb.box('wood', 0, 1.55, 0.015, 0.36, 0.72, 0.03, ess.chair); nb.box('wicker', 0, 1.55, 0.031, 0.3, 0.66, 0.004, '#c8955a'); for (let i = 0; i < 4; i++) print(nb.sub((i % 2 ? 1 : -1) * 0.03, 0.036 + i * 0.001), 'avis' + i, 0, 1.78 - i * 0.155, 0, 0.2, 0.14); }
+  const LC = R.pick(['#2f5a4c', '#7a2e24', '#b99b62']), ls = d.seed % 3; for (const [x, z] of [[-m * 2.45, -1.2], [m * 1.0, -1.45], [-m * 2.2, 1.6]]) lamp(R, x, z, 2.02, ls, LC, 1.15);
+  festoon(R, [-W / 2 + 0.1, 2.5, D / 2 - 0.06], [W / 2 - 0.1, 2.5, D / 2 - 0.06], 5);
+  R.light(-m * 2.45, 1.92, -1.15, WARM2, 7.5); R.light(m * 1.0, 1.92, -1.3, WARM2, 6.5); R.light(-m * (W / 2 - 0.55), 1.4, -1.45, APPOINT[1], 2.4); R.light(sx, 2.7, -D / 2 - 0.5, WARM2, 2.6); R.light(-m * 0.6, 1.9, 1.3, WARM2, 4);
   R.name = 'Hall d\'entrée';
   return R;
 }
@@ -633,12 +646,12 @@ function controlG(d, ctx) {
 
 /* ---- commerces ---- */
 function shopShell(R, ctx, o) {
-  const { W, D } = R, m = R.mx;
-  const door = entry(R, 'N', o.du ?? 0, ctx, 1.7, { kind: 'gdoor', h: 2.35, frame: o.frame || '#2b2f35' });
-  const vit = [{ side: 'N', u: (o.du ?? 0) - 2.25, w: 2.6, v0: 0.45, v1: 2.5, kind: 'win', frame: o.frame || '#2b2f35' }, { side: 'N', u: (o.du ?? 0) + 2.25, w: 2.6, v0: 0.45, v1: 2.5, kind: 'win', frame: o.frame || '#2b2f35' }].filter((q) => Math.abs(q.u) + q.w / 2 < W / 2 - 0.2);
-  shell(R, { wall: o.wall, walls: o.walls, floor: o.floor, ops: [door, ...vit], ceil: o.ceil || '#f2f1ee', ceilMat: o.ceilMat, skirt: o.skirt });
+  const { W, D } = R, q = { frame: o.frame || '#2b2f35', fmat: o.fmat };
+  const door = entry(R, 'N', o.du ?? 0, ctx, 1.7, { kind: 'gdoor', h: 2.35, ...q });
+  const vit = [-2.25, 2.25].map((u) => ({ side: 'N', u: (o.du ?? 0) + u, w: 2.6, v0: 0.45, v1: 2.5, kind: 'win', sill: o.sill, sillCol: o.sillCol, ...q })).filter((q) => Math.abs(q.u) + q.w / 2 < W / 2 - 0.2), ops = [door, ...vit];
+  shell(R, { wall: o.wall, walls: o.walls, floor: o.floor, ops, ceil: o.ceil || '#f2f1ee', ceilMat: o.ceilMat, skirt: o.skirt });
   R.win = { x: o.du ?? 0, y: 1.3, z: D / 2, w: Math.min(W - 0.5, 6.8), h: 2.1 };
-  void m;
+  return ops;
 }
 /** comptoir du commerçant : « Appeler Lucie » quand le commerçant de ce commerce est sur le front de neige */
 function shopCounter(R, f, len, ctx, front, top) {
@@ -647,37 +660,85 @@ function shopCounter(R, f, len, ctx, front, top) {
   if (ctx.person) f.act(0, 0.9, 'Appeler ' + ctx.person.name + ' au comptoir', () => ctx.talk(), { r: 1.4, key: 'talk' });
 }
 
+/** S09 : location de skis : mur de skis éclairé, atelier et comptoir, portant de vestes, îlot de lainages et de casques */
 function skishop(d, ctx) {
-  const R = new Room(d.seed, 9.0, 7.0, 3.0), { W, D } = R; R.mx = R.r() < 0.5 ? 1 : -1; const m = R.mx;
-  shopShell(R, ctx, { wall: { mat: 'paint', col: R.pick(['#f2f1ee', '#e9ecef']) }, walls: { S: { mat: 'plank', col: R.pick(['#c39a6c', '#a87850']) } }, floor: { kind: R.pick(['parquet', 'concrete']), col: R.pick(['#b08458', '#9a9690']) } });
-  // râteliers de skis sur les deux murs
-  for (const s of [-1, 1]) {
-    const kf = R.f(s * (W / 2 - 0.02), -0.4, -s * Math.PI / 2); kf.box('metal', 0, 0.45, 0.08, 4.6, 0.05, 0.1, '#2b2f35'); kf.box('metal', 0, 1.55, 0.08, 4.6, 0.05, 0.1, '#2b2f35');
-    for (let k = 0; k < 15; k++) skisPair(kf, -2.15 + k * 0.31, R.pick(JACKETS), null);
-    kf.solid(0, 0.2, 4.8, 0.5);
-  }
-  // mur de chaussures au fond, banc d'essayage
-  const bw = R.f(-m * 1.6, -D / 2 + 0.2); for (let j = 0; j < 4; j++) { bw.box('wood', 0, 0.5 + j * 0.42, 0.08, 3.0, 0.03, 0.3, '#e9e4da'); for (let k = 0; k < 7; k++) bootsPair(bw, -1.3 + k * 0.43, 0.515 + j * 0.42, 0.06, R.pick(['#2a2d33', '#e8e8ea', '#d8342c', '#1f5fbf', '#f2b51d', '#2f9e6a'])); }
-  bw.solid(0, 0.1, 3.0, 0.4);
-  bench(R.f(-m * 1.6, -D / 2 + 1.6), 2.0);
-  // comptoir et établi de réglage
-  shopCounter(R, R.f(m * 2.0, -D / 2 + 1.35), 2.4, ctx, '#2b2f35', '#c9c4ba');
-  const sb = R.f(m * 2.0, -D / 2 + 0.35); table(sb, 1.8, 0.5, 0.95, '#6a6e72'); sb.box('metal', -0.5, 1.02, 0, 0.14, 0.12, 0.2, '#c8201c'); sb.box('metal', 0.5, 1.02, 0, 0.14, 0.12, 0.2, '#c8201c'); sb.box('plastic', 0, 1.0, 0, 1.6, 0.02, 0.08, '#14a3b8');
-  // portants de vestes, casques
-  for (const s of [-1, 1]) {
-    const cx = s * 1.3 + m * 0.4, cf = R.f(cx, 0.6); cf.at('disc', 'metal', 0, 0.02, 0, 0.5, 0.04, 0.5, '#2b2f35', true); cf.at('disc', 'metal', 0, 0.75, 0, 0.04, 1.5, 0.04, '#2b2f35');
-    R.put('ring', 'metal', cx, 1.45, 0.6, X1, Z1.clone().negate(), Y1, 1.0, 1.0, 1.0, '#2b2f35');   // portant rond : anneau horizontal
-    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, jf = R.f(cx + Math.cos(a) * 0.5, 0.6 + Math.sin(a) * 0.5, -a); jf.box('fabric', 0, 1.06, 0, 0.42, 0.72, 0.09, R.pick(JACKETS)); jf.box('metal', 0, 1.44, 0, 0.36, 0.015, 0.015, '#2b2f35'); }   // vestes sur cintres, de profil le long de l'anneau
-    R.solid(s * 1.3 + m * 0.4 - 0.65, s * 1.3 + m * 0.4 + 0.65, -0.05, 1.25);
-  }
-  for (const p of [[-0.3, 0], [0.3, 0], [0, 0.35]]) R.put('ball', 'plastic', m * 3.2 + p[0], 1.2 + p[1], D / 2 - 1.7, X1, Y1, Z1, 0.28, 0.24, 0.3, R.pick(JACKETS));
-  R.box('wood', m * 3.2, 1.05, D / 2 - 1.7, 1.0, 0.05, 0.4, '#e9e4da'); R.box('metal', m * 3.2, 0.52, D / 2 - 1.7, 0.08, 1.04, 0.3, '#2b2f35', true);
-  for (const x of [-2.6, 0, 2.6]) pendant(R, x, 0.2, '#1e2024', 3.0, '#fff1dc');
+  const R = new Room(d.seed, 9.0, 7.0, 3.0), { W, D, H } = R, r = R.r; R.mx = r() < 0.5 ? 1 : -1; const m = R.mx; R.cosy = true; R.mood = 'boutique';
+  const ess = R.pick(ESSENCES), fete = R.pick(FETES), wallc = R.pick(LIMES), P = R.pick([{ bard: '#9a6a3c', sol: '#8a6642', lamp: '#7a2a20' }, { bard: '#7d5836', sol: '#7a5a3a', lamp: '#234a40' }, { bard: '#b07f4a', sol: '#96724a', lamp: '#2c3e52' }]), F = '#5a3c24';
+  const ops = shopShell(R, ctx, { wall: { mat: 'plaster', col: wallc }, floor: { kind: 'boards', col: P.sol }, frame: F, fmat: 'wood', sill: 'wood', sillCol: ess.dresser, ceilMat: 'beam', ceil: dk(ess.joist, 1.15) });
+  beams(R, ess, null, { step: 0.82 }); boards(R, 'S', 0, H, P.bard); for (const s of ['E', 'W', 'N']) wainscot(R, s, 1.0, dk(P.bard, 0.92), { ops });
+  const S = R.f(0, -D / 2, 0), tints = ['#ffffff', '#f3b8a8', '#a9cbe8', '#f4d98a', '#b7dcc0', '#ffffff', '#d9c2e6'];
+  const pair = (f, x, y, z, i) => { const k = (i * 5 + (d.seed % 8)) % 8, tn = [0, 4, 6].includes(k) ? R.pick(tints) : R.jit('#ffffff', 0.1); skiPair(f, x, y, z, 1.56 + r() * 0.26, k, tn, -0.055, { bcol: R.pick(['#23262b', '#23262b', '#d9d5ca', '#8a2a20']) }); };
+  // mur de skis : fond sombre, socle, râtelier à chevilles, tablette de casques, filet de lumière
+  { const x0 = -4.35, x1 = 0.35, L = x1 - x0, f = S.sub(m * (x0 + x1) / 2, 0), n = 14; f.box('wood', 0, 1.13, 0.026, L, 2.14, 0.012, dk(P.bard, 0.3)); for (let j = 0; j < 12; j++) f.box('wood', 0, 0.17 + j * 0.175, 0.04, L, 0.165, 0.018, R.jit(dk(P.bard, 0.46), 0.2));
+    f.box('wood', 0, 0.09, 0.2, L, 0.18, 0.4, dk(P.bard, 0.7)); f.box('wood', 0, 0.185, 0.2, L + 0.02, 0.03, 0.42, ess.dresser); f.box('wood', 0, 0.225, 0.385, L, 0.05, 0.03, ess.dresser); f.box('wood', 0, 1.36, 0.075, L, 0.075, 0.05, ess.dresser);
+    for (let i = 0; i < n; i++) { const x = -L / 2 + 0.2 + (i * (L - 0.4)) / (n - 1); pair(f, x, 0.205, 0.225, i); f.box('brass', x + (L - 0.4) / (n - 1) / 2, 1.36, 0.13, 0.018, 0.018, 0.11, '#b98a3a'); }
+    f.box('wood', 0, 2.3, 0.2, L + 0.06, 0.045, 0.4, ess.dresser); for (const s of [-1, 0, 1]) f.box('wood', s * (L / 2 - 0.1), 2.19, 0.14, 0.05, 0.2, 0.26, dk(ess.dresser, 0.8)); f.box('lit', 0, 2.268, 0.37, L - 0.05, 0.012, 0.016, LED); f.box('wood', 0, 2.27, 0.392, L + 0.06, 0.05, 0.016, ess.dresser);
+    for (let i = 0; i < 9; i++) { const v = VESTES[(i * 4 + (d.seed % 9)) % 9]; helmet(f, -L / 2 + 0.3 + (i * (L - 0.6)) / 8, 2.29, 0.2, v[0], i % 3 === 1 ? null : v[1], R.pick(['#b8641f', '#2a6a7a', '#7a2a4a', '#c8a23a']), (r() - 0.5) * 0.5); } f.solid(0, 0.22, L, 0.46); sign(f, 'sign_ski', 0, 2.78, 1.75, 0.03); }
+  // atelier : établi, étau et ski en cours, panneau d'outils, lampe
+  { const f = S.sub(m * 2.45, 0), L = 3.3; f.box('wood', 0, 1.62, 0.035, L - 0.2, 1.0, 0.03, '#33503f'); for (const s of [-1, 1]) { f.box('wood', s * (L / 2 - 0.1), 1.62, 0.04, 0.05, 1.06, 0.05, ess.dresser); f.box('wood', 0, 1.62 + s * 0.52, 0.04, L - 0.15, 0.05, 0.05, ess.dresser); }
+    f.box('wood', 0, 0.87, 0.36, L, 0.08, 0.62, ess.table, true); for (const s of [-1, 0, 1]) f.box('wood', s * (L / 2 - 0.08), 0.42, 0.34, 0.1, 0.84, 0.5, dk(ess.dresser, 0.8)); for (let i = 0; i < 4; i++) { f.box('wood', -L / 2 + 0.55 + i * 0.73, 0.7, 0.6, 0.62, 0.18, 0.03, R.jit(ess.dresser, 0.12)); f.k('knob', 'brass', -L / 2 + 0.55 + i * 0.73, 0.7, 0.615, 0.03, '#b98a3a'); } f.box('wood', 0, 0.2, 0.32, L - 0.2, 0.03, 0.46, dk(ess.dresser, 0.8));
+    // outils pendus : clés, tournevis, limes, équerre
+    for (let i = 0; i < 17; i++) { const x = -1.42 + i * 0.178, y = 1.95 - (i % 3) * 0.03, k = i % 4, h = 0.16 + (i * 7 % 5) * 0.024; if (k === 0) { f.at('disc', 'metal', x, y - h, 0.065, 0.011, h, 0.011, '#b9b6ae'); f.at('grip', 'plastic', x, y - h * 0.55, 0.065, 0.9, 0.95, 0.9, R.pick(['#a83024', '#d09a2a', '#2f5a78'])); } else if (k === 1) { f.box('steel', x, y - h / 2, 0.062, 0.026, h * 1.25, 0.008, '#a8a49a'); f.box('steel', x, y + 0.03, 0.062, 0.05, 0.045, 0.01, '#a8a49a'); } else if (k === 2) { f.at('post', 'wood', x, y - h - 0.06, 0.065, 0.028, h, 0.028, '#a8743e'); f.box('iron', x, y - 0.02, 0.07, 0.1, 0.04, 0.032, '#3a3836'); } else { f.box('steel', x, y - h * 0.6, 0.062, 0.03, h, 0.006, '#8f8b82'); f.at('post', 'wood', x, y - 0.03, 0.062, 0.03, 0.09, 0.026, '#8a2a20'); } f.box('iron', x, y + 0.055, 0.06, 0.012, 0.012, 0.03, '#1c1815'); }
+    f.box('wood', 0.75, 1.42, 0.12, 1.4, 0.025, 0.16, ess.dresser); for (let i = 0; i < 8; i++) f.box('ceramic', 0.17 + i * 0.165, 1.465, 0.12, 0.11, 0.055, 0.07, ['#c23a2a', '#2f7a5a', '#e0b23a', '#2f5f9a', '#d8d0c0', '#7a3a6a', '#d9772a', '#3a3a3a'][i]);   // pains de fart
+    for (const s of [-1, 1]) { f.box('iron', s * 0.62, 1.0, 0.36, 0.1, 0.18, 0.14, '#8a2a20'); f.box('steel', s * 0.62, 1.1, 0.36, 0.13, 0.03, 0.05, '#a8a49a'); f.rod('steel', s * 0.62, 1.02, 0.46, 0.13, 0.016, '#b9b6ae'); } { const [x, z] = f.p(-0.88, 0.36); R.put('ski' + (3 + (d.seed % 4)), 'ski', x, 1.115, z, f.n.clone().negate(), f.u, Y1, 0.115, 1.72, 1, '#ffffff'); }
+    f.k('stick', 'iron', 1.3, 0.91, 0.3, 1.6, '#2a2624'); f.box('steel', 1.3, 0.99, 0.42, 0.1, 0.03, 0.2, '#b0aca2'); f.box('wood', 1.3, 1.05, 0.42, 0.035, 0.035, 0.15, '#1c1815'); sign(f, 'sign_atelier', 0, 2.36, 1.35, 0.03); lamp(R, m * 2.45, -D / 2 + 0.75, 1.98, 0, P.lamp, 0.85); }
+  // comptoir
+  const cf = R.f(m * 2.0, -D / 2 + 1.55), ch = woodCounter(cf, 2.4, 0.6, { col: ess.dresser, style: d.seed % 3, topCol: ess.table, rail: true }); till(cf, m * 0.78, ch); helmet(cf, -m * 0.72, ch, 0.02, VESTES[d.seed % 9][0], VESTES[d.seed % 9][1], '#c8702a', -m * 0.4); cf.k('jar', 'crystal', -m * 0.2, ch, 0.08, 1.25, '#dfe6e2'); for (let i = 0; i < 5; i++) cf.k('globe', 'ceramic', -m * 0.2 + 0.024 * Math.cos(i * 2.2), ch + 0.03 + i * 0.016, 0.08 + 0.024 * Math.sin(i * 2.2), 0.036, ['#b3281c', '#d9a23a', '#2f7a5a'][i % 3]); for (let i = 0; i < 3; i++) cf.sub(m * 0.22 + i * 0.05, 0.1, 0.25 + i * 0.16).tilt('pr_leaf' + ((i * 5) % 8), 'print', 0, ch + 0.003 + i * 0.002, 0, 0.11, 0.19, 1, -Math.PI / 2, '#ffffff');
+  if (ctx.person) cf.act(0, 0.9, 'Appeler ' + ctx.person.name + ' au comptoir', () => ctx.talk(), { r: 1.4, key: 'talk' });
+  // portant de vestes au premier plan, îlot de lainages, banc d'essayage
+  railOf(R.f(-m * 2.32, -1.28, Math.PI / 2), 1.9, 9, { face: -1 });
+  { const f = R.f(m * 0.15, 0.3, m * 0.06), hh = 0.74; farmTable(f.sub(0, 0, Math.PI / 2), 0.8, 1.5, hh, ess.table); f.solid(0, 0, 1.55, 0.86); const K = R.pick([['#7a2a24', '#b8a682', '#34506a'], ['#2f5a48', '#b8923f', '#b0a488'], ['#23405f', '#a8501f', '#aaa28e']]); woolPile(f, -0.54, -0.16, hh, 5, K, 0.08); woolPile(f, -0.16, -0.2, hh, 4, [K[1], K[2], K[0]], -0.06); helmet(f, 0.42, hh, -0.02, K[0], K[1], '#c8702a', 0.35); basketAt(f, -0.38, hh, 0.2, 0.36, 0.13, 0.24); for (let i = 0; i < 6; i++) f.sub(-0.48 + (i % 3) * 0.1, 0.16 + (i > 2 ? 0.09 : 0), i).at('pillow', 'linen', 0, hh + 0.12, 0, 0.1, 0.075, 0.12, R.pick(K)); { const g = f.sub(0.16, 0.05, 0.4); for (const [a, q, c] of [['gstrap', 'nylon', K[2]], ['gframe', 'plastic', '#1b1c20'], ['glens', 'bottle', '#2a6a7a']]) g.k(a, q, 0, hh - 0.055, 0, 1, c); } }
+  { const f = R.f(m * 2.55, 0.1, -m * 0.12); f.box('wood', 0, 0.43, 0, 1.7, 0.06, 0.4, ess.table, true); for (const s of [-1, 1]) f.box('wood', s * 0.7, 0.2, 0, 0.07, 0.4, 0.36, ess.chair); f.box('wood', 0, 0.14, 0, 1.4, 0.05, 0.05, ess.chair); f.at('fleece', 'fabric', m * 0.42, 0.475, 0, 0.66, 0.05, 0.42, '#d6cbb4'); const v = VESTES[(d.seed >>> 2) % 9]; boots2(f, -m * 0.4, 0.46, 0, v[0], v[1], 0.2); boots2(f, -m * 0.05, 0, 0.36, '#e4ded0', '#2a2d33', -0.25); boots2(f, m * 0.5, 0, 0.32, '#8a2a20', '#26282d', 0.3); }
+  // mur de chaussures, second râtelier, affiches, couronne
+  { const f = R.f(m * W / 2, -0.55, -m * Math.PI / 2), w = 3.9, ys = [0.3, 0.76, 1.22, 1.68], top = woodShelves(f, w, ys, 0.36, ess.dresser, { bays: 3, top: 2.12 }); for (const [j, y] of ys.entries()) for (let i = 0; i < (lite() ? 6 : 9); i++) { const v = VESTES[(i * 2 + j * 3 + (d.seed % 9)) % 9]; boots2(f, -w / 2 + 0.24 + i * (w - 0.48) / (lite() ? 5 : 8), y, 0.18, v[0], v[1], (r() - 0.5) * 0.2); } const [ax, az] = f.p(-w / 2, 0.36), [bx, bz] = f.p(w / 2, 0.36); shelfGarland(R, [ax, top + 0.04, az], [bx, top + 0.04, bz]); }
+  { const f = R.f(-m * W / 2, 0.9, m * Math.PI / 2); f.box('wood', 0, 1.36, 0.07, 2.2, 0.075, 0.07, ess.dresser); f.box('wood', 0, 0.09, 0.2, 2.2, 0.18, 0.4, dk(P.bard, 0.7)); for (let i = 0; i < 5; i++) { pair(f, -0.85 + i * 0.42, 0.185, 0.21, i + 3); poles(f, -0.64 + i * 0.42, 0.185, 0.2, 1.2, R.pick(['#2a2c30', '#a83024', '#c9c4b8'])); } f.solid(0, 0.2, 2.2, 0.44); framed(R.f(-m * W / 2, -1.6, m * Math.PI / 2), 'poster' + (d.seed % 3), 0, 1.75, 1.0, ess.chair); }
+  wreath(R, R.f(-m * W / 2, -2.55, m * Math.PI / 2), 1.8, 0.24, fete.ball[0]); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const v = VESTES[(i * 2 + s + 1 + (d.seed % 5)) % 9], f = R.f(s * 2.25 + (i - 1) * 0.75, D / 2 + 0.02, Math.PI); if (i === 1) boots2(f, 0, 0.45, 0, v[0], v[1], 2.6); else helmet(f, 0, 0.45, 0, v[0], v[1], '#c8702a', 2.8 + i * 0.3); }   // vitrine
+  festoon(R, [-W / 2 + 0.1, 2.68, D / 2 - 0.06], [W / 2 - 0.1, 2.68, D / 2 - 0.06], 6);
+  for (const x of [-2.9, 0, 2.9]) lamp(R, x, 0.1, 2.12, d.seed % 2, P.lamp, 1.45, 0.55);
+  R.light(-m * 0.1, 2.0, 0.0, WARM2, 8); R.light(-m * 2.0, 2.1, -D / 2 + 1.25, WARM2, 7); R.light(m * 2.45, 1.85, -D / 2 + 0.85, APPOINT[1], 3.2); R.light(-m * 2.6, 2.0, 0.6, WARM2, 4.5); R.light(m * 2.9, 2.0, 0.1, WARM2, 5);
   R.name = 'Location de skis';
   return R;
 }
 
+/** S09 : boulangerie : vitrine éclairée, four à bois allumé, panetière */
+function bakery(d, ctx) {
+  const R = new Room(d.seed, 8.2, 6.2, 2.9), { W, D, H } = R, r = R.r; r(); R.mx = d.seed & 1 ? 1 : -1; const m = R.mx; R.cosy = true; R.mood = 'boutique';
+  const ess = R.pick(ESSENCES), fete = R.pick(FETES), wallc = R.pick(LIMES), P = R.pick([{ sol: ['#a8623c', '#96552f', '#b87248'], bois: '#8f5a32', brique: '#9a5234', lamp: '#7a2a20' }, { sol: ['#b08a62', '#9e7a54', '#bd9870'], bois: '#6f7a5c', brique: '#a8623c', lamp: '#2f5a4c' }, { sol: ['#8f7a66', '#7f6b58', '#a08a74'], bois: '#5c7480', brique: '#8a4a34', lamp: '#b99b62' }]), F = '#5a3c24';
+  const ops = shopShell(R, ctx, { wall: { mat: 'plaster', col: wallc }, floor: { kind: 'none' }, frame: F, fmat: 'wood', sill: 'wood', sillCol: ess.dresser, ceilMat: 'beam', ceil: dk(ess.joist, 1.15) });
+  pavers(R, 0.33, 0.33, P.sol, '#6a5442', { off: 0, jit: 0.24 }); beams(R, ess, null, { step: 0.78 }); for (const s of ['E', 'W', 'N']) wainscot(R, s, 1.05, P.bois, { ops });
+  const S = R.f(0, -D / 2, 0), stone = R.pick([['#a88a62', '#8f7450', '#b89a70'], ['#968a76', '#857a68', '#a89a82']]), ox = -m * 2.5;
+  breadOven(R, R.f(ox, -D / 2), { stone, plaster: dk(wallc, 1.04), brick: P.brique, lintel: ess.main, I: 15 }); peel(S, ox + m * 1.16, 0.2); { const f = R.f(ox - m * 1.28, -D / 2 + 1.25); flour(f, 0, 0, 0.2, 1.1); flour(f, m * 0.1, 0.42, 0.7, 0.95, '#b89f72'); f.solid(0, 0.2, 0.5, 0.8); }
+  // panetière : trois travées, baguettes debout, pains ronds, pains longs
+  { const w = 4.35, f = S.sub(m * 1.35, 0), ys = [0.92, 1.34, 1.76], o = d.seed % 3, top = woodShelves(f, w, ys, 0.42, P.bois, { bays: 3, top: 2.2, y0: 0.9, dark: 0.5, skip: (i, j) => i === o && j === 1 }), bw = w / 3; f.box('wood', 0, 0.45, 0.24, w, 0.9, 0.48, dk(P.bois, 0.7)); for (let i = 0; i < 6; i++) { const x = -w / 2 + (i + 0.5) * w / 6; f.box('wood', x, 0.46, 0.488, w / 6 - 0.03, 0.78, 0.022, R.jit(P.bois, 0.1)); f.k('knob', 'brass', x + (i % 2 ? -1 : 1) * 0.24, 0.6, 0.498, 0.028, '#b98a3a'); }
+    const X = (b) => -bw + ((b + o) % 3) * bw;
+    for (let i = 0; i < 3; i++) { const x = X(0) - 0.45 + i * 0.45; basketAt(f, x, 0.93, 0.25, 0.38, 0.3, 0.32); for (let k = 0; k < (lite() ? 6 : 9); k++) { const [px, pz] = f.p(x - 0.11 + (k % 3) * 0.11, 0.17 + Math.floor(k / 3) * 0.075), t = (k % 3 - 1) * 0.13 + (r() - 0.5) * 0.08, v = Y1.clone().multiplyScalar(Math.cos(t)).addScaledVector(f.u, Math.sin(t)).addScaledVector(f.n, -0.1 + r() * 0.1).normalize(), u = f.n.clone().cross(v).normalize(); R.put('baguette', 'crust', px, 1.29, pz, v, u.clone().cross(v).negate(), u, 1.05, 1, 1, R.jit('#e0a05a', 0.16)); } }
+    for (let i = 0; i < 3; i++) { lean(f, i % 2 ? 'miche' : 'boule', X(0) - 0.42 + i * 0.42, 1.76, 0.2, 1.05); }
+    for (const [j, y] of ys.entries()) for (let i = 0; i < 5; i++) lean(f, (i + j) % 2 ? 'miche' : 'boule', X(1) - 0.54 + i * 0.27, y, 0.2, j === 1 ? 0.92 : 1);
+    ys.forEach((y, j) => { if (j === 2) for (let i = 0; i < 5; i++) bake1(f, 'savoie', X(2) - 0.52 + i * 0.26, y, 0.22, 0, 1); else if (j) for (let i = 0; i < 4; i++) for (let q = 0; q < 3; q++) bake1(f, 'batard', X(2) - 0.51 + i * 0.34, y + (q === 2 ? 0.075 : 0), 0.14 + (q % 2) * 0.14 + (q === 2 ? 0.07 : 0), (r() - 0.5) * 0.12, 0.98); else for (let i = 0; i < 2; i++) for (let q = 0; q < 6; q++) bake1(f, 'baguette', X(2) - 0.31 + i * 0.62, y + Math.floor(q / 3) * 0.058, 0.12 + (q % 3) * 0.085 + Math.floor(q / 3) * 0.03, (r() - 0.5) * 0.07, 0.98); });
+    const [ax, az] = f.p(-w / 2, 0.44), [bx, bz] = f.p(w / 2, 0.44); shelfGarland(R, [ax, top + 0.04, az], [bx, top + 0.04, bz]); sign(f, 'sign_pain', 0, 2.5, 1.7, 0.03); f.solid(0, 0.24, w, 0.48); }
+  // vitrine : tartes et gâteaux en bas, viennoiseries en haut
+  const cnt = R.f(m * 1.15, -D / 2 + 2.0), sh = showcase(cnt, 3.2, { col: P.bois, style: d.seed % 3, stone: '#cbbfa8' }, (f, lvl, w, y, dep) => {
+    const nT = 6, cw = w / nT, o = d.seed % 4; for (let i = 0; i < nT; i++) { const x = -w / 2 + (i + 0.5) * cw; f.box('ceramic', x, y + 0.006, lvl ? -0.12 : 0.04, cw - 0.03, 0.012, dep - 0.03, lvl ? '#e6ddc8' : '#ece4d2'); const Y = y + 0.013, z0 = lvl ? -0.12 : 0.06;
+      if (lvl) { const k = (i + o) % 4; for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) { const px = x - cw * 0.3 + a * cw * 0.3, pz = z0 - 0.08 + b * 0.15; if (k === 0) bake1(f, 'croissant', px, Y, pz, 0.3 + r() * 0.3, 1.12); else if (k === 1) bake1(f, 'painchoc', px, Y, pz, 0.2 + r() * 0.15, 0.95); else if (k === 2) bake1(f, 'brioche', px, Y, pz, r() * 6, 1.25); else for (let q = 0; q < 3; q++) f.k('macaron', 'ceramic', px + (q - 1) * 0.046, Y + (q === 1 ? 0 : 0), pz, 1, ['#c8788a', '#8fa860', '#d8b46a', '#7a4a34', '#d8cfc0'][(a + b * 2 + i) % 5]); } if (k === 0) for (let a = 0; a < 2; a++) bake1(f, 'croissant', x - 0.07 + a * 0.15, Y + 0.05, z0, 0.6 + a, 1.12); }
+      else { const k = (i + o) % 3; if (k === 0) for (let a = 0; a < 2; a++) tart(f, x - 0.12 + a * 0.245, Y, z0 + 0.12 - a * 0.02, (i + a + o) % 5, 1.02); else if (k === 1) { tart(f, x, Y, z0 + 0.1, 4, 1.35); } else for (let a = 0; a < 4; a++) { f.sub(x - 0.17 + a * 0.115, z0 + 0.1, Math.PI / 2).k('choux', 'crust', 0, Y, 0, 1, '#c98840'); f.sub(x - 0.17 + a * 0.115, z0 + 0.1, Math.PI / 2).k('icing', 'ceramic', 0, Y, 0, 1, a % 2 ? '#3a2016' : '#d9b27a'); } if (k !== 1) for (let a = 0; a < 2; a++) tart(f, x - 0.12 + a * 0.245, Y, z0 - 0.15, (i * 2 + a + 1) % 5, 1.0); }
+      print(f, 'tag' + (lvl ? [0, 1, 2, 6][(i + o) % 4] : [3, 4, 5][(i + o) % 3]), x, y + 0.045, lvl ? 0.075 : 0.35, 0.13, 0.058, -0.2); } });
+  { const c = cnt.sub(-1.1, -0.16); c.k('vase', 'brass', 0, sh, 0, 0.6, '#b98a3a'); c.at('round', 'ceramic', 0, sh + 0.135, 0, 0.3, 0.014, 0.3, '#ece4d2'); c.k('savoie', 'crust', 0, sh + 0.142, 0, 1.15, '#c98840'); for (let i = 0; i < 3; i++) { const x = 0.7 + i * 0.2; cnt.k('jar', 'crystal', x, sh, -0.16, 1.35, '#dfe6e2'); cnt.k('lid', 'brass', x, sh, -0.16, 1.35, '#b98a3a'); cnt.at('disc', 'ceramic', x, sh + 0.055, -0.16, 0.115, 0.09, 0.115, ['#8e1a2a', '#c8752a', '#3a2448'][i]); } }
+  // petit comptoir et caisse
+  const cf = R.f(-m * 1.75, -D / 2 + 2.0), ch = woodCounter(cf, 1.6, 0.62, { col: P.bois, style: d.seed % 3, topCol: ess.table }); till(cf, -m * 0.42, ch); basketAt(cf, m * 0.38, ch, 0.0, 0.5, 0.17, 0.36); for (let i = 0; i < 6; i++) bake1(cf, 'croissant', m * 0.38 - 0.13 + (i % 3) * 0.13, ch + 0.13 + (i > 2 ? 0.015 : 0), -0.07 + (i > 2 ? 0.14 : 0), r() * 3, 1.15);
+  if (ctx.person) cf.act(0, 0.9, 'Appeler ' + ctx.person.name + ' au comptoir', () => ctx.talk(), { r: 1.4, key: 'talk' });
+  // premier plan : table de dégustation et ardoise
+  { const f = R.f(-m * 1.62, 0.32, m * 0.2), hh = 0.76; f.at('round', 'wood', 0, hh - 0.025, 0, 0.95, 0.05, 0.95, ess.table); f.solid(0, 0, 0.9, 0.9); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.6; f.at('leg', 'wood', Math.sin(a) * 0.32, 0, Math.cos(a) * 0.32, 0.08, hh - 0.04, 0.08, ess.chair); } f.sub(0, 0, 0.7).box('linen', 0, hh + 0.003, 0, 0.6, 0.004, 0.6, fete.cloth); basketAt(f, m * 0.12, hh + 0.005, -0.14, 0.46, 0.16, 0.36); bake1(f, 'miche', m * 0.05, hh + 0.1, -0.16, 0.4, 0.9); bake1(f, 'batard', m * 0.2, hh + 0.14, -0.08, 0.9, 0.9); f.sub(-m * 0.12, 0.2, 0.3).box('wood', 0, hh + 0.016, 0, 0.36, 0.022, 0.2, '#8a5a30'); bake1(f, 'brioche', -m * 0.2, hh + 0.028, 0.2, 0, 1.3); bake1(f, 'croissant', -m * 0.06, hh + 0.028, 0.2, 0.5, 1.2); for (let i = 0; i < 2; i++) { const x = -m * (0.3 - i * 0.12), z = -0.1 - i * 0.06; f.k('jar', 'crystal', x, hh + 0.005, z, 0.85, '#dfe6e2'); f.k('lid', 'linen', x, hh + 0.005, z, 0.88, '#a83a2c'); f.at('disc', 'ceramic', x, hh + 0.045, z, 0.078, 0.075, 0.078, i ? '#c8752a' : '#7a1420'); } const [x, z] = f.p(m * 0.32, 0.16); candlestick(R, x, hh + 0.004, z, 0.15); }
+  easel(R.f(m * 1.92, 0.0, -m * 0.5), 'ardoise0');
+  framed(R.f(m * W / 2, -1.9, -m * Math.PI / 2), 'poster' + (d.seed % 3), 0, 1.85, 0.9, ess.chair); wreath(R, R.f(-m * W / 2, -1.2, m * Math.PI / 2), 1.8, 0.24, fete.ball[0]); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const f = R.f(s * 2.25 + (i - 0.5) * 1.1, D / 2 + 0.02, Math.PI); basketAt(f, 0, 0.45, 0, 0.44, 0.13, 0.24); for (let k = 0; k < 3; k++) bake1(f, i ? 'batard' : 'boule', (k - 1) * 0.11, 0.53, 0, i ? 1.2 : k, i ? 0.7 : 0.62); }   // vitrine
+  festoon(R, [-W / 2 + 0.1, 2.62, D / 2 - 0.06], [W / 2 - 0.1, 2.62, D / 2 - 0.06], 6);
+  for (const x of [-m * 1.75, m * 0.35, m * 1.95]) lamp(R, x, -D / 2 + 2.05, 2.0, (d.seed >>> 1) % 3, P.lamp, 1.05);
+  R.light(m * 1.1, 1.9, -D / 2 + 2.25, WARM2, 8); R.light(m * 1.35, 2.1, -D / 2 + 1.05, WARM2, 4.5); R.light(-m * 1.75, 1.9, -D / 2 + 2.3, WARM2, 4.5); R.light(m * 0.2, 2.1, 0.9, WARM2, 4.5);
+  R.name = SHOP_LABEL[7];
+  return R;
+}
+
 function food(d, ctx) {
+  if (d.q && d.q.k === 7) return bakery(d, ctx);
   const k = d.q ? d.q.k : 1, R = new Room(d.seed, 8.2, 6.2, 2.9), { W, D } = R; R.mx = R.r() < 0.5 ? 1 : -1; const m = R.mx;
   const pal = { 1: ['#f2f1ee', '#2f8a3c'], 4: ['#f4efe6', '#8a2a24'], 5: ['#efe6d4', '#6b4a24'], 7: ['#f6eedc', '#7a4a24'] }[k] || ['#f2f1ee', '#2f8a3c'];
   shopShell(R, ctx, { wall: { mat: 'paint', col: pal[0] }, walls: { S: { mat: 'tile', col: '#f4f4f2' } }, floor: { kind: 'tiles', col: R.pick(['#c9c4ba', '#b9b2a6']), col2: k === 7 || k === 5 ? '#8a5a3a' : null, size: 0.4 } });
@@ -760,7 +821,34 @@ function boutique(d, ctx) {
   return R;
 }
 
+/** S09 : office de tourisme : grand plan des pistes peint d'après le domaine, maquette en relief, dépliants, comptoir */
+function tourist(d, ctx) {
+  const R = new Room(d.seed, 8.0, 6.0, 2.8), { W, D, H } = R, r = R.r; R.mx = r() < 0.5 ? 1 : -1; const m = R.mx; R.cosy = true; R.mood = 'accueil'; imat('plan'); paintPlan();   // la matière d'abord : c'est elle qui crée la toile du plan
+  const ess = R.pick(ESSENCES), fete = R.pick(FETES), P = R.pick([{ wall: '#e8dabc', wood: '#c09058', sol: ['#a89c8a', '#9a8f80', '#b3a692'], cuir: '#8a4a2a', tapis: ['#7a3226', '#d8c49a'] }, { wall: '#dfd8c8', wood: '#a87a48', sol: ['#8d8f8c', '#7d807e', '#999a94'], cuir: '#3f5a68', tapis: ['#34506a', '#dccba4'] }, { wall: '#e6d3b2', wood: '#b57f4a', sol: ['#b09a82', '#a28c74', '#bda890'], cuir: '#4d5f50', tapis: ['#48594c', '#d6cbb0'] }]), F = '#6a4a30';
+  const ops = shopShell(R, ctx, { wall: { mat: 'plaster', col: P.wall }, floor: { kind: 'none' }, frame: F, fmat: 'wood', sill: 'wood', sillCol: P.wood, ceilMat: 'wood', ceil: dk(P.wood, 0.7) });
+  pavers(R, 0.9, 0.62, P.sol, '#6a6258', { jit: 0.1 }); slatCeil(R, dk(P.wood, 0.95), 0.2); for (let i = 0; i < 4; i++) R.box('beam', 0, H - 0.09, -D / 2 + 0.7 + i * 1.5, W, 0.15, 0.16, dk(ess.main, 0.95)); for (const s of ['E', 'W', 'N']) wainscot(R, s, 1.0, P.wood, { ops }); boards(R, 'S', 0, H, dk(P.wood, 0.9), { bw: 0.16 });
+  // plan des pistes : panneau encadré, lampes de tableau
+  const S = R.f(0, -D / 2), pw = 5.0, ph = pw * (PLAN.pano[3] * PLAN.h) / PLAN.w, px = -m * 1.15, py = 1.62; S.box('wood', px, py, 0.05, pw + 0.18, ph + 0.18, 0.06, ess.main); S.box('wood', px, py, 0.075, pw + 0.05, ph + 0.05, 0.03, dk(ess.main, 0.6)); S.at('planPano', 'plan', px, py, 0.092, pw, ph, 1, '#dcdcdc');
+  for (const s of [-1, 0, 1]) { const x = px + s * 1.7; S.box('brass', x, py + ph / 2 + 0.15, 0.17, 0.02, 0.02, 0.26, '#b98a3a'); S.rod('brass', x, py + ph / 2 + 0.15, 0.31, 0.62, 0.05, '#b98a3a'); S.box('lit', x, py + ph / 2 + 0.122, 0.31, 0.56, 0.01, 0.02, LEDW); } S.solid(px, 0.04, pw, 0.1);
+  // comptoir d'accueil
+  const cf = R.f(m * 2.35, -D / 2 + 1.55, -m * 0.0), ch = woodCounter(cf, 2.5, 0.68, { col: P.wood, style: 1 + (d.seed % 2), topCol: ess.table, h: 1.02 }); till(cf, m * 0.75, ch); for (let i = 0; i < 4; i++) { cf.tilt('box', 'wood', -m * 0.85 + i * 0.15, ch + 0.07, 0.12, 0.135, 0.14, 0.05, -0.2, dk(P.wood, 0.7)); print(cf, 'leaf' + ((i * 2 + d.seed) % 8), -m * 0.85 + i * 0.15, ch + 0.15, 0.13, 0.12, 0.2, -0.2); } cf.k('vase', 'ceramic', -m * 0.05, ch, -0.05, 0.95, R.pick(['#4f6a72', '#8a5a34', '#cfc3aa'])); { const [x, z] = cf.p(-m * 0.05, -0.05); for (let i = 0; i < 8; i++) sprig(R, x, ch + 0.18, z, new THREE.Vector3(Math.sin(i * 2.4) * 0.6, 1, Math.cos(i * 2.4) * 0.6), 0.3, R.jit('#2c573a', 0.3), 0.9, Z1); }
+  sign(R.f(m * 2.35, -D / 2, 0), 'sign_accueil', m * 0.2, 2.3, 1.5, 0.03); R.act(m * 2.0, -D / 2 + 2.45, 'Appeler ' + (ctx.person ? ctx.person.name : ''), () => ctx.talk(), { r: 1.4, key: 'talk' }); if (!ctx.person) R.acts.pop();
+  { const f = S.sub(m * 2.75, 0); woodShelves(f, 2.0, [0.5, 0.95, 1.4], 0.3, P.wood, { bays: 2, top: 1.84, led: LEDW }); for (const [j, y] of [0.5, 0.95, 1.4].entries()) { let x = -0.92; while (x < 0.86) { const w = 0.03 + r() * 0.03, h = 0.24 + r() * 0.08; if (Math.abs(x) > 0.05 && r() < 0.85) f.box('fabric', x + w / 2, y + h / 2, 0.16, w, h, 0.2, R.pick(['#7a2a24', '#34506a', '#48594c', '#c9a24a', '#d8cbb0', '#5a3a22'])); else if (r() < 0.4) f.k('globe', 'ceramic', x + 0.05, y + 0.06, 0.16, 0.12, '#cfe0ea'); x += w + 0.006 + (j === 1 && r() < 0.1 ? 0.14 : 0); } } }
+  // présentoir de dépliants, tourné vers l'entrée
+  { const f = R.f(-m * 2.82, -0.95, m * 0.6), w = 0.98; for (const s of [-1, 1]) f.box('wood', s * w / 2, 0.86, 0, 0.035, 1.72, 0.36, dk(P.wood, 0.85)); f.box('wood', 0, 0.9, -0.12, w, 1.62, 0.02, dk(P.wood, 0.6)); f.box('wood', 0, 0.06, 0, w, 0.1, 0.36, dk(P.wood, 0.7)); f.box('wood', 0, 1.73, 0, w + 0.08, 0.035, 0.4, P.wood); for (let j = 0; j < 5; j++) { const y = 0.24 + j * 0.3, z = 0.13 - j * 0.04; f.tilt('box', 'wood', 0, y + 0.02, z + 0.025, w - 0.04, 0.09, 0.014, -0.25, P.wood); for (let i = 0; i < 6; i++) { const x = -w / 2 + 0.11 + i * 0.152; f.tilt('box', 'linen', x, y + 0.1, z - 0.014, 0.13, 0.215, 0.02, -0.25, '#efe7d4'); print(f, 'leaf' + ((i + j * 3 + d.seed) % 8), x, y + 0.1, z - 0.0025, 0.13, 0.215, -0.25); } } f.solid(0, 0, w + 0.05, 0.4); }
+  // maquette du domaine en relief
+  { const f = R.f(m * 0.75, 0.25, m * 0.1), hh = 0.72, w = 1.25, q = 1.02; f.box('wood', 0, hh, 0, w + 0.14, 0.12, q + 0.14, ess.main); f.box('wood', 0, hh + 0.06, 0, w + 0.04, 0.01, q + 0.04, dk(ess.main, 0.6)); f.solid(0, 0, w + 0.14, q + 0.14); for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.at('leg', 'wood', sx * (w / 2 - 0.02), 0, sz * (q / 2 - 0.02), 0.1, hh - 0.05, 0.1, dk(ess.main, 0.9)); f.at('relief', 'plan', 0, hh + 0.066, 0, w, 0.34, q, '#b4b8be'); f.at('reliefcut', 'wood', 0, hh + 0.066, 0, w, 0.34, q, P.wood); for (const s of [-1, 1]) { f.box('brass', 0, hh + 0.062, s * (q / 2 + 0.045), w + 0.12, 0.012, 0.012, '#b98a3a'); f.box('brass', s * (w / 2 + 0.045), hh + 0.062, 0, 0.012, 0.012, q + 0.12, '#b98a3a'); } }
+  // coin d'attente près de la vitrine, tapis, petit sapin
+  matRug(R.f(m * 0.75, 0.25, m * 0.1), 2.3, 1.9, P.tapis[0], P.tapis[1], { fringe: true }); armchair(R.f(m * (W / 2 - 0.62), 0.3, -m * 1.4), P.cuir, '#d6cbb4'); armchair(R.f(m * (W / 2 - 0.62), 1.5, -m * 1.7), P.cuir, null);
+  xtree(R, -m * (W / 2 - 0.62), 1.35, 1.7, 0.5, fete, true); framed(R.f(-m * W / 2, -1.0, m * Math.PI / 2), 'poster' + (d.seed % 3), 0, 1.72, 0.95, ess.chair); framed(R.f(m * W / 2, -0.6, -m * Math.PI / 2), 'poster' + ((d.seed + 1) % 3), 0, 1.72, 0.95, ess.chair);
+  const LC = R.pick(['#2f5a4c', '#7a2e24', '#b99b62']); for (const x of [-m * 1.5, m * 0.75, m * 2.9]) lamp(R, x, 0.1, 2.02, (d.seed >>> 1) % 3, LC, 1.15); festoon(R, [-W / 2 + 0.1, 2.58, D / 2 - 0.06], [W / 2 - 0.1, 2.58, D / 2 - 0.06], 5);
+  R.light(m * 0.75, 1.92, 0.12, WARM2, 7); R.light(px, 2.4, -D / 2 + 1.35, WARM3, 6); R.light(m * 2.4, 1.9, -D / 2 + 2.0, WARM2, 5); R.light(-m * 1.7, 1.9, 0.2, WARM2, 4.5);
+  R.name = SHOP_LABEL[11];
+  return R;
+}
+
 function office(d, ctx) {
+  if (d.q && d.q.k === 11) return tourist(d, ctx);
   const k = d.q ? d.q.k : 9, R = new Room(d.seed, 8.0, 6.0, 2.8), { W, D } = R; R.mx = R.r() < 0.5 ? 1 : -1; const m = R.mx;
   shopShell(R, ctx, { wall: { mat: 'paint', col: R.pick(['#eef0f2', '#e9e4da', '#e3e6e9']) }, floor: { kind: k === 12 ? 'tiles' : R.pick(['carpet', 'parquet']), col: k === 12 ? '#d9dcdf' : R.pick(['#5a6470', '#8a7a6a', '#b08458']), size: 0.4 } });
   if (k === 12) {   // laverie : machines, séchoirs, table de pliage

@@ -15,7 +15,7 @@ const TAU = Math.PI * 2, V2 = (x, y) => new THREE.Vector2(x, y);
 
 /* ---------------- textures ---------------- */
 /** bruit répétable, cellules différentes en x et en y (fil du bois) ; valeurs 0..1 */
-function noise(S, cx, cy, seed, oct) {
+export function noise(S, cx, cy, seed, oct) {
   const out = new Float32Array(S * S); let amp = 1, tot = 0;
   const xi0 = new Int32Array(S), xi1 = new Int32Array(S), xt = new Float32Array(S);
   for (let o = 0; o < oct; o++) {
@@ -33,10 +33,10 @@ function noise(S, cx, cy, seed, oct) {
 }
 const b8 = (v) => Math.max(0, Math.min(255, v * 255));
 /** carte de teinte (facteur) ; rough : carte de rugosité (canal vert) */
-const grey = (S, f) => canvasTex(S, (d) => { for (let i = 0; i < S * S; i++) { const v = f(i); if (typeof v === 'number') d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = b8(v); else { d[i * 4] = b8(v[0]); d[i * 4 + 1] = b8(v[1]); d[i * 4 + 2] = b8(v[2]); } d[i * 4 + 3] = 255; } });
+export const grey = (S, f) => canvasTex(S, (d) => { for (let i = 0; i < S * S; i++) { const v = f(i); if (typeof v === 'number') d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = b8(v); else { d[i * 4] = b8(v[0]); d[i * 4 + 1] = b8(v[1]); d[i * 4 + 2] = b8(v[2]); } d[i * 4 + 3] = 255; } });
 
 const TX = {};
-const MKT = {
+export const MKT = {
   wood() {   // 1 m le long du fil (u), 0,5 m en travers
     const S = 512, w = noise(S, 2, 5, 101, 3), f = noise(S, 3, 90, 102, 3), k = noise(S, 5, 3, 103, 2), h = new Float32Array(S * S);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x, ring = Math.sin((y / S * 7 + w[i] * 5) * TAU); h[i] = 0.5 + 0.22 * ring * (0.4 + k[i]) + 0.9 * (f[i] - 0.5); }
@@ -75,7 +75,7 @@ const MKT = {
 const tx = (k) => TX[k] || (TX[k] = MKT[k]());
 
 /* ---------------- matières ---------------- */
-const textured = (k, o, grain, ns = 1) => { const m = pbr(Object.assign({}, tx(k), o), grain); m.normalScale = V2(ns, ns); return m; };
+export const textured = (k, o, grain, ns = 1) => { const m = pbr(Object.assign({}, tx(k), o), grain); m.normalScale = V2(ns, ns); return m; };
 /** matières ajoutées à celles de rooms.ts ; répétitions de texture par mètre (boîtes) dans UVS */
 export const KIT_MK = {
   wood: () => textured('wood', { roughness: 0.62 }, [0.06, 0.25, 2.6], 0.55),
@@ -96,30 +96,31 @@ export const KIT_MK = {
 };
 export const UVS = { wood: [1, 2], beam: [0.8, 1.6], plaster: [0.5, 0.5], moellon: [1.25, 1.25], slate: [0.66, 0.66], linen: [8, 8] };
 /** rayon des arêtes (m) ; les matières absentes (murs, vitres, écrans) gardent des arêtes vives */
-const BEV = { wood: 0.007, beam: 0.012, moellon: 0.016, slate: 0.007, stone: 0.008, fabric: 0.045, linen: 0.006, metal: 0.005, plastic: 0.006, iron: 0.004, brass: 0.003, ceramic: 0.01, bottle: 0.004, tile: 0.003, straw: 0.02 };
+export const BEV = { wood: 0.007, beam: 0.012, moellon: 0.016, slate: 0.007, stone: 0.008, fabric: 0.045, linen: 0.006, metal: 0.005, plastic: 0.006, iron: 0.004, brass: 0.003, ceramic: 0.01, bottle: 0.004, tile: 0.003, straw: 0.02 };
 const NOCAST = /^(glass|lit|crystal|dusk)$/;
-export const castsShadow = (mat) => !NOCAST.test(mat) && !/^(slate|moellon|brass|metal|straw)$/.test(mat);   // sols, mur du fond et menus objets : six dessins de moins chacun à l'entrée
+export const castsShadow = (mat) => !NOCAST.test(mat) && !/^(slate|moellon|brass|metal|straw|steel|print|plan)$/.test(mat);   // sols, mur du fond et menus objets : six dessins de moins chacun à l'entrée
 
 /* ---------------- atomes ---------------- */
-const lathe = (pts, seg = 20) => new THREE.LatheGeometry(pts.map((p) => V2(p[0], p[1])), seg);
-function merge(gs) {
+export const lathe = (pts, seg = 20) => new THREE.LatheGeometry(pts.map((p) => V2(p[0], p[1])), seg);
+export function merge(gs) {
   let nv = 0, ni = 0; for (const g of gs) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let v = 0, k = 0;
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni), T = gs.some((g) => g.attributes.tint) ? new Float32Array(nv * 3).fill(1) : null; let v = 0, k = 0;
   for (const g of gs) {
+    if (g.attributes.tint) T.set(g.attributes.tint.array, v * 3);
     const n = g.attributes.position.count; P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3); if (g.attributes.uv) U.set(g.attributes.uv.array, v * 2);
     if (g.index) for (let i = 0; i < g.index.count; i++) I[k++] = g.index.getX(i) + v; else for (let i = 0; i < n; i++) I[k++] = i + v;
     v += n;
   }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.BufferAttribute(U, 2)); o.setIndex(new THREE.BufferAttribute(I, 1));
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.BufferAttribute(U, 2)); if (T) o.setAttribute('tint', new THREE.BufferAttribute(T, 3)); o.setIndex(new THREE.BufferAttribute(I, 1));
   return o;
 }
 /** nappe paramétrée (nu × nv) : f(u, v) → [x, y, z] */
-function sheet(nu, nv, f, uv) {
+export function sheet(nu, nv, f, uv) {
   const g = new THREE.PlaneGeometry(1, 1, nu, nv), p = g.attributes.position, t = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const u = t.getX(i), v = t.getY(i), q = f(u, v); p.setXYZ(i, q[0], q[1], q[2]); if (uv) { const w = uv(u, v); t.setXY(i, w[0], w[1]); } }
   g.computeVertexNormals(); return g;
 }
-const swapUv = (g, ku, kv) => { const t = g.attributes.uv; for (let i = 0; i < t.count; i++) { const u = t.getX(i), v = t.getY(i); t.setXY(i, v * ku, u * kv); } return g; };
+export const swapUv = (g, ku, kv) => { const t = g.attributes.uv; for (let i = 0; i < t.count; i++) { const u = t.getX(i), v = t.getY(i); t.setXY(i, v * ku, u * kv); } return g; };
 const flat = (g) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
 
 /** pierre de parement (1 × 1 × 1, face vue en +z) : bords arrondis irréguliers, face bosselée */
@@ -133,7 +134,7 @@ function rock(seed) {
   }, (u, v) => [ou + u * 0.42, ov + v * 0.24]);
 }
 const AT = {};
-const MKA = {
+export const MKA = {
   // vaisselle et objets de table
   plate: () => lathe([[0, 0.004], [0.062, 0.004], [0.066, 0], [0.075, 0.003], [0.092, 0.012], [0.13, 0.021], [0.132, 0.024], [0.128, 0.026], [0.092, 0.017], [0.08, 0.009], [0.04, 0.008], [0, 0.008]], 28),
   bowl: () => lathe([[0, 0.012], [0.05, 0.016], [0.07, 0.045], [0.076, 0.07], [0.08, 0.07], [0.075, 0.035], [0.045, 0], [0, 0]].reverse(), 20),
@@ -218,7 +219,7 @@ export function bake(items, mat) {
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), K = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let v = 0, j = 0, q = 0;
   for (const it of items) {
-    const e = it[1].elements, c = it[2]; let n; q++;
+    const e = it[1].elements, c = it[2]; let n, tn = null; q++;
     if (!it[0]) {
       const [sx, sy, sz] = it.s, b = it.b, hs = [sx / 2, sy / 2, sz / 2], ax = [e[0] / sx, e[1] / sx, e[2] / sx], ay = [e[4] / sy, e[5] / sy, e[6] / sy], az = [e[8] / sz, e[9] / sz, e[10] / sz]; n = 24;
       const lg = sx >= sy && sx >= sz ? 0 : sy >= sz ? 1 : 2, r0 = (q * 0.7548776662) % 1, r1 = (q * 0.5698402910) % 1;   // décalage de texture propre à chaque pièce
@@ -229,7 +230,7 @@ export function bake(items, mat) {
       }
       const F = b ? FACE : FACE0; for (let i = 0; i < F.length; i++) I[j++] = F[i] + v;
     } else {
-      const g = it[0], p = g.attributes.position.array, nn = g.attributes.normal.array, t = g.attributes.uv && g.attributes.uv.array; n = g.attributes.position.count;
+      const g = it[0], p = g.attributes.position.array, nn = g.attributes.normal.array, t = g.attributes.uv && g.attributes.uv.array; n = g.attributes.position.count; if (g.attributes.tint) tn = g.attributes.tint.array;   // S09 : teintes propres à l'atome (croûte et grigne d'un pain, bleu et chant d'un ski)
       const s0 = 1 / (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), s1 = 1 / (e[4] * e[4] + e[5] * e[5] + e[6] * e[6]), s2 = 1 / (e[8] * e[8] + e[9] * e[9] + e[10] * e[10]);
       for (let i = 0; i < n; i++) {
         const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], a = nn[i * 3] * s0, b = nn[i * 3 + 1] * s1, d = nn[i * 3 + 2] * s2, w = (v + i) * 3;
@@ -239,7 +240,8 @@ export function bake(items, mat) {
       }
       if (g.index) { const ix = g.index.array; for (let i = 0; i < ix.length; i++) I[j++] = ix[i] + v; } else for (let i = 0; i < n; i++) I[j++] = i + v;
     }
-    for (let i = v; i < v + n; i++) { K[i * 3] = c.r; K[i * 3 + 1] = c.g; K[i * 3 + 2] = c.b; }
+    if (tn) for (let i = 0; i < n; i++) { const w = (v + i) * 3; K[w] = c.r * tn[i * 3]; K[w + 1] = c.g * tn[i * 3 + 1]; K[w + 2] = c.b * tn[i * 3 + 2]; }
+    else for (let i = v; i < v + n; i++) { K[i * 3] = c.r; K[i * 3 + 1] = c.g; K[i * 3 + 2] = c.b; }
     v += n;
   }
   const g = new THREE.BufferGeometry();

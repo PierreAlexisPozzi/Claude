@@ -26,6 +26,7 @@ import { SKY } from './sky';
 import { DOORS, doorName } from './doors';
 import { chronoDisarm } from './chronos';
 import { buildRoom, imat, interiorInstMats, interiorMats } from './rooms';
+import { paintPlan } from './pistes-plan';
 import { flameGeo, flameMat, instGeo, kitGeo } from './room-kit';
 import { BUILDINGS } from './assembly';
 import { FLOOR } from './buildings';
@@ -119,13 +120,19 @@ function lightRoom(R) {
 }
 /** S06 : ambiance « au coin du feu » : rebonds chauds, reflets ambrés ; la nuit, une seule note froide, la fenêtre */
 export const COSY = { HEMI: [0.075, 0.42], ENV: [0.45, 0.5], BLUE: [0.034, 0.078, 0.22], RECTN: 0.5, RECTD: 9, BG: 0.4 };
+/** S09 : familles de lieux (R.mood). « boutique » : chaude comme le bar, mais on y voit la marchandise ; « accueil » : halls et
+ *  offices, plus claire et moins orangée. Seuls les écarts avec COSY et COSY_LOOK sont donnés. */
+export const MOODS = {
+  boutique: { HEMI: [0.24, 0.5], ENV: [0.5, 0.6], look: { contrast: 1.14, sat: 1.06 } },
+  accueil: { HEMI: [0.34, 0.6], ENV: [0.5, 0.65], look: { contrast: 1.1, sat: 1.02, shadow: [1.02, 0.99, 0.95], high: [1.02, 1.0, 0.98] } },
+};
 function cosyLight(R, day) {
-  const h = IS.hemi, mix = (a, b) => a + (b - a) * day;
-  h.color.setRGB(mix(1, 0.86), mix(0.62, 0.84), mix(0.36, 0.82)); h.groundColor.setRGB(mix(0.9, 0.7), mix(0.46, 0.55), mix(0.2, 0.42)); h.intensity = mix(COSY.HEMI[0], COSY.HEMI[1] * (R.win && R.win.side ? 2 : 1));   // petite fenêtre latérale (chalet) : le jour entre surtout en rebonds
-  IS.scene.environment = IS.envWarm; IS.scene.environmentIntensity = mix(COSY.ENV[0], COSY.ENV[1]);
-  IS.scene.backgroundIntensity = mix(COSY.BG, 1);
-  const q = 1 - day; imat('dusk').color.setRGB(...COSY.BLUE.map((v) => Math.pow(v * q, 1 / 2.2)));
-  if (q > 0.5) { IS.rect.color.setRGB(0.3, 0.48, 1); IS.rect.intensity = COSY.RECTN * q; } else IS.rect.intensity = COSY.RECTD * day * (R.win && R.win.side ? 1.6 : 1);
+  const K = { ...COSY, ...(MOODS[R.mood] || null) }, h = IS.hemi, mix = (a, b) => a + (b - a) * day;
+  h.color.setRGB(mix(1, 0.86), mix(0.62, 0.84), mix(0.36, 0.82)); h.groundColor.setRGB(mix(0.9, 0.7), mix(0.46, 0.55), mix(0.2, 0.42)); h.intensity = mix(K.HEMI[0], K.HEMI[1] * (R.win && R.win.side ? 2 : 1));   // petite fenêtre latérale (chalet) : le jour entre surtout en rebonds
+  IS.scene.environment = IS.envWarm; IS.scene.environmentIntensity = mix(K.ENV[0], K.ENV[1]);
+  IS.scene.backgroundIntensity = mix(K.BG, 1);
+  const q = 1 - day; imat('dusk').color.setRGB(...K.BLUE.map((v) => Math.pow(v * q, 1 / 2.2)));
+  if (q > 0.5) { IS.rect.color.setRGB(0.3, 0.48, 1); IS.rect.intensity = K.RECTN * q; } else IS.rect.intensity = K.RECTD * day * (R.win && R.win.side ? 1.6 : 1);
 }
 /** reflets d'une pièce chaude : boîte brune, feu au fond (−z), fenêtre bleue sur le côté */
 function warmEnv() {
@@ -177,7 +184,7 @@ export function enterDoor(d) {
   // la chaîne de rendu passe sur la pièce ; occlusion ambiante à l'échelle d'une pièce
   const n8 = post.n8.configuration;
   IS.save = { aoRadius: n8.aoRadius, intensity: n8.intensity, distanceFalloff: n8.distanceFalloff };
-  swap(true); look(R.cosy ? { ...COSY_LOOK, threshold: COSY_LOOK.threshold + 2.6 * (1 - NIGHT.w) } : null);   // de jour, la vaisselle près de la fenêtre ne doit pas rayonner
+  swap(true); look(R.cosy ? { ...COSY_LOOK, ...((MOODS[R.mood] || {}).look || null), threshold: COSY_LOOK.threshold + 2.6 * (1 - NIGHT.w) } : null);   // de jour, la vaisselle près de la fenêtre ne doit pas rayonner
   n8.aoRadius = 0.6; n8.intensity = 1.6; n8.distanceFalloff = 0.6;
   blink();
   INSIDE.stats = { capture: Math.round(t1 - t0), build: Math.round(now() - t1), parts: R.n, meshes: IS.group.children.length, solids: R.solids.length, type: d.type };
@@ -302,7 +309,8 @@ export function initInteriorInput(canvas) {
 /** compile les matières des pièces avec l'éclairage intérieur (une fois, à l'approche de la première porte) : la
  *  première entrée ne paie plus la compilation */
 export function warmInteriors() {
-  ensure(); const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.1, 0.1, 0.1), own = [geo]; geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3));
+  ensure(); imat('plan'); paintPlan();   // S09 : le plan des pistes, peint une seule fois (0,1 à 0,3 s), ici plutôt qu'à la première entrée dans un office
+  const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.1, 0.1, 0.1), own = [geo]; geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3));
   const cs = IS.key.castShadow; IS.key.castShadow = shadowsOn();
   for (const m of interiorMats()) { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); const im = new THREE.InstancedMesh(geo, imat('needle'), 1); im.setMatrixAt(0, new THREE.Matrix4()); im.setColorAt(0, new THREE.Color('#ffffff')); im.castShadow = true; g.add(im); own.push(im); }   // en alternance : la matière d'ombre, commune, change de variante à chaque passage d'un maillage à des instances
   for (const m of interiorInstMats()) { const im = new THREE.InstancedMesh(instGeo(kitGeo('bulb'), 'bulb'), m, 1); im.setMatrixAt(0, new THREE.Matrix4()); im.setColorAt(0, new THREE.Color('#ffffff')); im.receiveShadow = im.castShadow = true; g.add(im); own.push(im); }

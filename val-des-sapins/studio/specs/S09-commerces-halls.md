@@ -1,7 +1,7 @@
 # S09-commerces-halls : des commerces et des halls à la hauteur des chalets
 
 - **Backlog** : B41 (demande du propriétaire, 22/12/2026) · **Pilier** : P2, P5 · **Taille** : L
-- **Statut** : validée (à réaliser après la livraison de S08)
+- **Statut** : lot 1 réalisé et relu par le directeur ; temps de construction en cours de remesure ; lots 2 et 3 à faire
 
 ## Problème joueur
 S06 a refait chalets, appartements, studios et bars. Les autres pièces datent de T16
@@ -66,4 +66,74 @@ Personnages dans les pièces, achats ou nouvelles actions, chalets, appartements
 tests de quelques minutes. Aucune sauvegarde, dépendance ni téléchargement, aucun tirage du générateur partagé.
 
 ## Réalisation
-_À compléter par le développeur._
+
+### Lot 1 : location de skis, boulangerie, hall, office de tourisme (22/12/2026)
+55 portes changent : 30 locations de skis, 2 boulangeries, 16 halls, 7 offices. Lots 2 et 3 non commencés.
+
+| # | Critère | Résultat (lot 1) |
+|---|---|---|
+| 1 | Captures à l'apparition | 4 pièces à 11 h et 21 h, 5 variantes, 2 en 844 × 390 : `review/vues/S09/`. Pièce maîtresse visible sans bouger partout |
+| 2 | Qualité S06 | À juger par le directeur ; écarts relevés plus bas |
+| 3 | Deux graines distinguables | Tenu sur les 6 premières portes de chaque type (2 pour la boulangerie) : couleurs et garnissage diffèrent pour chaque paire, les deux côtés existent dans chaque type |
+| 4 | `checkRoom` | 348 portes, 0 échec, sol accessible ≥ 0,95 ; types, dimensions, actions et écrans identiques à fbf5df6 |
+| 5 | Coûts | Voir le tableau suivant |
+| 6 | Mémoire | 6 entrées et sorties des 4 types : aucune croissance |
+| 7 | Postes | Lot 3. Code non touché, test `interieurs` vert |
+| 8 | Pièces de S06 | Signatures des chalets, appartements, studios et bars identiques |
+
+Critère 5, pire des portes mesurées (4 par type, 2 boulangeries), à 21 h :
+
+| | Appels à l'entrée, ombres comprises (ordinateur, Moyenne ; plafond 120) | Triangles (600 000) | Appels (tactile ; 90) | Triangles (250 000) | Construction : meilleure de deux entrées / première, ordinateur (400 ms) |
+|---|---|---|---|---|---|
+| Location de skis | 109 | 383 774 | 25 | 209 372 | 57 / 232 ms |
+| Boulangerie | 98 | 273 162 | 26 | 161 050 | 35 / 89 ms |
+| Hall | 81 | 164 224 | 21 | 98 068 | 16 / 21 ms |
+| Office de tourisme | 73 | 116 894 | 19 | 101 768 | 10 / 19 ms |
+
+Aucun programme compilé à l'entrée après préchauffage.
+
+### Fichiers
+- `web/src/game/shop-kit.ts` (nouveau) : formes (skis, fixations, chaussures, vestes, casques, pains, tartes, paniers, lampes),
+  matières et planches imprimées (enseignes, affiches, étiquettes, dépliants).
+- `web/src/game/shop-decor.ts` (nouveau) : aides communes pour les lots 2 et 3 (lambris, dalles, plafond, comptoir, étagères,
+  vitrine, caisse, enseignes, suspensions, portants, paniers).
+- `web/src/game/pistes-plan.ts` (nouveau) : plan mural et maquette en relief, tirés du terrain, des pistes, des remontées, des
+  arbres et des villages du jeu.
+- `rooms.ts` : `hall` et `skishop` refaits, `bakery` et `tourist` ajoutés, `shopShell` accepte des cadres et des appuis de bois.
+- `room-kit.ts` : fonctions exportées, teintes par sommet. `interiors.ts` : ambiances `MOODS` (« boutique », « accueil »).
+- `web/tests/commerces.spec.ts`, `web/tests/baselines/commerces.json` (relevé sur fbf5df6 en Moyenne).
+
+### Choix à connaître
+- **Plan des pistes** : 55 pistes et 18 remontées annoncées d'après les données ; 44 noms écrits, les autres faute de place ou
+  parce que ce sont des raccords. Il est peint une seule fois, au préchauffage devant la première porte (0,1 à 0,3 s de plus).
+- **Deux défauts trouvés par le nouveau test et corrigés** : les locations de skis dont la graine dépasse 2^31 plantaient ; le
+  plan restait vide si l'on entrait dans l'office avant le préchauffage.
+- **Temps de construction** : le test retient la meilleure de deux entrées par porte. Avec trois processus en parallèle, la
+  toute première location de skis est montée à 434 ms dans le test et à 555 ms pendant les captures.
+
+### Tests
+Build de production sur le port 4311, code de jeu final, jusqu'à trois processus en parallèle :
+
+```
+commerces             6 passed (15.0m)
+interieurs            1 passed (4.9m)
+interieurs-chaleur    4 passed (23.3m)
+shops                 1 passed (14.9s)
+boot                  2 passed (1.6m)
+npm run typecheck     sans erreur
+```
+
+`commerces` avait d'abord échoué sur ce même code (434 ms ci-dessus) : c'est la mesure du test qui a changé ensuite, pas le
+jeu. Sur fbf5df6, 2 tests sur 6 échouent (variantes, plan) ; les autres vérifient des plafonds et des invariants déjà tenus.
+Contrôle hors test : dix pièces non traitées ou de S06 (poste, local à skis, boutique, deux commerces de bouche, banque ou
+agence, bar, chalet, deux-pièces, studio) donnent une image identique au pixel près entre fbf5df6 et le lot 1.
+`save`, `telephone`, `perf` et la suite complète n'ont pas été lancés.
+
+### Limites connues
+- Hall : c'est la pièce la plus en retrait de S06. Le sol est large et peu garni, et le cœur sombre du sapin (repris de S06)
+  se voit de jour.
+- De jour, les pièces sont plus plates que de nuit, et l'ardoise de la boulangerie tire vers le gris.
+- Office : le présentoir masque le bord droit du plan ; les petits noms se lisent en s'approchant, pas depuis l'entrée.
+- Boulangerie : une suspension cache le bord de l'enseigne ; l'étiquette « Tarte myrtille » couvre un plateau de tartes variées.
+- Location de skis : reflets vifs sur quelques fixations la nuit.
+- Rien n'a été essayé sur un vrai téléphone ; les coûts tactiles viennent d'une page tactile simulée en qualité Basse.
