@@ -121,14 +121,15 @@ function lightRoom(R) {
 /** S06 : ambiance « au coin du feu » : rebonds chauds, reflets ambrés ; la nuit, une seule note froide, la fenêtre */
 export const COSY = { HEMI: [0.075, 0.42], ENV: [0.45, 0.5], BLUE: [0.034, 0.078, 0.22], RECTN: 0.5, RECTD: 9, BG: 0.4 };
 /** S09 : familles de lieux (R.mood). « boutique » : chaude comme le bar, mais on y voit la marchandise ; « accueil » : halls et
- *  offices, plus claire et moins orangée. Seuls les écarts avec COSY et COSY_LOOK sont donnés. */
+ *  offices, plus claire et moins orangée ; « pratique » : locaux propres, blanc à peine chaud. Seuls les écarts avec COSY et COSY_LOOK sont donnés. */
 export const MOODS = {
   boutique: { HEMI: [0.24, 0.5], ENV: [0.5, 0.6], look: { contrast: 1.14, sat: 1.06 } },
   accueil: { HEMI: [0.34, 0.6], ENV: [0.5, 0.65], look: { contrast: 1.1, sat: 1.02, shadow: [1.02, 0.99, 0.95], high: [1.02, 1.0, 0.98] } },
+  pratique: { HEMI: [0.62, 0.8], ENV: [0.5, 0.7], hemi: [1, 0.88, 0.74], look: { contrast: 1.06, sat: 1.0, shadow: [1.0, 1.0, 0.99], high: [1.01, 1.0, 0.99] } },
 };
 function cosyLight(R, day) {
   const K = { ...COSY, ...(MOODS[R.mood] || null) }, h = IS.hemi, mix = (a, b) => a + (b - a) * day;
-  h.color.setRGB(mix(1, 0.86), mix(0.62, 0.84), mix(0.36, 0.82)); h.groundColor.setRGB(mix(0.9, 0.7), mix(0.46, 0.55), mix(0.2, 0.42)); h.intensity = mix(K.HEMI[0], K.HEMI[1] * (R.win && R.win.side ? 2 : 1));   // petite fenêtre latérale (chalet) : le jour entre surtout en rebonds
+  h.color.setRGB(mix(1, 0.86), mix(0.62, 0.84), mix(0.36, 0.82)); h.groundColor.setRGB(mix(0.9, 0.7), mix(0.46, 0.55), mix(0.2, 0.42)); if (K.hemi) h.color.setRGB(mix(K.hemi[0], 0.92), mix(K.hemi[1], 0.92), mix(K.hemi[2], 0.9)); h.intensity = mix(K.HEMI[0], K.HEMI[1] * (R.win && R.win.side ? 2 : 1));   // petite fenêtre latérale (chalet) : le jour entre surtout en rebonds
   IS.scene.environment = IS.envWarm; IS.scene.environmentIntensity = mix(K.ENV[0], K.ENV[1]);
   IS.scene.backgroundIntensity = mix(K.BG, 1);
   const q = 1 - day; imat('dusk').color.setRGB(...K.BLUE.map((v) => Math.pow(v * q, 1 / 2.2)));

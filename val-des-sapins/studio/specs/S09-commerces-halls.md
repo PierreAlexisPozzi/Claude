@@ -1,7 +1,7 @@
 # S09-commerces-halls : des commerces et des halls à la hauteur des chalets
 
 - **Backlog** : B41 (demande du propriétaire, 22/12/2026) · **Pilier** : P2, P5 · **Taille** : L
-- **Statut** : lot 1 accepté par le directeur ; lot 2 en cours ; lot 3 à faire
+- **Statut** : lots 1 et 2 acceptés par le directeur ; lot 3 en cours
 
 ## Problème joueur
 S06 a refait chalets, appartements, studios et bars. Les autres pièces datent de T16
@@ -138,3 +138,84 @@ agence, bar, chalet, deux-pièces, studio) donnent une image identique au pixel 
 - Boulangerie : une suspension cache le bord de l'enseigne ; l'étiquette « Tarte myrtille » couvre un plateau de tartes variées.
 - Location de skis : reflets vifs sur quelques fixations la nuit.
 - Rien n'a été essayé sur un vrai téléphone ; les coûts tactiles viennent d'une page tactile simulée en qualité Basse.
+
+### Lot 2 : fromagerie, boucherie, épicerie, souvenirs, local à skis (22/12/2026)
+48 portes changent : 2 fromageries, 4 épiceries, 2 boutiques de souvenirs, 40 locaux à skis. **La boucherie est faite, mais
+aucune porte du monde n'y mène** (c'était déjà le cas avant ce lot) : elle est capturée et testée derrière des portes
+fictives, avec les graines des studios. Aucun joueur ne la verra tant qu'un commerce de ce type n'est pas placé.
+
+| # | Critère | Résultat (lot 2) |
+|---|---|---|
+| 1 | Captures à l'apparition | 5 pièces à 11 h et 21 h, une variante chacune, une en 844 × 390 chacune ; boulangerie et hall refaits |
+| 2 | Qualité S06 | À juger par le directeur ; écarts relevés plus bas |
+| 3 | Deux graines distinguables | Tenu : couleurs (écart ≥ 0,069) et garnissage diffèrent pour chaque paire, les deux côtés existent dans chaque type |
+| 4 | `checkRoom` | 348 portes et 12 portes fictives de boucherie : 0 échec, sol accessible ≥ 0,95 ; dimensions, actions, écrans inchangés |
+| 5 | Coûts | Voir le tableau suivant ; aucun programme compilé à l'entrée |
+| 6 | Mémoire | 6 entrées et sorties des 9 lieux : aucune croissance |
+| 7 | Postes | Lot 3, code non touché |
+| 8 | Pièces de S06 | Signatures identiques (chalet, appartement, studio, bar) |
+
+Critère 5, pire des portes mesurées (4 au plus par type), `commerces` lancé seul sur la machine :
+
+| | Appels à l'entrée, ombres comprises (120) | Triangles (600 000) | Appels tactile (90) | Triangles tactile (250 000) | Première entrée, ordinateur / tactile (400 ms) |
+|---|---|---|---|---|---|
+| Fromagerie | 90 | 229 906 | 24 | 137 046 | 38 / 32 ms |
+| Boucherie | 110 | 242 674 | 26 | 160 900 | 53 / 47 ms |
+| Épicerie | 102 | 475 268 | 24 | 228 514 | 48 / 25 ms |
+| Souvenirs | 80 | 329 308 | 20 | 158 624 | 114 / 77 ms |
+| Local à skis | 86 | 151 102 | 20 | 87 202 | 13 / 16 ms |
+| Hall (retouché) | 88 | 203 664 | 22 | 120 438 | 15 / 10 ms |
+
+Ces premières entrées suivent celles du lot 1 dans la même page. Première pièce ouverte après le chargement, avec trois
+captures en parallèle : jusqu'à 372 ms (épicerie).
+
+**Plans** : fromagerie, étal d'ardoise et cave voûtée garnie de meules, meule entamée sur un tonneau ; boucherie, faïence et
+damier, barre de jambons et de saucissons, vitrine le long du mur, billot ; épicerie, mur de rayons, étal de huit cagettes,
+casier à vins ; souvenirs, présentoir rond de boules à neige, luges, cloches, peluches ; local à skis, râteliers, séchoir,
+banc, établi de fartage.
+
+**Retouches du lot 1** : hall, tapis de passage et valises au premier plan, cœur du sapin plus mince et garni (paramètre
+facultatif de `xtree`, S06 inchangé) ; boulangerie, suspensions remontées au-dessus de l'enseigne, étiquette « Tartes aux fruits ».
+
+**Fichiers** : `web/src/game/shop-goods.ts` (nouveau : marchandises, étiquettes), `shop-stands.ts` (nouveau : meubles et étals) ;
+`rooms.ts` (cinq pièces, retouches, anciennes aides devenues inutiles retirées), `shop-kit.ts` (planche d'imprimés portée à
+1024 × 2048), `room-decor.ts` (deux paramètres facultatifs), `interiors.ts` (ambiance « pratique ») ;
+`web/tests/commerces.spec.ts` (neuf lieux, portes fictives pour un lieu absent). Référence `commerces.json` inchangée : elle
+couvrait déjà toutes les portes.
+
+**Tests** (build de production, port 4311, code final) :
+
+```
+commerces             6 passed (20.9m)
+interieurs            1 passed (4.5m)
+interieurs-chaleur    4 passed (19.3m)
+shops                 1 passed (9.5s)
+boot                  2 passed (1.2m)
+npm run typecheck     sans erreur
+```
+
+Un premier passage de `commerces` avait échoué : l'épicerie montait à 286 658 triangles sur tactile. Bouteilles allégées sur
+tactile, plafond inchangé. `save`, `telephone`, `perf` et la suite complète n'ont pas été lancés, ni les nouveaux cas du test
+sur le code du lot 1.
+
+**Limites du lot 2**
+- Boucherie : sans porte dans le monde, voir plus haut.
+- De jour, les pièces restent plus plates que de nuit, et les ardoises tirent vers le gris, comme au lot 1.
+- Local à skis : le plafond est encore un peu brûlé au-dessus des lampes la nuit, et gris clair de jour.
+- Épicerie : reflets vifs sur une tresse d'ail et un saucisson ; étiquettes de prix illisibles depuis l'entrée ; deux cagettes
+  peuvent porter le même produit.
+- Fromagerie : boilles à lait assez nues au premier plan.
+- Téléphone : à l'apparition, le joystick couvre une partie des vestes (local) et des cartes postales (souvenirs).
+- Rien n'a été essayé sur un vrai téléphone.
+
+**Contrôle du directeur (lot 2)** : critère 2 tenu, les cinq pièces sont au niveau du bar de S06 (le local à skis reste le plus
+clair, c'est voulu). Première pièce ouverte après le chargement, seul sur la machine :
+
+| | Ordinateur | Tactile |
+|---|---|---|
+| Épicerie | 232 ms | 156 ms |
+| Fromagerie | 183 ms | 178 ms |
+| Souvenirs | 263, 265, 294 et 304 ms, **425 ms une fois** | 278 ms |
+
+Le plafond de 400 ms est donc tenu en régime normal, avec une marge mince aux souvenirs (peluches à poils et planche
+d'imprimés). `commerces` ne voit pas ce cas : il ouvre cette pièce après d'autres.

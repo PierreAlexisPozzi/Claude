@@ -51,11 +51,13 @@ export function sprig(R, x, y, z, d, L, col, w = 1, up = Y1) {
   R.put('sprig', 'needle', x, y, z, u, v, n, L * w, L, L * w, col);
 }
 const GREENS = ['#23482e', '#2c573a', '#1d3f2a', '#38684a'];
-export function xtree(R, x, z, h, rad, fete, lite) {
+/** core : teinte d'un cœur plus mince et garni de rameaux (hall, vu de jour) ; sans elle, le sapin de S06 */
+export function xtree(R, x, z, h, rad, fete, lite, core = null) {
   const r = R.r, y0 = 0.22, B = fete.ball;
   R.put('vase', 'fabric', x, 0, z, X1, Y1, Z1, 2.6, 1.2, 2.6, '#6a4a2c');
   R.put('post', 'beam', x, 0.05, z, X1, Y1, Z1, 0.07, h - 0.1, 0.07, '#4a3322');
-  R.put('spire', 'fabric', x, y0 + 0.16, z, X1, Y1, Z1, rad * 0.95, (h - y0) * 0.72, rad * 0.95, '#0a1a10');   // cœur sombre : on ne voit pas au travers
+  R.put('spire', 'fabric', x, y0 + 0.16, z, X1, Y1, Z1, rad * (core ? 0.6 : 0.95), (h - y0) * (core ? 0.62 : 0.72), rad * (core ? 0.6 : 0.95), core || '#0a1a10');   // cœur sombre : on ne voit pas au travers
+  if (core) for (let i = 0, n = lite ? 110 : 190; i < n; i++) { const t = 1 - Math.sqrt(1 - (i + 0.5) / n * 0.97), a = i * 2.39996, q = rad * 0.5 * (1 - t), v = V(Math.sin(a), 0.1 + 0.5 * t, Math.cos(a)); sprig(R, x + v.x * q, y0 + 0.1 + t * (h - y0 - 0.2), z + v.z * q, v, 0.24 - 0.06 * t, R.jit(GREENS[i % 4], 0.3), 1.15); }
   const at = (t) => rad * Math.pow(1 - t, 0.85) + 0.05, rows = lite ? 12 : 16;
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 0.2), R1 = at(t), y = y0 + 0.12 + t * (h - y0 - 0.12), nb = Math.max(7, Math.round((lite ? 13 : 19) * Math.pow(1 - t, 0.6))), off = r() * TAU;
@@ -139,10 +141,10 @@ export function fireplace(R, f, o) {
   return { ly, y0, d, W, w };
 }
 /** mur de moellons : assises irrégulières posées en légère saillie (repère f : dos au mur ; skip(x, y) : pierre cachée) */
-export function rubble(R, f, w, h, cols, skip) {
+export function rubble(R, f, w, h, cols, skip, pair = 0.35) {
   let y = 0; while (y < h - 0.04) {
     let hh = 0.12 + R.r() * 0.15; if (h - y - hh < 0.09) hh = h - y; let x = -w / 2;
-    while (x < w / 2 - 0.02) { let l = hh * (1.15 + R.r() * 1.9); if (w / 2 - x - l < 0.14) l = w / 2 - x; const xc = x + l / 2, yc = y + hh / 2; if (!skip || !skip(xc, yc, l, hh)) { const dd = 0.05 + R.r() * 0.035; const c = R.jit(R.pick(cols), 0.7), two = hh > 0.2 && R.r() < 0.35, q = (yy, h2) => f.at('rock' + Math.floor(R.r() * 4), 'moellon', xc, yy, dd / 2 - 0.004, l - 0.004, h2 - 0.004, dd * 1.3, c); if (two) { q(yc - hh / 4, hh / 2); q(yc + hh / 4, hh / 2); } else q(yc, hh); } x += l; }
+    while (x < w / 2 - 0.02) { let l = hh * (1.15 + R.r() * 1.9); if (w / 2 - x - l < 0.14) l = w / 2 - x; const xc = x + l / 2, yc = y + hh / 2; if (!skip || !skip(xc, yc, l, hh)) { const dd = 0.05 + R.r() * 0.035; const c = R.jit(R.pick(cols), 0.7), two = hh > 0.2 && R.r() < pair, q = (yy, h2) => f.at('rock' + Math.floor(R.r() * 4), 'moellon', xc, yy, dd / 2 - 0.004, l - 0.004, h2 - 0.004, dd * 1.3, c); if (two) { q(yc - hh / 4, hh / 2); q(yc + hh / 4, hh / 2); } else q(yc, hh); } x += l; }
     y += hh;
   }
 }

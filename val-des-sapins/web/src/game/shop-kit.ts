@@ -13,7 +13,7 @@ import { canvasTex, normalTex, pbr } from './materials';
 import { mulberry32 } from './terrain';
 import { BEV, MKA, MKT, UVS, grey, lathe, merge, noise, sheet, textured } from './room-kit';
 
-const TAU = Math.PI * 2, q = (n) => Math.max(4, Math.round(n * (IS_TOUCH ? 0.6 : 1))), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const TAU = Math.PI * 2, q = (n) => Math.max(4, Math.round(n * (IS_TOUCH ? 0.6 : 1))), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /* ---------------- outils de forme ---------------- */
 /** nappe refermée sur elle-même (u fait le tour) : normales soudées à la couture */
@@ -31,8 +31,8 @@ export function loft(nu, nv, R, o = {}) {
   return o.tint ? tinted(g, nu, nv, o.tint) : g;
 }
 /** teinte par sommet : f(u, v) → facteur ou [r, v, b] */
-function tinted(g, nu, nv, f) { const T = new Float32Array((nu + 1) * (nv + 1) * 3); let k = 0; for (let j = nv; j >= 0; j--) for (let i = 0; i <= nu; i++) { const c = f((i / nu) * TAU, j / nv), a = Array.isArray(c) ? c : [c, c, c]; T[k++] = a[0]; T[k++] = a[1]; T[k++] = a[2]; } g.setAttribute('tint', new THREE.BufferAttribute(T, 3)); return g; }
-const flatTint = (g, c) => { const n = g.attributes.position.count, T = new Float32Array(n * 3); for (let i = 0; i < n; i++) T.set(c, i * 3); g.setAttribute('tint', new THREE.BufferAttribute(T, 3)); return g; };
+export function tinted(g, nu, nv, f) { const T = new Float32Array((nu + 1) * (nv + 1) * 3); let k = 0; for (let j = nv; j >= 0; j--) for (let i = 0; i <= nu; i++) { const c = f((i / nu) * TAU, j / nv), a = Array.isArray(c) ? c : [c, c, c]; T[k++] = a[0]; T[k++] = a[1]; T[k++] = a[2]; } g.setAttribute('tint', new THREE.BufferAttribute(T, 3)); return g; }
+export const flatTint = (g, c) => { const n = g.attributes.position.count, T = new Float32Array(n * 3); for (let i = 0; i < n; i++) T.set(c, i * 3); g.setAttribute('tint', new THREE.BufferAttribute(T, 3)); return g; };
 /** bloc aux angles arrondis (dimensions w × h × d, base à y = 0) */
 export const blk = (w, h, d, e = 6, r = 0.12) => { const a = w / 2, b = d / 2, i = Math.min(h, Math.min(w, d)) * r; return loft(q(16), 7, [[0, 0, 0, 0, 0, e], [0, 0, 0, a - i, b - i, e], [0, i, 0, a, b, e], [0, h - i, 0, a, b, e], [0, h - i * 0.3, 0, a - i * 0.3, b - i * 0.3, e], [0, h, 0, a - i, b - i, e], [0, h, 0, 0, 0, e]].map((x) => x.slice()), { sharp: true }); };
 const mv = (g, x, y, z) => g.translate(x, y, z);
@@ -79,7 +79,7 @@ function croissant() {
 }
 const painChoc = () => { const g = loft(q(16), 8, [[0, 0, 0, 0, 0, 3.4], [0, 0.001, 0, 0.038, 0.062, 3.4], [0, 0.02, 0, 0.05, 0.068, 3.4], [0, 0.042, 0, 0.044, 0.064, 3.2], [0, 0.053, 0, 0.022, 0.052, 3], [0, 0.05, 0, 0, 0.045, 3]], { disp: (a, v) => 0.0025 * Math.sin(v * 26), tint: (a, v) => 0.78 + 0.26 * sm(0.3, 0.9, v) - 0.16 * Math.max(0, Math.sin(v * 26)) }), T = g.attributes.tint; void T; const c = [-1, 1].map((s) => flatTint(new THREE.CylinderGeometry(0.007, 0.007, 0.142, 7).rotateX(Math.PI / 2).translate(s * 0.02, 0.026, 0), [0.22, 0.13, 0.08])); return merge([g, ...c]); };
 /** profil tourné cannelé : n cannelures de profondeur d */
-function fluted(P, n, d, nu, o = {}) {
+export function fluted(P, n, d, nu, o = {}) {
   const nv = P.length - 1, w = o.w || (() => 1); const g = tube(nu, nv, (u, v) => { const a = u * TAU, p = P[Math.round(v * nv)], r = p[0] * (1 + d * w(v) * Math.abs(Math.cos(a * n / 2))); return [Math.sin(a) * r, p[1], Math.cos(a) * r]; }, (u, v) => [u * 3, v * 1.5]);
   return o.tint ? tinted(g, nu, nv, o.tint) : g;
 }
@@ -122,23 +122,23 @@ function skiArt() {
   const t = colorCanvasTex(cv); t.anisotropy = 8; return t;
 }
 
-/* ---- planche d'imprimés ---- */
-const PS = 1024, FN = '"Barlow Condensed", "Arial Narrow", sans-serif', CELLS = {};
+/* ---- planche d'imprimés (1024 × 2048) : lot 1 en haut, lot 2 à partir de y = 960 (shop-goods.ts, par addCell) ---- */
+const PS = 1024, PH = 2048, FN = '"Barlow Condensed", "Arial Narrow", sans-serif', CELLS = {};
 const cell = (n, x, y, w, h, f) => { CELLS[n] = [x, y, w, h, f]; };
-const txt = (g, t, x, y, s, c, o = {}) => { g.fillStyle = c; g.font = (o.w || 700) + ' ' + s + 'px ' + (o.f || FN); g.textAlign = o.a || 'center'; g.textBaseline = 'middle'; if (o.max) g.fillText(t, x, y, o.max); else g.fillText(t, x, y); };
-const tri = (g, c, x, y, w, h) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w / 2, y + h); g.lineTo(x - w / 2, y + h); g.fill(); };
-const fir = (g, x, y, h, c) => { for (let i = 0; i < 3; i++) tri(g, c, x, y - h + i * h * 0.24, h * (0.3 + i * 0.14), h * 0.46); g.fillRect(x - h * 0.03, y - h * 0.1, h * 0.06, h * 0.12); };
-const peak = (g, c, s, x, y, w, h) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w * 0.56, y); g.lineTo(x - w * 0.5, y); g.fill(); g.fillStyle = s; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w * 0.2, y - h * 0.62); g.lineTo(x + w * 0.09, y - h * 0.68); g.lineTo(x + w * 0.02, y - h * 0.5); g.lineTo(x - w * 0.08, y - h * 0.66); g.lineTo(x - w * 0.18, y - h * 0.62); g.fill(); };
+export const txt = (g, t, x, y, s, c, o = {}) => { g.fillStyle = c; g.font = (o.w || 700) + ' ' + s + 'px ' + (o.f || FN); g.textAlign = o.a || 'center'; g.textBaseline = 'middle'; if (o.max) g.fillText(t, x, y, o.max); else g.fillText(t, x, y); };
+export const tri = (g, c, x, y, w, h) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w / 2, y + h); g.lineTo(x - w / 2, y + h); g.fill(); };
+export const fir = (g, x, y, h, c) => { for (let i = 0; i < 3; i++) tri(g, c, x, y - h + i * h * 0.24, h * (0.3 + i * 0.14), h * 0.46); g.fillRect(x - h * 0.03, y - h * 0.1, h * 0.06, h * 0.12); };
+export const peak = (g, c, s, x, y, w, h) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w * 0.56, y); g.lineTo(x - w * 0.5, y); g.fill(); g.fillStyle = s; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + w * 0.2, y - h * 0.62); g.lineTo(x + w * 0.09, y - h * 0.68); g.lineTo(x + w * 0.02, y - h * 0.5); g.lineTo(x - w * 0.08, y - h * 0.66); g.lineTo(x - w * 0.18, y - h * 0.62); g.fill(); };
 // affiches (200 × 288)
 cell('poster0', 0, 0, 200, 288, (g) => { const s = g.createLinearGradient(0, 0, 0, 230); s.addColorStop(0, '#1f5f8a'); s.addColorStop(1, '#f0c98a'); g.fillStyle = s; g.fillRect(0, 0, 200, 288); g.fillStyle = '#f6e7bd'; g.beginPath(); g.arc(146, 74, 24, 0, 7); g.fill(); peak(g, '#3f6f92', '#f4efe2', 66, 200, 190, 130); peak(g, '#27506f', '#e6ecee', 150, 215, 170, 95); g.fillStyle = '#f4efe2'; g.beginPath(); g.moveTo(0, 200); g.quadraticCurveTo(90, 170, 200, 214); g.lineTo(200, 288); g.lineTo(0, 288); g.fill(); for (const [x, y, h] of [[20, 226, 52], [44, 236, 40], [178, 240, 56]]) fir(g, x, y, h, '#1c4a3a'); g.strokeStyle = '#c23a28'; g.lineWidth = 5; g.beginPath(); g.moveTo(80, 244); g.lineTo(134, 214); g.stroke(); g.fillStyle = '#c23a28'; g.beginPath(); g.ellipse(112, 212, 8, 15, 0.5, 0, 7); g.fill(); g.fillStyle = '#26303a'; g.beginPath(); g.arc(119, 194, 6, 0, 7); g.fill(); g.fillStyle = '#17344a'; g.fillRect(0, 250, 200, 38); txt(g, 'VAL DES SAPINS', 100, 270, 29, '#f6e7bd', { w: 800 }); });
 cell('poster1', 204, 0, 200, 288, (g) => { g.fillStyle = '#c8452c'; g.fillRect(0, 0, 200, 288); g.fillStyle = '#f0dcb4'; g.beginPath(); g.arc(100, 118, 66, 0, 7); g.fill(); peak(g, '#7a2a20', '#fbf3e0', 100, 196, 210, 118); for (const [x, h] of [[24, 60], [52, 44], [152, 50], [180, 66]]) fir(g, x, 214, h, '#3a1a16'); g.fillStyle = '#fbf3e0'; g.fillRect(0, 210, 200, 78); txt(g, 'L’HIVER', 100, 232, 34, '#7a2a20', { w: 800 }); txt(g, 'AU VAL DES SAPINS', 100, 264, 21, '#3a1a16'); });
 cell('poster2', 408, 0, 200, 288, (g) => { const s = g.createLinearGradient(0, 0, 0, 288); s.addColorStop(0, '#12233f'); s.addColorStop(1, '#3f6a8a'); g.fillStyle = s; g.fillRect(0, 0, 200, 288); g.fillStyle = '#f3ead0'; for (let i = 0; i < 40; i++) g.fillRect((i * 73) % 200, (i * 47) % 130, 1.6, 1.6); g.beginPath(); g.arc(44, 46, 14, 0, 7); g.fill(); peak(g, '#6d8ea6', '#eef3f5', 120, 210, 230, 130); g.fillStyle = '#e9eff2'; g.fillRect(0, 200, 200, 88); g.fillStyle = '#4a2c1a'; g.fillRect(60, 178, 74, 42); g.fillStyle = '#fbfdfe'; g.beginPath(); g.moveTo(48, 182); g.lineTo(97, 146); g.lineTo(146, 182); g.fill(); g.fillStyle = '#ffc861'; g.fillRect(72, 190, 14, 15); g.fillRect(106, 190, 14, 15); fir(g, 30, 222, 66, '#173a30'); fir(g, 168, 224, 74, '#173a30'); txt(g, 'VEILLÉE AU CHALET', 100, 256, 23, '#12233f', { w: 800 }); });
 // ardoises (200 × 288)
-const slateBoard = (g, title, rows, foot) => { g.fillStyle = '#1a1d1f'; g.fillRect(0, 0, 200, 288); g.globalAlpha = 0.05; g.fillStyle = '#ffffff'; for (let i = 0; i < 30; i++) g.fillRect((i * 57) % 190, (i * 91) % 280, 30 + (i * 13) % 60, 5); g.globalAlpha = 1; txt(g, title, 100, 30, 30, '#f3e3b8', { w: 800, max: 184 }); g.strokeStyle = '#e9e4d8'; g.lineWidth = 2; g.beginPath(); g.moveTo(24, 52); g.quadraticCurveTo(100, 60, 176, 51); g.stroke(); rows.forEach(([a, b], i) => { const y = 76 + i * 27; txt(g, a, 14, y, 21, '#eeeae0', { a: 'left', w: 700, max: 128 }); if (b) txt(g, b, 188, y, 21, '#f0c66a', { a: 'right', w: 700 }); }); if (foot) txt(g, foot, 100, 268, 20, '#a9c7b0', { w: 700, max: 184 }); };
+export const slateBoard = (g, title, rows, foot) => { g.fillStyle = '#1a1d1f'; g.fillRect(0, 0, 200, 288); g.globalAlpha = 0.05; g.fillStyle = '#ffffff'; for (let i = 0; i < 30; i++) g.fillRect((i * 57) % 190, (i * 91) % 280, 30 + (i * 13) % 60, 5); g.globalAlpha = 1; txt(g, title, 100, 30, 30, '#f3e3b8', { w: 800, max: 184 }); g.strokeStyle = '#e9e4d8'; g.lineWidth = 2; g.beginPath(); g.moveTo(24, 52); g.quadraticCurveTo(100, 60, 176, 51); g.stroke(); rows.forEach(([a, b], i) => { const y = 76 + i * 27; txt(g, a, 14, y, 21, '#eeeae0', { a: 'left', w: 700, max: 128 }); if (b) txt(g, b, 188, y, 21, '#f0c66a', { a: 'right', w: 700 }); }); if (foot) txt(g, foot, 100, 268, 20, '#a9c7b0', { w: 700, max: 184 }); };
 cell('ardoise0', 612, 0, 200, 288, (g) => slateBoard(g, 'NOS PAINS', [['Baguette', '1,20'], ['Tradition', '1,40'], ['Seigle', '3,10'], ['Aux noix', '3,60'], ['Miche', '4,80'], ['Brioche', '2,20']], 'Cuit au feu de bois'));
 cell('ardoise1', 816, 0, 200, 288, (g) => slateBoard(g, 'L’ATELIER', [['Affûtage', ''], ['Fartage à chaud', ''], ['Réglage fixations', ''], ['Semelles', ''], ['Séchage', '']], 'Demande au comptoir'));
 // enseignes (400 × 64)
-const board = (t, bg, c, sub) => (g) => { g.fillStyle = bg; g.fillRect(0, 0, 400, 64); g.strokeStyle = c; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(6, 6, 388, 52); g.globalAlpha = 1; txt(g, t, 200, sub ? 27 : 34, sub ? 36 : 42, c, { w: 800, max: 370 }); if (sub) txt(g, sub, 200, 49, 15, c, { w: 700 }); };
+export const board = (t, bg, c, sub) => (g) => { g.fillStyle = bg; g.fillRect(0, 0, 400, 64); g.strokeStyle = c; g.globalAlpha = 0.5; g.lineWidth = 2; g.strokeRect(6, 6, 388, 52); g.globalAlpha = 1; txt(g, t, 200, sub ? 27 : 34, sub ? 36 : 42, c, { w: 800, max: 370 }); if (sub) txt(g, sub, 200, 49, 15, c, { w: 700 }); };
 cell('sign_ski', 0, 292, 400, 64, board('LOCATION DE SKIS', '#2a1c14', '#f0dcae'));
 cell('sign_atelier', 404, 292, 400, 64, board('ATELIER', '#1f3a34', '#f0dcae'));
 cell('sign_pain', 0, 360, 400, 64, board('PAINS & DOUCEURS', '#4a2418', '#f3deb0'));
@@ -150,7 +150,7 @@ cell('lift', 808, 292, 64, 64, (g) => { g.fillStyle = '#120c08'; g.fillRect(0, 0
 cell('wifi', 876, 292, 140, 64, (g) => { g.fillStyle = '#e9e2cf'; g.fillRect(0, 0, 140, 64); txt(g, 'Bon séjour !', 70, 34, 27, '#24443c', { max: 126 }); });
 for (let i = 0; i < 4; i++) cell('avis' + i, 808 + (i % 2) * 104, 360 + (i >> 1) * 74, 96, 68, (g) => { const c = ['#f3efe2', '#f0df9a', '#cfe0ea', '#efc9b8'][i]; g.fillStyle = c; g.fillRect(0, 0, 96, 68); txt(g, ['Navette', 'Trouvé : 1 gant', 'Cours de ski', 'Marché mardi'][i], 48, 15, 17, '#26303a', { max: 86 }); g.fillStyle = '#6a7078'; for (let k = 0; k < 4; k++) g.fillRect(9, 29 + k * 9, 50 + ((k * 31 + i * 17) % 28), 2.4); });
 // étiquettes de prix (124 × 56)
-const TAGS = [['Croissant', '1,30'], ['Pain au chocolat', '1,50'], ['Brioche', '2,20'], ['Tarte myrtille', '4,20'], ['Tarte pomme', '3,90'], ['Éclair', '3,40'], ['Macarons', '1,60'], ['Gâteau savoyard', '9,50']];
+const TAGS = [['Croissant', '1,30'], ['Pain au chocolat', '1,50'], ['Brioche', '2,20'], ['Tartes aux fruits', '4,20'], ['Tarte pomme', '3,90'], ['Éclair', '3,40'], ['Macarons', '1,60'], ['Gâteau savoyard', '9,50']];
 TAGS.forEach(([a, b], i) => cell('tag' + i, (i % 8) * 128, 508, 124, 56, (g) => { g.fillStyle = '#262a2c'; g.fillRect(0, 0, 124, 56); g.strokeStyle = '#d9cfae'; g.lineWidth = 2; g.strokeRect(3, 3, 118, 50); txt(g, a, 62, 20, 20, '#f3efe2', { max: 110 }); txt(g, b + ' €', 62, 41, 20, '#f0c66a'); }));
 // dépliants (120 × 208) : huit couvertures
 const LEAF = [['PLAN', 'des pistes', '#2a6a9a'], ['RANDO', 'raquettes', '#2f6b4a'], ['ÉCOLE', 'de ski', '#c23a2c'], ['GOÛTS', 'de Savoie', '#a8601f'], ['LUGE', 'en famille', '#7a3a6a'], ['FORFAITS', 'saison', '#1f3f5a'], ['REFUGES', 'et cimes', '#5a6a3a'], ['BIEN-ÊTRE', 'après-ski', '#2f7a7a']];
@@ -160,7 +160,7 @@ for (let i = 0; i < 8; i++) cell('nom' + i, i * 124, 788, 120, 32, (g) => { g.fi
 cell('cadran', 0, 828, 128, 128, (g) => { g.fillStyle = '#efe6d0'; g.fillRect(0, 0, 128, 128); g.translate(64, 64); for (let i = 0; i < 60; i++) { g.rotate(TAU / 60); g.fillStyle = '#2a2018'; g.fillRect(-1.2, -60, i % 5 === 4 ? 4 : 1.6, i % 5 === 4 ? 13 : 5); } });
 cell('drap', 136, 828, 60, 60, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 60, 60); });
 function printArt() {
-  const cv = document.createElement('canvas'); cv.width = cv.height = PS; const g = cv.getContext('2d'); g.fillStyle = '#d9cfb8'; g.fillRect(0, 0, PS, PS);
+  const cv = document.createElement('canvas'); cv.width = PS; cv.height = PH; const g = cv.getContext('2d'); g.fillStyle = '#d9cfb8'; g.fillRect(0, 0, PS, PH);
   for (const [x, y, w, h, f] of Object.values(CELLS)) { g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); f(g); g.restore(); }
   const t = colorCanvasTex(cv); t.anisotropy = 8; return t;
 }
@@ -184,7 +184,12 @@ Object.assign(BEV, { steel: 0.004, ski: 0.002, nylon: 0.01, crust: 0.01 });
 
 /* ---------------- atomes ---------------- */
 const rect = (u0, v0, u1, v1) => { const g = new THREE.PlaneGeometry(1, 1), t = g.attributes.uv; for (let i = 0; i < 4; i++) t.setXY(i, u0 + (u1 - u0) * t.getX(i), v0 + (v1 - v0) * t.getY(i)); return g; };
-for (const [n, [x, y, w, h]] of Object.entries(CELLS)) MKA['pr_' + n] = () => rect((x + 1) / PS, 1 - (y + h - 1) / PS, (x + w - 1) / PS, 1 - (y + 1) / PS);
+/** zone (u0, v0, u1, v1) d'une case de la planche */
+export const cellUV = (n) => { const [x, y, w, h] = CELLS[n]; return [(x + 1) / PS, 1 - (y + h - 1) / PH, (x + w - 1) / PS, 1 - (y + 1) / PH]; };
+const cellAtom = (n) => { MKA['pr_' + n] = () => { const [a, b, c, d] = cellUV(n); return rect(a, b, c, d); }; };
+for (const n of Object.keys(CELLS)) cellAtom(n);
+/** ajoute une case (avant la première peinture de la planche) et son atome `pr_<nom>` */
+export function addCell(n, x, y, w, h, f) { cell(n, x, y, w, h, f); cellAtom(n); }
 for (let k = 0; k < NS; k++) MKA['ski' + k] = () => ski(k);
 Object.assign(MKA, {
   planPano: () => { const [x, y, w, h] = PLAN.pano; return rect(x, 1 - y - h, x + w, 1 - y); },

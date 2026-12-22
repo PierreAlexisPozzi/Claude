@@ -1,5 +1,6 @@
-/* S09 : commerces et halls (critères 3 à 6 et 8 de la fiche), pour les lieux du lot 1 : location de skis, boulangerie, hall,
-   office de tourisme. Pour un lot suivant : ajouter ses lieux à LIEUX.
+/* S09 : commerces et halls (critères 3 à 6 et 8 de la fiche), lot 1 : location de skis, boulangerie, hall, office de
+   tourisme ; lot 2 : fromagerie, boucherie, épicerie, souvenirs, local à skis. Pour un lot suivant : ajouter ses lieux à LIEUX.
+   La boucherie n'a aucune porte dans le monde actuel : elle est éprouvée derrière des portes fictives (graines des studios).
    - Toutes les portes : pièce praticable, mêmes dimensions, actions et écrans qu'avant S09, et les pièces de S06 (chalet,
      deux-pièces, studio, bar) inchangées : référence tests/baselines/commerces.json, relevée avant S09.
    - Variantes : deux portes d'un même lieu diffèrent par le côté, les couleurs et le garnissage.
@@ -11,14 +12,18 @@ import path from 'node:path';
 import { openGame, start, pump, expectNoErrors } from './helpers';
 
 /** nom → [type de porte, commerce (null : tous)] */
-const LIEUX: Record<string, [string, number | null]> = { 'location de skis': ['skishop', null], boulangerie: ['food', 7], hall: ['hall', null], 'office de tourisme': ['office', 11] };
+const LIEUX: Record<string, [string, number | null]> = { 'location de skis': ['skishop', null], boulangerie: ['food', 7], hall: ['hall', null], 'office de tourisme': ['office', 11],
+  fromagerie: ['food', 5], boucherie: ['food', 4], 'épicerie': ['food', 1], souvenirs: ['boutique', 6], 'local à skis': ['skiroom', null] };
 const REF = JSON.parse(fs.readFileSync(path.resolve('tests/baselines/commerces.json'), 'utf8')) as { s06: Record<string, string>; rooms: Record<string, [string, number | null, number, number, string, number]> };
+
+/** portes d'un lieu dans la page ; à défaut (lieu absent du monde), portes fictives aux graines des studios : __portes(type, commerce) → { real, l } */
+const PORTES = () => { (window as any).__portes = (t: string, k: number | null) => { const s = (window as any).__ski, l = s.DOORS.filter((d: any) => d.type === t && (k === null || d.q.k === k)); return { real: l.length, l: l.length ? l : s.DOORS.filter((d: any) => d.type === 'studio').map((d: any) => ({ ...d, type: t, floor: 0, q: k === null ? null : { k, x: 1e6, z: 1e6 } })) }; }; };
 
 async function open(browser: Browser, touch = false): Promise<Page> {
   const ctx = await browser.newContext({ viewport: touch ? { width: 844, height: 390 } : { width: 1000, height: 560 }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1, serviceWorkers: 'block' });
   const page = await ctx.newPage(); await openGame(page, 'web');
   await page.evaluate((q) => { const s = (window as any).__ski; s.quality(q); s.INSIDE.quiet = true; }, touch ? 'low' : 'medium');
-  await start(page); await pump(page, 2); return page;
+  await page.evaluate(PORTES); await start(page); await pump(page, 2); return page;
 }
 
 test('S09 · toutes les portes : pièces praticables, inchangées dans leurs dimensions et leurs actions', async ({ browser }) => {
@@ -30,6 +35,10 @@ test('S09 · toutes les portes : pièces praticables, inchangées dans leurs dim
   expect(bad).toEqual([]);
   expect(Object.fromEntries(got.map((r: any) => [r.id, [r.type, r.k, r.W, r.D, r.acts, r.screens]]))).toEqual(REF.rooms);
   expect(Object.fromEntries(got.filter((r: any) => REF.s06[r.id]).map((r: any) => [r.id, r.sig]))).toEqual(REF.s06);   // critère 8
+  // lieux sans porte dans le monde : même contrôle derrière des portes fictives
+  const sans = await page.evaluate((L) => { const s = (window as any).__ski; return (Object.entries(L) as any).flatMap(([n, [t, k]]: any) => { const p = (window as any).__portes(t, k); return p.real ? [] : p.l.slice(0, 12).map((d: any) => { const c = s.checkRoom(d); return { n, W: c.W, D: c.D, acts: c.acts.map((a: any) => a.key).join(','), ok: c.spawnFree && c.acts.every((a: any) => a.ok), reach: c.reach }; }); }); }, LIEUX);
+  console.log('portes fictives', sans.length, [...new Set(sans.map((r: any) => JSON.stringify([r.n, r.W, r.D, r.acts])))].join(' '));
+  expect(sans.filter((r: any) => !r.ok || r.reach < 0.45)).toEqual([]);
   await expectNoErrors(page); await page.context().close();
 });
 
@@ -39,7 +48,7 @@ test('S09 · deux portes d’un même lieu se distinguent', async ({ browser }) 
   const v = await page.evaluate((L) => {
     const s = (window as any).__ski, out: any = {};
     for (const [n, [t, k]] of Object.entries(L) as any) {
-      out[n] = s.DOORS.filter((d: any) => d.type === t && (k === null || d.q.k === k)).slice(0, 6).map((d: any) => {
+      out[n] = (window as any).__portes(t, k).l.slice(0, 6).map((d: any) => {
         s.enterDoor(d); const R = s.INSIDE.room, col: any = {}, garn: string[] = [];
         // couleur moyenne des principales matières, côté (abscisse du comptoir ou du coin d'attente), garnissage (sommets de chaque matière)
         for (const m of s.INSIDE.IS.group.children) { const c = m.geometry.attributes.color, key = m.material.uuid; garn.push(m.geometry.attributes.position.count + '×' + (m.isInstancedMesh ? m.count : 1)); if (m.isInstancedMesh || !c || c.count < 200) continue; const a = [0, 0, 0]; for (let i = 0; i < c.count; i++) { a[0] += c.getX(i); a[1] += c.getY(i); a[2] += c.getZ(i); } col[key] = a.map((x) => x / c.count); }
@@ -65,8 +74,7 @@ for (const touch of [false, true]) test(`S09 · coût ${touch ? 'tactile' : 'ord
   const c = await page.evaluate((L) => {
     const s = (window as any).__ski, out: any = {}; s.setPlayHour(21); s.warmInteriors();
     for (const [n, [t, k]] of Object.entries(L) as any) {
-      let l = s.DOORS.filter((d: any) => d.type === t && (k === null || d.q.k === k)); const real = l.length;
-      if (!real) l = s.DOORS.filter((d: any) => d.type === 'studio').map((d: any) => ({ ...d, type: t, floor: 0, q: k === null ? null : { k, x: 1e6, z: 1e6 } }));   // lieu absent du monde réduit du téléphone
+      const { real, l } = (window as any).__portes(t, k);
       const o: any = { real, n: 0, calls: 0, entry: 0, tris: 0, build: 0, build1: 0, programs: 0 };   // build : meilleure de deux entrées par porte (la machine de test est partagée) ; build1 : première entrée, affichée
       for (const d of l.slice(0, 4)) {
         s.enterDoor(d); const p0 = s.programs(); if (!o.n) { (window as any).__pump(2, 0.05); o.programs = s.programs() - p0; }   // la vraie image, par la chaîne de rendu
@@ -90,7 +98,7 @@ test('S09 · mémoire : 6 entrées et sorties', async ({ browser }) => {
   const page = await open(browser);
   const mem = await page.evaluate((L) => {
     const s = (window as any).__ski, out: any = {}; s.warmInteriors();
-    for (const [n, [t, k]] of Object.entries(L) as any) { const d = s.DOORS.find((d: any) => d.type === t && (k === null || d.q.k === k)); out[n] = []; for (let i = 0; i < 6; i++) { s.enterDoor(d); s.interiorTick(3); const m = s.interiorInfo(true); out[n].push([m.geometries, m.textures]); s.exitInterior(); } }
+    for (const [n, [t, k]] of Object.entries(L) as any) { const d = (window as any).__portes(t, k).l[0]; out[n] = []; for (let i = 0; i < 6; i++) { s.enterDoor(d); s.interiorTick(3); const m = s.interiorInfo(true); out[n].push([m.geometries, m.textures]); s.exitInterior(); } }
     return out;
   }, LIEUX);
   console.log('mémoire', JSON.stringify(mem));
