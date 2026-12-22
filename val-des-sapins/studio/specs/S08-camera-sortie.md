@@ -1,7 +1,7 @@
 # S08-camera-sortie : ressortir d'un bâtiment en voyant son skieur
 
 - **Backlog** : B22 (demande du propriétaire, 22/12/2026) · **Pilier** : P4, P5 · **Taille** : M
-- **Statut** : validée (à réaliser après la livraison de S07)
+- **Statut** : validée, en cours de réalisation
 
 ## Problème joueur
 En sortant, le skieur est sur le seuil, à 1,2 m de la façade, dos au bâtiment. La caméra se place 6,6 m derrière lui

@@ -20,7 +20,7 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
-### S07-chalets-telephone · 2026-12-22 · commit (ce commit)
+### S07-chalets-telephone · 2026-12-22 · commit 32608e3
 - **Backlog** : B43
 - **Fait** : 17 des 18 chalets de l'ordinateur existent sur téléphone, au même endroit et avec la même porte (16 autour
   de Plagne 1800, 1 près de Plagne Villages) ; ordinateur inchangé. Deux y sont sans commerce ni terrasse.
