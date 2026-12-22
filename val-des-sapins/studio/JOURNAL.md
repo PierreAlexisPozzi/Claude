@@ -20,7 +20,20 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
-### S05-java-serre · 2026-12-22 · commit (ce commit)
+### S06-interieurs-chaleureux · 2026-12-22 · commit (ce commit)
+- **Backlog** : B40, B04, B05
+- **Fait** : chalets, appartements, studios et bars refaits d'après l'image du propriétaire : cheminée, sapin et
+  paquets, longue table dressée, vaisselier, pierre, poutres, guirlandes, bougies ; feu à ombres portées et reflets
+  chauds, lueur bleue à la fenêtre la nuit. À l'intérieur, le HUD de ski disparaît et « Sortir » n'est proposé
+  qu'après 0,6 s.
+- **Contrôle** : cycle allégé (quota). Relecture du directeur OK, captures comparées à la référence
+  (`../review/vues/S06/`). Tests du développeur : interieurs-chaleur 4/4, interieurs, sorties, hud, boot, save,
+  telephone et mobile verts ; S05 et S06 rejoués ensemble : boot, java-serre, ligne-intention, interieurs, hud, 14/14. 26 appels au plus par pièce, mémoire constante sur
+  10 entrées. Suite complète, `views` et `perf` non lancés.
+- **Allers-retours** : 0
+- **Reste / limites** : B41, B43 (pas de chalet sur téléphone), B44.
+
+### S05-java-serre · 2026-12-22 · commit 44478a7
 - **Backlog** : B35, B38, B36
 - **Fait** : Java pris au plus court (`S[14]` à `S[16]`) est chronométré : ligne élargie de 2,5 m côté intérieur, bande de
   28 m et cap strict de 8°, réglages propres à Java ; le message dit « Compté depuis la banderole » quand le chrono part

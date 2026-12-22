@@ -1,7 +1,7 @@
 # S06-interieurs-chaleureux : des intérieurs de chalet habités, au coin du feu
 
 - **Backlog** : B40 (demande du propriétaire, 22/12/2026), B05, B04 · **Pilier** : P2, P5 · **Taille** : L
-- **Statut** : validé
+- **Statut** : livré (relecture et captures jugées par le directeur ; pas de QA indépendante)
 
 ## Problème joueur
 Le propriétaire a fourni une image de référence et demande : « Je veux que les intérieurs ressemblent plus à ça ».
@@ -84,4 +84,53 @@ Personnages dans les pièces. Fenêtres peintes vues de l'extérieur.
 lampes allumées), l'adapter en l'expliquant, sans l'assouplir.
 
 ## Réalisation
-_(à remplir par le développeur)_
+### Fichiers (`val-des-sapins/web/`)
+- **Créés** : `src/game/room-kit.ts` (textures et matières procédurales, atomes propres aux intérieurs, fusion par
+  matière, flammes), `src/game/room-decor.ts` (cheminée, poêle, sapin, paquets, table dressée, vaisselier, rideaux,
+  poutres, moellons…), `tests/interieurs-chaleur.spec.ts`.
+- **Modifiés** : `rooms.ts` (chalet, `apt`, `studio` et `bar` refaits), `interiors.ts` (lumière, ombres, étalonnage, délai
+  de sortie, champ, préchauffage), `render.ts` (plafond de luminosité réglable, inchangé pour le monde), `hud.ts`,
+  `touch.ts`, `hud.css`, `boot.ts` (`interiorInfo` pour les tests), `tests/interieurs.spec.ts`.
+- Captures : `review/vues/S06/`. Ni dépendance, ni sauvegarde, ni atome du monde (`assembly.ts`) modifiés.
+
+### Choix
+- Le mobilier est fondu en un maillage par matière à l'entrée ; rameaux et ampoules sont instanciés.
+- Une seule lumière à ombres (le feu, sinon la lampe la plus forte), carte figée après l'entrée. Pas d'ombres sur
+  tactile ni en réglage bas ; les ampoules y sont dessinées plus grosses, faute de halo.
+- Étalonnage et bloom propres à ces quatre pièces, rétablis à la sortie. Les autres pièces gardent leur éclairage, sans
+  ombres portées.
+- Champ horizontal limité à 100° : sur téléphone couché, le feu et la table restent lisibles.
+- `warmInteriors` dessine deux petites images dans une cible du même format que la chaîne de rendu : `compile()` seul
+  préparait des variantes d'écran jamais utilisées. Plus aucun programme n'est compilé à la première image.
+- `interieurs.spec.ts`, ligne « nuit » : 5 lampes au lieu de 3, dont une seule à ombres ; la fenêtre, éteinte avant, a une
+  lueur bleue bornée à 0,5.
+
+### Mesures (critère 5, maximum relevé par type ; ordinateur en Moyenne, tactile en Basse)
+| | appels | image d'entrée, ombres comprises | triangles | construction |
+|---|---|---|---|---|
+| Chalet, ordinateur (18 portes) | 24 | 90 | 282 081 | 129 ms |
+| Deux-pièces, ordinateur (20) | 26 | 110 | 84 185 | 23 ms |
+| Studio, ordinateur (20) | 26 | 110 | 123 528 | 14 ms |
+| Bar, ordinateur (20) | 25 | 103 | 252 232 | 48 ms |
+| Chalet, tactile (porte simulée) | 24 | 24 | 213 489 | 130 ms |
+| Bar, tactile | 25 | 25 | 233 532 | 37 ms |
+
+Ces appels comptent la pièce seule, sans les passes plein écran du post-traitement. Mémoire : constante sur 10 entrées
+pour les quatre types (chalet : 496 géométries, 224 textures).
+
+### Tests (code final)
+`typecheck` sans erreur · `boot` 2 passed (1.2m) · `save` 6 passed (1.6m) · `sorties` 1 passed (4.7m) · `hud` 4 passed (5.7m)
+· `telephone` 1 passed (41.4s) · `mobile` 1 passed (22.1s) · `interieurs` 1 passed (4.5m) · `interieurs-chaleur` 4 passed
+(22.4m). `checkRoom` : 348 pièces, aucun échec, sol accessible ≥ 0,95. `views`, `perf` et la suite complète : non lancés.
+
+### Limites et points ouverts
+- **Aucun chalet n'existe sur tactile.** `buildings.ts` n'y garde que les 90 plus grands bâtiments, et les chalets sont les
+  plus petits (état antérieur à S06). La capture 844 × 390 et les mesures tactiles du chalet passent par la porte d'un
+  studio : un joueur sur téléphone ne peut pas encore entrer dans un chalet. À trancher par le directeur (génération du
+  monde, hors de cette fiche).
+- **De jour, la fenêtre du chalet ne domine pas** : elle est petite et latérale, le feu reste la source principale.
+- Critères 1 à 3 : jugés à l'œil sur les captures, sans test automatique.
+- Le nouveau test n'a pas été joué sur l'ancien code, qui n'a pas `interiorInfo` : l'échec « avant » n'est pas démontré.
+- `interieurs-chaleur` dure 22 min en rendu logiciel.
+- Détails : couronne sombre la nuit, verres un peu laiteux, trait très fin dans l'enduit au-dessus de certaines fenêtres,
+  studio et deux-pièces plus simples que le chalet.
