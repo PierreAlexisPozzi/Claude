@@ -38,7 +38,7 @@ function inStation(L, x, z, m, top = true) {
   return L.type === 'tbar' ? rect(x, z, E.x, E.z, L.yaw, 12, 12, m) : rect(x, z, cx, cz, L.yaw, 2 * L.off + 14, 24, m);
 }
 /** dans une gare, quelle que soit la remontée */
-const inAnyStation = (x, z, m) => LIFTS.some((M) => inStation(M, x, z, m, true) || inStation(M, x, z, m, false));
+export const inAnyStation = (x, z, m) => LIFTS.some((M) => inStation(M, x, z, m, true) || inStation(M, x, z, m, false));
 
 function clear(L, x, z) {
   if (inAnyStation(x, z, 2)) return false;

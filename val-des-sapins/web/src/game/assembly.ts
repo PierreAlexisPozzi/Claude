@@ -732,7 +732,7 @@ export function furnitureAt(kind, x, z, rot, extra) {
   const g = A.toGroup(6);
   if (kind === 'mapboard' && minimapImg) { const t = colorCanvasTex(minimapImg); const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.35), pbr({ map: t })); pl.position.set(x + n.x * 0.02, y + 1.55, z + n.z * 0.02); pl.rotation.y = rot; g.add(pl); }
   g.children.forEach(m => { m.geometry.boundingSphere = new THREE.Sphere(new V3(x, y, z), 6); });
-  g.userData.c = new V3(x, 0, z); scene.add(g); FURN.push(g);
+  g.userData.c = new V3(x, 0, z); g.userData.top = /mapboard|sign|lamp/.test(kind) ? 4.3 : 1.6; scene.add(g); FURN.push(g);   // S08 : hauteur, pour la caméra de seuil
 }
 
 export function buildFurniture() {

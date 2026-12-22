@@ -130,7 +130,7 @@ function shopDoors() {
 }
 
 /* cabine d'exploitation de chaque style de gare, dans le repère de la gare (x en travers, z le long de la ligne) */
-function cabinOf(L, top) {
+export function cabinOf(L, top) {
   const back = top ? 1 : -1, off = L.off, st = stationStyle(L), s = st === 'funiplagne' && top ? 'gondola' : st;
   if (s === 'omega') return { cx: -(off + 4.2), cz: back * -3, w: 2.6, d: 2.2, kind: 'control' };
   if (s === 'tsd') return { cx: -(off + 4.4), cz: back * -2.5, w: 2.6, d: 2.2, kind: 'control' };

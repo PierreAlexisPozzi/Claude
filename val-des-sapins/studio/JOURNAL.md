@@ -20,6 +20,18 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S08-camera-sortie · 2026-12-22 · commit (ce commit)
+- **Backlog** : B22
+- **Fait** : en sortant d'un bâtiment, la caméra se place hors des murs, derrière ou de trois quarts, et le skieur est
+  visible dès la première image ; elle rejoint ensuite la vue normale sans saut. Avant : caméra dans une emprise à 346
+  portes sur 348 (ordinateur) et 284 sur 285 (téléphone). Caméra de ski identique au bit près.
+- **Contrôle** : cycle allégé (quota). Relecture du code et de 16 captures par le directeur, qui a rejoué camera-sortie
+  (3/3) et typecheck ; non-régression ciblée lancée par le développeur (voir la fiche). Pas de QA indépendante, ni
+  `perf`, ni suite complète.
+- **Allers-retours** : 0
+- **Reste / limites** : critère 2 non tenu à 2 portes (39 et 73) → B45 ; 17 seuils situés dans le rectangle d'une gare
+  sont jugés sur les seuls volumes bâtis ; appels de dessin sur téléphone et cas du mur longé → B46.
+
 ### S07-chalets-telephone · 2026-12-22 · commit 32608e3
 - **Backlog** : B43
 - **Fait** : 17 des 18 chalets de l'ordinateur existent sur téléphone, au même endroit et avec la même porte (16 autour

@@ -10,13 +10,14 @@
      Échap : sortir. Sur téléphone : le joystick et le bouton d'action.
    - Postes de contrôle : écrans vivants (synoptique des véhicules, état, vitesse, intervalle, horaires) et bouton
      d'arrêt / remise en marche de la remontée (L.stopped : elle s'arrête, on ne peut plus y monter jusqu'à la relance).
-   - En sortant : sur le seuil, tourné vers l'extérieur, à l'arrêt ; la caméra est replacée derrière le skieur. Rien
-     n'est enregistré dans les sauvegardes. */
+   - En sortant : sur le seuil, tourné vers l'extérieur, à l'arrêt ; la caméra se place hors des murs (S08, sill-camera.ts)
+     puis rejoint la vue normale. Rien n'est enregistré dans les sauvegardes. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { $, IS_TOUCH, qName } from './core';
 import { __set_camSnap } from './camera';
+import { sillBoxes, sillStart } from './sill-camera';
 import { camera, post, renderer, scene, sky } from './render';
 import { P, input, queued, stick } from './player';
 import { H } from './terrain';
@@ -170,6 +171,7 @@ export function enterDoor(d) {
   for (const s of R.screens) { s.t = 1; drawScreen(s); }
   Object.assign(INSIDE, { open: true, door: d, room: R, x: R.spawn.x, z: R.spawn.z, yaw: R.spawn.yaw, pitch: -0.06, bob: 0, walk: 0, near: null, t: 0 });
   INSIDE.count++; document.body.classList.add('inside');
+  sillBoxes();   // S08 : décor de la caméra de sortie, prêt d'avance
   chronoDisarm();   // S03 : entrer dans un bâtiment désarme la ligne DÉPART
   P.vel.set(0, 0, 0); queued.clear();
   // la chaîne de rendu passe sur la pièce ; occlusion ambiante à l'échelle d'une pièce
@@ -212,7 +214,7 @@ export function exitInterior() {
   if (IS.group) { IS.scene.remove(IS.group); disposeGroup(IS.group); IS.group = null; }
   IS.scene.background = null;
   P.pos.set(d.ax, H(d.ax, d.az), d.az); P.vel.set(0, 0, 0); P.yaw = d.yaw; P.edge = 0; P.charge = 0;
-  queued.clear(); __set_camSnap(true);
+  queued.clear(); __set_camSnap(true); sillStart(d);   // S08 : vue de seuil, hors des murs
   INSIDE.room = null; INSIDE.near = null;
   document.body.classList.remove('inside'); hideTrick(); if (IS_TOUCH) placeUtil();
   blink();
