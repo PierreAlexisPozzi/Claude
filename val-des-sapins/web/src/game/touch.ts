@@ -13,7 +13,7 @@ import { P, __set_jumpHold, input, jumpHold, queued, stick } from './player';
 import { lockOf } from './progression';
 import { cycleHour } from './hours';
 import { toggleHeadlamp } from './lamps';
-import { INSIDE } from './interiors';
+import { DOOR_WAIT, INSIDE } from './interiors';
 
 export let vib, joyZone, joy, joyK, bJump, bGrab, bCtx, JOY_R, joyC, grabHeld, ctxAct, jDownT, jTapT, jTimer, jDouble, jId;
 
@@ -59,7 +59,7 @@ export function touchHud(L, who, door = null) {
   const off = dlgOpen || mapOpen || jnlOpen, tc = $('touch');
   if (off !== tc.classList.contains('off')) { tc.classList.toggle('off', off); if (off) touchRelease(); }
   let lab = null; ctxAct = 'action';
-  if (INSIDE.open) { const a = INSIDE.near; lab = a ? (a.exit ? 'Sortir' : a.key === 'console' ? (a.label().startsWith('Arrêter') ? 'Arrêter' : 'Relancer') : a.key === 'talk' ? 'Appeler' : 'Faire') : 'Sortir'; }   // T16
+  if (INSIDE.open) { const a = INSIDE.near; lab = a ? (a.exit ? 'Sortir' : a.key === 'console' ? (a.label().startsWith('Arrêter') ? 'Arrêter' : 'Relancer') : a.key === 'talk' ? 'Appeler' : 'Faire') : INSIDE.t < DOOR_WAIT ? null : 'Sortir'; }   // T16 ; S06 : pas de sortie dans la foulée de l'entrée
   else if (door) lab = 'Entrer';   // T16
   else if (P.state === 'lift') lab = 'Passer';
   else if (who && !dlgOpen) lab = 'Parler';

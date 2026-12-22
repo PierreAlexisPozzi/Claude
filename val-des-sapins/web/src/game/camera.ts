@@ -7,6 +7,7 @@ import { _q } from './lifts';
 import { SN, tunnelLocal } from './pistes';
 import { P, _t } from './player';
 import { SUN_DIR, camera, renderer, scene } from './render';
+import { SILL, sillFrame } from './sill-camera';
 import { H, mulberry32 } from './terrain';
 
 export let photoCam, camMode, camSnap, camDir, camPos, camLook, _cd, feel, dust;
@@ -45,7 +46,7 @@ export function updateCamera(dt, snap) {
     camPos.copy(target).y += P.state === 'lift' && P.lift.type !== 'tbar' ? -0.4 : 1.55;
     camPos.addScaledVector(camDir, 0.25);
     camLook.copy(camPos).addScaledVector(camDir, 10); camLook.y -= 2.2;
-    camera.position.copy(camPos); camera.lookAt(camLook); return;
+    camera.position.copy(camPos); camera.lookAt(camLook); SILL.on = false; return;
   }
   // T6 : sur écran tactile (petit écran), 35 % de recul et de hauteur en plus pour mieux voir le terrain autour du skieur
   const far = IS_TOUCH && camMode !== 1 ? 1.35 : 1;
@@ -57,6 +58,7 @@ export function updateCamera(dt, snap) {
   clampCamera(camPos);
   camLook.copy(target).addScaledVector(camDir, 4); camLook.y += 1.0;
   camera.position.copy(camPos); camera.lookAt(camLook);
+  if (SILL.on) sillFrame(dt, snap, camPos, camLook);   // S08 : à la sortie d'un bâtiment seulement
 }
 
 export function cameraFeel(dt) {

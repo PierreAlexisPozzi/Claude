@@ -19,6 +19,7 @@
   <div id="track" class="panel" hidden><div class="th"><span class="tag">Mission</span><b id="trT"></b><b id="trTm" hidden></b></div><div id="trS"></div><div class="tdist"><span id="trA" aria-hidden="true">▲</span><span id="trD"></span></div></div>
   <div id="phone" class="panel" hidden role="dialog" aria-label="Téléphone"><div class="phh"><span class="tag">Téléphone</span><b id="phFrom"></b></div><p id="phText"></p><div id="phActs"></div><span id="phMore"></span></div>
   <div id="vig" class="panel" hidden><span class="vflakes" id="vigF" aria-label="Vigilance des pisteurs"></span><span id="vigT"></span></div>
+  <div id="slow" class="panel" hidden role="status"><span class="sico" id="slowI" aria-hidden="true">30</span><span id="slowT"></span></div>
   <div id="toasts" aria-live="polite"></div>
   <div id="trick"><div class="t" id="trickT"></div><div class="s" id="trickS"></div></div>
   <div id="prompt" class="panel" hidden></div>
@@ -83,7 +84,7 @@
       <div class="mpane" data-mpane="lifts" hidden><h3>Aller à une remontée</h3><div class="plist" id="llist"></div></div>
       <div class="mpane" data-mpane="carnet" hidden><div class="plist" id="clist"></div></div>
       <div class="mfoot">
-        <div class="legend"><div><span class="dot" style="background:#6b4428"></span>Villages</div><div data-proc><span class="dot" style="background:#ff5ac8"></span>Tunnels</div><div><span class="dot" style="background:#2bb6d6"></span>Canons à neige</div><div><span class="dot" style="background:#d22b26"></span>Pisteur : dans son cercle, il te voit</div><div data-proc><span class="dot" style="background:#fff"></span>Bosses</div></div>
+        <div class="legend"><div><span class="dot" style="background:#6b4428"></span>Villages</div><div data-proc><span class="dot" style="background:#ff5ac8"></span>Tunnels</div><div><span class="dot" style="background:#2bb6d6"></span>Canons à neige</div><div><span class="dot" style="background:#d22b26"></span>Pisteur : dans son cercle, il te voit</div><div class="lgSlow"><span class="dot hatch" aria-hidden="true"></span>Zone lente · 30 km/h</div><div data-proc><span class="dot" style="background:#fff"></span>Bosses</div></div>
         <p class="credits" id="mapCredits" hidden></p>
       </div>
     </div>

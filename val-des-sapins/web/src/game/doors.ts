@@ -70,6 +70,7 @@ function tryFace(b, nu, nv, us, mk) {
     const fu = nu ? nu * b.w / 2 : u, fv = nv ? nv * b.d / 2 : u;
     const [x, z] = loc(b.x, b.z, b.rot, fu, fv), [nx, nz] = dirW(b.rot, nu, nv);
     if (b.shopList && b.shopList.some((q) => Math.hypot(q.x - x, q.z - z) < 3.2)) { refuse('commerce'); continue; }
+    if (b.noTerrace && nv === 1 && Math.abs(u - b.noTerrace.uc) < b.noTerrace.W / 2 + 0.6) { refuse('terrasse'); continue; }   // S07 : terrasse omise sur téléphone, même porte que sur ordinateur
     const sx = x + nx * 1.2, sz = z + nz * 1.2, why = sillWhy(sx, sz, b, null);
     if (why) { refuse(why); continue; }
     const g = Math.min(H(x + nx * 0.3, z + nz * 0.3), H(sx, sz));
@@ -129,7 +130,7 @@ function shopDoors() {
 }
 
 /* cabine d'exploitation de chaque style de gare, dans le repère de la gare (x en travers, z le long de la ligne) */
-function cabinOf(L, top) {
+export function cabinOf(L, top) {
   const back = top ? 1 : -1, off = L.off, st = stationStyle(L), s = st === 'funiplagne' && top ? 'gondola' : st;
   if (s === 'omega') return { cx: -(off + 4.2), cz: back * -3, w: 2.6, d: 2.2, kind: 'control' };
   if (s === 'tsd') return { cx: -(off + 4.4), cz: back * -2.5, w: 2.6, d: 2.2, kind: 'control' };

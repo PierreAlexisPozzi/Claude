@@ -9,7 +9,7 @@ import { refreshTracker, toast, updateLevelChip } from './hud';
 import { PEOPLE, markerTex, person } from './people';
 import { LIFTS, PISTES, SPAWN_LIFT, inPipe } from './pistes';
 import { P } from './player';
-import { RIDER, addXP, fmtTime, medalTimes, riderLevel, saveRider } from './progression';
+import { RIDER, addXP, chronoK0, fmtTime, medalTimes, riderLevel, saveRider } from './progression';
 import { SMALL_LAYER, camera, scene } from './render';
 import { H } from './terrain';
 import { PLAGNE } from './world-data';
@@ -153,7 +153,7 @@ export function missionTargets() {
   if (s.do === 'goto') { const [x, z] = PLACES[s.at](); return [[x, z, PLACE_NAMES[s.at]]]; }
   if (s.do === 'visit') return s.pts.filter(k => !a.visited.includes(k)).map(k => { const [x, z] = PLACES[k](); return [x, z, PLACE_NAMES[k]]; });
   if (s.do === 'collect') return ITEMS.filter(i => i.visible).map(i => [i.position.x, i.position.z, 'Saucisson']);
-  if (s.do === 'chrono') { const p = PISTES.find(q => q.name === s.piste); return [[p.samples[3].x, p.samples[3].z, 'Départ · ' + p.name]]; }
+  if (s.do === 'chrono') { const p = PISTES.find(q => q.name === s.piste), q = p.samples[chronoK0(p)]; return [[q.x, q.z, 'Départ · ' + p.name]]; }   // S02 : sur la ligne de départ du chrono
   if (s.do === 'tricks') { if (s.zone === 'chloe') { const n = person('chloe').n; return [[n.x, n.z, 'Chloé']]; } const p = PISTES.find(q => q.name === 'Snowpark'); return [[p.samples[20].x, p.samples[20].z, 'Snowpark']]; }
   return [];
 }

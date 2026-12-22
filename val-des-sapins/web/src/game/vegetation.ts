@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { NEAR, rocks } from './assembly';
+import { LATE_CHALETS } from './buildings';
 import { IS_TOUCH, Q, V3, clamp, lerp, patchShader, smoothstep } from './core';
 import { TEX, lambertVC, mergeParts, pbr, sunVis } from './materials';
 import { LIFTS, isClear } from './pistes';
@@ -190,12 +191,19 @@ function extraCorridor(x, z) {
   return false;
 }
 
+/** S07 : à moins de 9 m d'un chalet ajouté sur téléphone (la marge des autres bâtiments, voir claim) ; liste vide sur
+ *  ordinateur */
+function nearLateChalet(x, z) {
+  return LATE_CHALETS.some(b => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.rot), s = Math.sin(b.rot); return Math.abs(dx * c - dz * s) < b.w / 2 + 9 && Math.abs(dx * s + dz * c) < b.d / 2 + 9; });
+}
+
 export function placeTrees() {
   const legacy = legacyTreeDraws(), R = mulberry32(80833);   // T8 : générateur propre au placement
   let list = buildCover() ? coverTrees(legacy, R) : legacy.map(([x, z, s]) => [x, z, s, 0]);
   // T15d : couloir dégagé sous le Funiplagne (et autour de ses gares), retiré après le placement : la suite des tirages
   // du générateur partagé ne change pas
-  list = list.filter(([x, z]) => !extraCorridor(x, z));
+  // S07 : de même autour des chalets ajoutés sur téléphone
+  list = list.filter(([x, z]) => !extraCorridor(x, z) && !nearLateChalet(x, z));
   trees.sp = [];
   for (const [x, z, s, sp] of list) {
     const i = trees.x.length; trees.x.push(x); trees.z.push(z); trees.s.push(s); trees.sp.push(sp);
@@ -310,7 +318,7 @@ export function placeRocks() {
     list = []; const nrm = new V3();
     for (let i = 0; i < 9000 && list.length < 1400; i++) { const x = (R() * 2 - 1) * (HALF - 40), z = (R() * 2 - 1) * (HALF - 40); normalAt(x, z, nrm); if (nrm.y > 0.74 || isClear(x, z)) continue; const s = 1 + R() * 3.5; list.push([x, z, s * (0.8 + R() * 0.6), s * (0.5 + R() * 0.4), s * (0.8 + R() * 0.6), R() * 6.28, 0, 0]); }
   }
-  list = list.filter(([x, z]) => !extraCorridor(x, z));   // T15d : pas de rocher sous le Funiplagne
+  list = list.filter(([x, z]) => !extraCorridor(x, z) && !nearLateChalet(x, z));   // T15d : pas de rocher sous le Funiplagne ; S07 : ni sur un chalet ajouté
   const geo = new THREE.DodecahedronGeometry(1, 0); geo.computeVertexNormals();
   const mesh = new THREE.InstancedMesh(geo, pbr({ color: '#8a8682', map: TEX.rockA }), list.length);
   const d = new THREE.Object3D();

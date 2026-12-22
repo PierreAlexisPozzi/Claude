@@ -11,28 +11,103 @@ import { lambertVC, mergeParts, pbr } from './materials';
 import { missionChrono } from './missions';
 import { PISTES } from './pistes';
 import { P } from './player';
-import { RIDER, TIERS, __set_riderDirty, addXP, chronoPistes, fmtTime, medalTimes, riderDirty, saveRider } from './progression';
+import { CHRONO_U, RIDER, TIERS, __set_riderDirty, addXP, chronoCap, chronoK0, chronoPistes, chronoSerre, fmtTime, medalTimes, riderDirty, saveRider } from './progression';
 import { SMALL_LAYER, scene } from './render';
 import { H } from './terrain';
 import { PLAGNE } from './world-data';
 
-export let chrono, chronoCool, G_KEY, GHOST_DT, GHOSTS, BUILTIN_GHOSTS, ghostMesh, splitT, SLALOM;
+export let chrono, G_KEY, GHOST_DT, GHOSTS, BUILTIN_GHOSTS, ghostMesh, splitT, SLALOM;
 
 export function __set_splitT(v) { return (splitT = v); }
 
+/* S02 : ligne de départ d'une piste chronométrée. Elle passe par S[k0], perpendiculaire à u = S[k0+3] − S[k0] ;
+   s = distance signée le long de u (négative en amont), w = écart latéral. Demi-largeur de franchissement : la moitié
+   de la banderole, plus 3 m de chaque côté. */
+export function startLine(p) {
+  const S = p.samples, k0 = chronoK0(p), a = S[k0], b = S[Math.min(S.length - 1, k0 + 3)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, h = CHRONO_U[p.name];
+  const [ux, uz] = h === undefined ? [(b.x - a.x) / l, (b.z - a.z) / l] : [Math.sin(h), Math.cos(h)];   // axe imposé (CHRONO_U)
+  const q = chronoSerre(p), serre = q && { wMin: q.wMin, wBiais: q.wBiais, band: q.band, cl: Math.cos(q.cap * Math.PI / 180) };   // S05 : départ serré (null sauf Java)
+  return { k0, x: a.x, z: a.z, ux, uz, hw: Math.min(14, p.w - 4) / 2 + 3, cl: Math.cos(chronoCap(p) * Math.PI / 180), serre };   // S04 : cl = cosinus du cap de lancement
+}
+// dernière distance signée à chaque ligne de départ (mise à jour à chaque pas, chrono lancé ou non)
+const LINE_S = new Map();
+const COS45 = Math.SQRT1_2;
+/* S03 : ligne armée. Le franchissement arme la ligne (sans minimum de vitesse) ; le chrono part ensuite dès que le
+   skieur roule à 9 km/h au moins, dans le sens de la piste, tant qu'il reste dans la bande de 12 m en aval de la ligne,
+   entre les poteaux. ARMED = { p, line } ou null ; LAST = position du pas précédent (filtre des téléportations, dans
+   le plan). Rien de tout cela n'est sauvegardé. */
+const ARM_BAND = 12, TELE_JUMP = 3;
+let ARMED = null, LAST = null;
+/* S04 : départ lancé en biais. S05 : l'origine du temps est le premier pas à 9 km/h au moins (à ski ou en l'air) après le
+   dernier pas plus lent, ou le franchissement si le skieur n'a jamais été plus lent (ARMED.relance = faux).
+   ARMED.fly = il roulait à 9 km/h au moins au dernier pas ; ARMED.t = temps écoulé depuis l'origine (0 au pas de
+   l'origine : un départ arrêté dans l'axe est lancé à ce pas, à 0, comme dans S03) ; ARMED.recT = accumulateur des images
+   du fantôme, tenu comme chrono.recT. ARM_REC = images du fantôme (x, y, z, cap) datées depuis la même origine ; tableau
+   réutilisé d'un armement à l'autre. Au lancement, chrono.t = ARMED.t et le fantôme reprend ces images. */
+const ARM_REC = [];
+const lineSW = (g) => { const dx = P.pos.x - g.x, dz = P.pos.z - g.z; return { s: dx * g.ux + dz * g.uz, w: dz * g.ux - dx * g.uz }; };
+const cosU = (g) => { const vh = Math.hypot(P.vel.x, P.vel.z); return vh > 1e-6 ? (P.vel.x * g.ux + P.vel.z * g.uz) / vh : -2; };
+const inAxis = (g) => cosU(g) >= COS45;
+/* S05 : départ serré. Le skieur passe la ligne à l'intérieur du virage (w < 0) en revenant vers l'axe, soit au-delà du
+   poteau (w < −hw), soit dans un biais plus fort que le cap de lancement. La ligne reste alors armée jusqu'à g.serre.band.
+   1 : règles de S04 dans les 12 premiers mètres, puis cap strict ; 2 : cap strict partout (trop près des trajets vers la
+   Grande Pente) ; 0 : départ ordinaire, S04 sans changement. */
+const tightKind = (g, w) => {
+  if (!g.serre || w >= 0 || P.vel.z * g.ux - P.vel.x * g.uz <= 0) return 0;
+  if (w < -g.hw) return 2;
+  return cosU(g) >= g.cl ? 0 : w < g.serre.wBiais ? 2 : 1;
+};
+/* cosinus du cap de lancement de la ligne armée à la distance s */
+const launchCos = (A, s) => A.tight === 2 || (A.tight === 1 && s > ARM_BAND) ? A.line.serre.cl : A.line.cl;
+const flying = () => (P.state === 'ski' || P.state === 'air') && P.vel.length() >= 2.5;
+const recFrame = (a) => { a.push(Math.round(P.pos.x * 10) / 10, Math.round(P.pos.y * 10) / 10, Math.round(P.pos.z * 10) / 10, Math.round(P.yaw * 100) / 100); };
+/** désarme la ligne (entrée dans un bâtiment, chrono lancé) */
+export function chronoDisarm() { ARMED = null; }
+/** accesseur de test : la ligne armée, { piste, s, w }, ou null */
+export function chronoArmed() { if (!ARMED) return null; const q = lineSW(ARMED.line); return { piste: ARMED.p.name, s: q.s, w: q.w }; }
+
 export function chronoStep(dt) {
-  if (chronoCool > 0) chronoCool -= dt;
-  if (!chrono) {
-    if (P.state !== 'ski' || P.vel.length() < 2.5 || chronoCool > 0) return;
-    for (const p of chronoPistes()) {
-      const S = p.samples, a = S[3], b = S[6];
-      if (Math.hypot(P.pos.x - a.x, P.pos.z - a.z) > p.w / 2 + 3) continue;
-      if (P.vel.x * (b.x - a.x) + P.vel.z * (b.z - a.z) <= 0) continue;          // going down the piste
-      chrono = { p, t: 0, idx: 3, off: 0 }; $('chrono').hidden = false; document.body.classList.add('chrono-on'); chronoBegin();
-      toast('Départ · ' + p.name, 'Or ' + fmtTime(medalTimes(p)[2]) + (RIDER.runs[p.name] ? ' · record ' + fmtTime(RIDER.runs[p.name].best) : ''), 'go');
-      sfx.chime && sfx.chime(0);
-      return;
+  // S02 : seul un franchissement de la ligne DÉPART, d'amont en aval, entre les poteaux (± 3 m), dans le sens de la
+  // piste (au plus 45° de u), compte. Une apparition en aval de la ligne ne déclenche rien.
+  // S03 : un déplacement de plus de 3 m dans le plan d'un pas à l'autre (téléportation) n'est pas un franchissement et
+  // désarme la ligne ; remontée et motoneige désarment aussi.
+  const jump = LAST !== null && Math.hypot(P.pos.x - LAST.x, P.pos.z - LAST.z) > TELE_JUMP;
+  LAST = { x: P.pos.x, z: P.pos.z };
+  const ride = P.state === 'lift' || P.state === 'sled';
+  if (ARMED) {
+    const g = ARMED.line, q = lineSW(g), wMin = ARMED.wide ? g.serre.wMin : -g.hw;
+    if (jump || ride || q.s < 0 || q.s > (ARMED.tight ? g.serre.band : ARM_BAND) || q.w < wMin || q.w > g.hw) ARMED = null;
+    else {
+      ARMED.s = q.s;
+      if (!flying()) { ARMED.fly = false; ARMED.relance = true; }
+      else if (!ARMED.fly) { ARMED.fly = true; ARMED.t = 0; ARMED.recT = 0; ARM_REC.length = 0; }   // S05 : relance, nouvelle origine du temps
+      else { ARMED.t += dt; ARMED.recT += dt; if (ARMED.recT >= GHOST_DT) { ARMED.recT -= GHOST_DT; recFrame(ARM_REC); } }
     }
+  }
+  let armedNow = false;
+  for (const p of chronoPistes()) {
+    let L = LINE_S.get(p); if (!L) { L = { line: startLine(p), s: null }; LINE_S.set(p, L); }
+    const g = L.line, { s, w } = lineSW(g), s0 = L.s;
+    L.s = s;
+    if (armedNow || chrono || jump || ride || s0 === null || !(s0 < 0 && s >= 0) || w > g.hw || !inAxis(g)) continue;
+    const tight = tightKind(g, w), wide = w < -g.hw;
+    if (wide && (!tight || w < g.serre.wMin)) continue;                    // au-delà du poteau intérieur : départ serré seulement
+    const fly = flying();
+    ARMED = { p, line: g, s, t: 0, recT: 0, fly, relance: !fly, tight, wide }; ARM_REC.length = 0; armedNow = true;   // une seule ligne armée : un nouveau franchissement remplace le précédent
+  }
+  if (!chrono) {
+    // S04 : le chrono part sous le cap de lancement de la piste (30°, 20° pour Java), plus strict que l'armement (45°) ;
+    // S05 : cap strict pour un départ serré
+    if (!ARMED || !flying() || cosU(ARMED.line) < launchCos(ARMED, ARMED.s)) return;
+    const { p, t: t0, recT, relance } = ARMED;
+    ARMED = null;
+    chrono = { p, t: t0, idx: chronoK0(p), off: 0 }; $('chrono').hidden = false; document.body.classList.add('chrono-on'); chronoBegin();
+    if (t0 > 0) { for (let i = 0; i < ARM_REC.length; i++) chrono.rec.push(ARM_REC[i]); chrono.recT = recT; }   // fantôme comblé depuis l'origine du temps
+    ARM_REC.length = 0;
+    // S05 : départ différé, le message dit d'où le temps est compté (espace insécable : « Or 1:01.0 » n'est pas coupé en fin de ligne)
+    const since = t0 < 0.5 ? '' : relance ? 'Compté depuis ta relance après la banderole · ' : 'Compté depuis la banderole · ';
+    toast('Départ · ' + p.name, since + (since ? 'Or\u00a0' : 'Or ') + fmtTime(medalTimes(p)[2]) + (RIDER.runs[p.name] ? ' · record ' + fmtTime(RIDER.runs[p.name].best) : ''), 'go');
+    sfx.chime && sfx.chime(0);
     return;
   }
   const p = chrono.p, S = p.samples;
@@ -46,10 +121,10 @@ export function chronoStep(dt) {
   if (chrono.idx >= S.length - 4) chronoFinish();
 }
 
-export function chronoAbort(why) { if (!chrono) return; toast('Chrono annulé', chrono.p.name + ' · ' + why, 'off'); ghostMesh && (ghostMesh.visible = false); document.body.classList.remove('chrono-on'); chrono = null; chronoCool = why === 'Sortie de piste' ? 2 : 0; $('chrono').hidden = true; }
+export function chronoAbort(why) { if (!chrono) return; toast('Chrono annulé', chrono.p.name + ' · ' + why, 'off'); ghostMesh && (ghostMesh.visible = false); document.body.classList.remove('chrono-on'); chrono = null; $('chrono').hidden = true; }
 
 export function chronoFinish() {
-  const extra = chronoEnd(), { p } = chrono, t = chrono.t + extra, mt = medalTimes(p); chrono = null; document.body.classList.remove('chrono-on'); chronoCool = 6; $('chrono').hidden = true;
+  const extra = chronoEnd(), { p } = chrono, t = chrono.t + extra, mt = medalTimes(p); chrono = null; document.body.classList.remove('chrono-on'); $('chrono').hidden = true;
   const medal = t <= mt[2] ? 2 : t <= mt[1] ? 1 : t <= mt[0] ? 0 : -1, run = RIDER.runs[p.name] || { best: Infinity, medal: -1 };
   let xp = 0;
   if (!RIDER.stats.pistes.includes(p.name)) { RIDER.stats.pistes.push(p.name); xp += 60; }
@@ -63,8 +138,12 @@ export function chronoFinish() {
 }
 
    // Bastien's run: the test bot, every gate, gold time
+// S02 : un fantôme n'est rejoué que si son premier temps de passage (le 0 de g.it) est sur la ligne de départ actuelle
+// de la piste ; un ancien fantôme de Java (0 à l'indice 3) reste stocké, mais n'est plus rejoué
+export function ghostStart(g) { return Array.isArray(g.it) ? g.it.findIndex(v => v !== null && v !== undefined) : -1; }
+
 export function ghostFor(p) {
-  const ok = g => g && g.n === p.samples.length && Array.isArray(g.f) && g.f.length >= 8 && Array.isArray(g.it);
+  const ok = g => g && g.n === p.samples.length && Array.isArray(g.f) && g.f.length >= 8 && Array.isArray(g.it) && ghostStart(g) === chronoK0(p);
   return ok(GHOSTS[p.name]) ? GHOSTS[p.name] : ok(BUILTIN_GHOSTS[p.name]) ? BUILTIN_GHOSTS[p.name] : null;
 }
 
@@ -82,7 +161,7 @@ export function chronoBegin() {
   const p = chrono.p;
   Object.assign(chrono, { rec: [], it: [], recT: 0, ghost: ghostFor(p), gate: 0, miss: 0, lastS: null, q: 1 });
   $('chS').textContent = ''; splitT = 0;
-  chrono.it[3] = 0;
+  chrono.it[chronoK0(p)] = 0;
   if (chrono.ghost) { ghostMesh = ghostMesh || makeGhostMesh(); ghostMesh.visible = true; toast('Fantôme · ' + (chrono.ghost.who || 'votre meilleure descente'), fmtTime(chrono.ghost.t) + (p === SLALOM.p ? ' · ' + SLALOM.gates.length + ' portes, +' + SLALOM.penalty + ' s par porte manquée' : ''), 'say'); }
   else if (p === SLALOM.p) toast('Slalom', SLALOM.gates.length + ' portes, +' + SLALOM.penalty + ' s par porte manquée', 'say');
   $('chD').textContent = ''; $('chD').className = ''; $('chG').textContent = chrono.p === SLALOM.p ? 'Portes 0/' + SLALOM.gates.length : '';
@@ -104,7 +183,7 @@ export function chronoTrack(dt) {
   }
   if (c.p === SLALOM.p) slalomStep();
   // splits: a brief flash at each quarter of the run (vs the ghost when there is one), the running delta stays small
-  const nS = c.p.samples.length, f = (c.idx - 3) / Math.max(1, nS - 7);
+  const nS = c.p.samples.length, k0 = chronoK0(c.p), f = (c.idx - k0) / Math.max(1, nS - 4 - k0);
   if (c.q <= 3 && f >= c.q / 4) {
     const gt = g && g.it[c.idx], el = $('chS');
     if (gt !== undefined && gt !== null && g) { const d = c.t + c.miss * SLALOM.penalty - gt; el.textContent = 'Inter ' + c.q + ' · ' + (d < 0 ? '−' : '+') + Math.abs(d).toFixed(1) + ' s'; el.className = d < 0 ? 'ahead' : 'behind'; }
@@ -124,7 +203,7 @@ export function chronoEnd() {
     toast('Slalom · ' + (c.miss ? c.miss + ' porte' + (c.miss > 1 ? 's' : '') + ' manquée' + (c.miss > 1 ? 's' : '') + ' · +' + ex + ' s' : 'toutes les portes !'), c.p.name, c.miss ? 'off' : 'tier2');
   }
   const ex = c.p === SLALOM.p ? c.miss * SLALOM.penalty : 0, t = c.t + ex;
-  const own = GHOSTS[c.p.name], valid = own && own.n === c.p.samples.length;
+  const own = GHOSTS[c.p.name], valid = own && own.n === c.p.samples.length && ghostStart(own) === chronoK0(c.p);
   if (!valid || t < own.t) {
     GHOSTS[c.p.name] = { n: c.p.samples.length, t: Math.round(t * 10) / 10, f: c.rec, it: c.it };
     try { STORE.setItem(G_KEY, JSON.stringify(GHOSTS)); } catch (e) { /* storage blocked or full: the ghost lasts this visit */ }
@@ -179,14 +258,18 @@ export function updateChronoHud() {
   $('chM').style.color = k >= 0 ? TIERS[k].c : 'var(--ink-faint)';
 }
 
+// S02 : poteaux posés par buildChronoGates (piste, banderole, indice, positions au sol), pour les tests
+export const CHRONO_GATES = [];
+
 // gates: two posts and a banner across the piste (visual only, no collision)
 export function buildChronoGates() {
   const post = new THREE.CylinderGeometry(0.09, 0.11, 3.6, 8); post.translate(0, 1.8, 0);
   const pm = pbr({ color: '#2a2f38', roughness: 0.5 });
-  for (const p of chronoPistes()) for (const [i, label] of [[3, 'DÉPART'], [p.samples.length - 4, 'ARRIVÉE']]) {
-    const S = p.samples, a = S[i], b = S[Math.min(S.length - 1, i + 1)], hd = Math.atan2(b.x - a.x, b.z - a.z), lx = Math.cos(hd), lz = -Math.sin(hd);
+  for (const p of chronoPistes()) for (const [i, label] of [[chronoK0(p), 'DÉPART'], [p.samples.length - 4, 'ARRIVÉE']]) {   // S02 : départ à S[k0]
+    const S = p.samples, a = S[i], b = S[Math.min(S.length - 1, i + 1)], hu = label === 'DÉPART' ? CHRONO_U[p.name] : undefined, hd = hu ?? Math.atan2(b.x - a.x, b.z - a.z), lx = Math.cos(hd), lz = -Math.sin(hd);   // S02 : banderole dans l'axe imposé de la ligne
     const bw = Math.min(14, p.w - 4), g = new THREE.Group();
     for (const s of [-1, 1]) { const m = new THREE.Mesh(post, pm); m.position.set(a.x + lx * s * bw / 2, H(a.x + lx * s * bw / 2, a.z + lz * s * bw / 2) - 0.2, a.z + lz * s * bw / 2); g.add(m); }
+    CHRONO_GATES.push({ piste: p.name, label, i, posts: g.children.map(m => [m.position.x, m.position.z]) });
     const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d');
     x.fillStyle = label === 'DÉPART' ? '#1f7a3a' : '#b8262b'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1024, 8); x.fillRect(0, 120, 1024, 8);
     for (let k = 0; k < 16; k++) { x.fillStyle = k % 2 ? '#111' : '#fff'; x.fillRect(k * 64, 8, 64, 10); x.fillRect(k * 64 + 32, 110, 32, 10); }
@@ -202,7 +285,6 @@ export function __init_6379() {
 
 /* ---- timed descents: start gate near the top of each piste, finish gate near the bottom ---- */
 chrono = null;
-chronoCool = 0;
 /* ---- ghosts: your best descent of every timed run is replayed, translucent, during the next attempt, with the
    live gap at the same point of the run. Kept in their own storage key; a ghost recorded on another version of a run
    (its sample count differs) is ignored. The slalom has a built-in ghost (the instructor's run, recorded by the bot). */
