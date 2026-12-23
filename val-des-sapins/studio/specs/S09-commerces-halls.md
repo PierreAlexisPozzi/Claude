@@ -1,7 +1,7 @@
 # S09-commerces-halls : des commerces et des halls à la hauteur des chalets
 
 - **Backlog** : B41 (demande du propriétaire, 22/12/2026) · **Pilier** : P2, P5 · **Taille** : L
-- **Statut** : lots 1 et 2 acceptés par le directeur ; lot 3 : captures et code acceptés, passage complet de `commerces` en cours
+- **Statut** : livré : les trois lots acceptés par le directeur
 
 ## Problème joueur
 S06 a refait chalets, appartements, studios et bars. Les autres pièces datent de T16
@@ -307,3 +307,4 @@ comme demandé. Le blocage à « 100 % » s'est reproduit au passage complet sui
 lieu » entrait dans 87 pièces en 17 s et laissait autant de vues du dehors à calculer au rendu logiciel ; la page suivante
 attendait 498 s, au-delà du délai de 300 s. Ce test ne calcule plus ces vues. Aucun changement dans le jeu, aucun plafond ni
 aucune assertion modifiés.
+Passage complet de `commerces` sur le code final, seul sur la machine : **7 passed (20.6m)**.
