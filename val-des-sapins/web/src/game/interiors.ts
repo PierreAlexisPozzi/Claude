@@ -25,7 +25,7 @@ import { NIGHT, liftsOpen } from './night';
 import { SKY } from './sky';
 import { DOORS, doorName } from './doors';
 import { chronoDisarm } from './chronos';
-import { buildRoom, imat, interiorInstMats, interiorMats } from './rooms';
+import { buildRoom, imat, interiorInstMats, interiorMats, screenMat } from './rooms';
 import { paintPlan } from './pistes-plan';
 import { flameGeo, flameMat, instGeo, kitGeo } from './room-kit';
 import { BUILDINGS } from './assembly';
@@ -64,7 +64,7 @@ const shadowsOn = () => !IS_TOUCH && qName !== 'low';
 
 /** la vue des fenêtres : le monde capturé autour d'un point (caméra cubique), sans recalcul des ombres */
 function capture(d) {
-  const size = IS_TOUCH || qName === 'low' ? 256 : 512;
+  const size = (IS_TOUCH || qName === 'low' ? 256 : 512) * (d.kind === 'control' ? 2 : 1);   // S09 : postes vitrés sur trois côtés, dehors deux fois plus fin
   if (!IS.cube || IS.cube.width !== size) {
     if (IS.cube) IS.cube.dispose();
     IS.cube = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
@@ -105,7 +105,7 @@ function lightRoom(R) {
   ({ LAMP, ENV, HEMI, RECT } = LIGHT);
   const day = Math.max(0, Math.min(1, 1 - NIGHT.w)), dusk = Math.max(0, Math.min(1, (SKY.el || 0) * 6));
   IS.hemi.intensity = HEMI[0] + HEMI[1] * day; IS.hemi.color.set(day > 0.5 ? '#e4edf7' : '#9aa8c0');
-  const L = R.lights.slice().sort((a, b) => b.I - a.I).slice(0, R.cosy ? IS.pts.length : 3);   // l'aîné (le feu) porte les ombres
+  const L = R.lights.slice().sort((a, b) => (b.key || 0) - (a.key || 0) || b.I - a.I).slice(0, R.cosy ? IS.pts.length : 3);   // l'aîné (le feu, ou la lampe désignée par `key`) porte les ombres
   const lampK = (R.cosy ? 0.4 : 0.55) + (R.cosy ? 0.6 : 0.45) * (1 - day);   // de jour, lampes un peu moins fortes (tout n'est pas allumé)
   IS.key.castShadow = shadowsOn(); IS.key.shadow.needsUpdate = true;
   IS.pts.forEach((l, i) => { const q = L[i]; if (!q) { l.intensity = 0; return; } l.position.set(q.x, q.y, q.z); l.color.copy(q.col); l.intensity = q.I * LAMP * lampK; q.pl = l; });
@@ -121,10 +121,12 @@ function lightRoom(R) {
 /** S06 : ambiance « au coin du feu » : rebonds chauds, reflets ambrés ; la nuit, une seule note froide, la fenêtre */
 export const COSY = { HEMI: [0.075, 0.42], ENV: [0.45, 0.5], BLUE: [0.034, 0.078, 0.22], RECTN: 0.5, RECTD: 9, BG: 0.4 };
 /** S09 : familles de lieux (R.mood). « boutique » : chaude comme le bar, mais on y voit la marchandise ; « accueil » : halls et
- *  offices, plus claire et moins orangée ; « pratique » : locaux propres, blanc à peine chaud. Seuls les écarts avec COSY et COSY_LOOK sont donnés. */
+ *  offices, plus claire et moins orangée ; « pratique » : locaux propres, blanc à peine chaud ; « poste » : postes des remontées,
+ *  lampe de bureau et écrans, dehors rendu tel quel (BG) sans bleu dans la vitre (BLUE). Seuls les écarts avec COSY et COSY_LOOK sont donnés. */
 export const MOODS = {
   boutique: { HEMI: [0.24, 0.5], ENV: [0.5, 0.6], look: { contrast: 1.14, sat: 1.06 } },
   accueil: { HEMI: [0.34, 0.6], ENV: [0.5, 0.65], look: { contrast: 1.1, sat: 1.02, shadow: [1.02, 0.99, 0.95], high: [1.02, 1.0, 0.98] } },
+  poste: { HEMI: [0.1, 0.46], ENV: [0.26, 0.5], hemi: [1, 0.86, 0.72], BG: 1.15, BLUE: [0.004, 0.008, 0.02], RECTN: 0.35, look: { contrast: 1.12, sat: 1.06, shadow: [1.01, 1.0, 0.98], high: [1.01, 1.0, 0.99] } },
   pratique: { HEMI: [0.62, 0.8], ENV: [0.5, 0.7], hemi: [1, 0.88, 0.74], look: { contrast: 1.06, sat: 1.0, shadow: [1.0, 1.0, 0.99], high: [1.01, 1.0, 0.99] } },
 };
 function cosyLight(R, day) {
@@ -314,6 +316,7 @@ export function warmInteriors() {
   const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.1, 0.1, 0.1), own = [geo]; geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(72).fill(1), 3));
   const cs = IS.key.castShadow; IS.key.castShadow = shadowsOn();
   for (const m of interiorMats()) { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; g.add(o); const im = new THREE.InstancedMesh(geo, imat('needle'), 1); im.setMatrixAt(0, new THREE.Matrix4()); im.setColorAt(0, new THREE.Color('#ffffff')); im.castShadow = true; g.add(im); own.push(im); }   // en alternance : la matière d'ombre, commune, change de variante à chaque passage d'un maillage à des instances
+  { const o = new THREE.Mesh(geo, screenMat()); o.receiveShadow = true; g.add(o); }   // S09 : écrans des postes
   for (const m of interiorInstMats()) { const im = new THREE.InstancedMesh(instGeo(kitGeo('bulb'), 'bulb'), m, 1); im.setMatrixAt(0, new THREE.Matrix4()); im.setColorAt(0, new THREE.Color('#ffffff')); im.receiveShadow = im.castShadow = true; g.add(im); own.push(im); }
   const fg = flameGeo([[0, 0, 0, 0.1, 0.1, 0, 0]]); own.push(fg); g.add(new THREE.Mesh(fg, flameMat()));
   // S06 : une vraie image dans une petite cible du même format que la chaîne de rendu : compile() seul préparait les variantes

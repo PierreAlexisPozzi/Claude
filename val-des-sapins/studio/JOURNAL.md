@@ -20,7 +20,20 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
-### S08-camera-sortie · 2026-12-22 · commit (ce commit)
+### S09-commerces-halls · 2026-12-23 · commits b623c79 (lot 1), d55be44 (lot 2), ce commit (lot 3)
+- **Backlog** : B41
+- **Fait** : quinze sortes de pièces refaites au niveau de S06, chacune avec sa pièce maîtresse : location de skis,
+  boulangerie, hall, office de tourisme (plan tiré des vraies pistes) ; fromagerie, boucherie, épicerie, souvenirs, local
+  à skis ; postes de contrôle et de commande, banque, agence, pharmacie, laverie. Actions, écrans et dimensions inchangés.
+- **Contrôle** : cycle allégé (quota). Captures et code relus par le directeur, qui a rejoué typecheck et, sur le code
+  final, `commerces` (passage complet en cours au moment du commit ; résultat reporté ici ensuite) ; temps de construction des lots 1 et 2 remesurés seul sur la machine. Non-régression ciblée du
+  développeur : interieurs, interieurs-chaleur, shops, boot, save, telephone. Pas de QA indépendante, ni `perf`, ni suite
+  complète, ni vrai téléphone.
+- **Allers-retours** : 0
+- **Reste / limites** : aucune porte ne mène à la boucherie, ni à la pharmacie sur téléphone → B47 ; un blocage au
+  chargement (« 100 % ») vu une fois en test, cause inconnue → B48 ; finitions → B49.
+
+### S08-camera-sortie · 2026-12-22 · commit fbf5df6
 - **Backlog** : B22
 - **Fait** : en sortant d'un bâtiment, la caméra se place hors des murs, derrière ou de trois quarts, et le skieur est
   visible dès la première image ; elle rejoint ensuite la vue normale sans saut. Avant : caméra dans une emprise à 346

@@ -122,8 +122,8 @@ function skiArt() {
   const t = colorCanvasTex(cv); t.anisotropy = 8; return t;
 }
 
-/* ---- planche d'imprimés (1024 × 2048) : lot 1 en haut, lot 2 à partir de y = 960 (shop-goods.ts, par addCell) ---- */
-const PS = 1024, PH = 2048, FN = '"Barlow Condensed", "Arial Narrow", sans-serif', CELLS = {};
+/* ---- planche d'imprimés (1024 × 2740) : lot 1 en haut, lot 2 à partir de y = 960 (shop-goods.ts, par addCell), lot 3 à partir de y = 2048 (shop-posts.ts, shop-services.ts) ---- */
+const PS = 1024, PH = 2740, FN = '"Barlow Condensed", "Arial Narrow", sans-serif', CELLS = {};
 const cell = (n, x, y, w, h, f) => { CELLS[n] = [x, y, w, h, f]; };
 export const txt = (g, t, x, y, s, c, o = {}) => { g.fillStyle = c; g.font = (o.w || 700) + ' ' + s + 'px ' + (o.f || FN); g.textAlign = o.a || 'center'; g.textBaseline = 'middle'; if (o.max) g.fillText(t, x, y, o.max); else g.fillText(t, x, y); };
 export const tri = (g, c, x, y, w, h) => { g.fillStyle = c; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w / 2, y + h); g.lineTo(x - w / 2, y + h); g.fill(); };

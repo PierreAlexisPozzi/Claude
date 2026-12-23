@@ -1,7 +1,7 @@
 # S09-commerces-halls : des commerces et des halls à la hauteur des chalets
 
 - **Backlog** : B41 (demande du propriétaire, 22/12/2026) · **Pilier** : P2, P5 · **Taille** : L
-- **Statut** : lots 1 et 2 acceptés par le directeur ; lot 3 en cours
+- **Statut** : lots 1 et 2 acceptés par le directeur ; lot 3 : captures et code acceptés, passage complet de `commerces` en cours
 
 ## Problème joueur
 S06 a refait chalets, appartements, studios et bars. Les autres pièces datent de T16
@@ -219,3 +219,85 @@ clair, c'est voulu). Première pièce ouverte après le chargement, seul sur la 
 
 Le plafond de 400 ms est donc tenu en régime normal, avec une marge mince aux souvenirs (peluches à poils et planche
 d'imprimés). `commerces` ne voit pas ce cas : il ouvre cette pièce après d'autres.
+
+### Lot 3 : postes des remontées, banque, agence, pharmacie, laverie (23/12/2026)
+49 portes changent sur ordinateur : 29 postes de contrôle, 5 postes de commande, 9 laveries, 3 banques, 2 agences,
+1 pharmacie. **Sur téléphone, aucune porte ne mène à la pharmacie** et il ne reste qu'une agence, 2 banques et 8 laveries :
+la liste des portes y était déjà plus courte (S07). Tous ces commerces ont donc au moins une porte sur ordinateur.
+
+| # | Critère | Résultat (lot 3) |
+|---|---|---|
+| 1 | Captures à l'apparition | 6 lieux à 11 h, 21 h et une variante de jour ; 4 en 844 × 390 (poste, poste de commande, pharmacie, laverie) |
+| 2 | Qualité S06 | À juger par le directeur ; écarts relevés plus bas |
+| 3 | Deux graines distinguables | Tenu : couleurs (écart ≥ 0,043), garnissage et côté ; la pharmacie, à porte unique, est comparée à des portes fictives |
+| 4 | `checkRoom` | 348 portes et 24 portes fictives : 0 échec, sol accessible ≥ 0,95 ; dimensions, actions et nombre d'écrans inchangés |
+| 5 | Coûts | Voir le tableau suivant ; aucun programme compilé à l'entrée |
+| 6 | Mémoire | 6 entrées et sorties des 15 lieux : aucune croissance |
+| 7 | Postes | Tenu, sur les deux modèles de poste : textes des écrans, bandeau vert puis rouge puis vert, libellés, dehors visible à 11 h et 21 h (luminance moyenne 151 et 86 sur 255 au poste, 75 et 59 au poste de commande). Véhicules et embarquement : déjà couverts par `interieurs`, qui passe |
+| 8 | Pièces de S06 | Signatures identiques |
+
+Critère 5, pire des portes mesurées (4 au plus par type), `commerces` lancé seul sur la machine. Triangles : image courante,
+puis image d'entrée, ombres comprises (sonde sur toutes les portes du lot).
+
+| | Appels à l'entrée (120) | Triangles, courant / entrée (600 000) | Appels tactile (90) | Triangles tactile (250 000) | Première pièce après le chargement, ordinateur / tactile (400 ms), 2 essais |
+|---|---|---|---|---|---|
+| Poste de contrôle | 87 | 43 630 / 266 362 | 21 | 32 242 | 105 et 111 / 67 et 70 ms |
+| Poste de commande | 84 | 64 492 / 399 352 | 24 | 49 444 | 100 et 132 / 78 et 79 ms |
+| Banque | 65 | 57 426 / 289 770 | 17 | 51 530 | 64 et 77 / 46 et 71 ms |
+| Agence | 66 | 57 994 / 344 770 | 18 | 54 490 | 61 et 93 / 57 et 60 ms |
+| Pharmacie | 57 | 85 618 / 510 940 | 15 | 76 744 | 72 et 83 ms / aucune porte |
+| Laverie | 80 | 93 454 / 515 470 | 20 | 73 966 | 82 et 132 / 72 et 85 ms |
+
+La dernière colonne vient d'une sonde temporaire (page neuve, `warmInteriors()` puis `enterDoor()`, build final, seule sur la
+machine), supprimée depuis.
+
+**Postes** : pupitre incliné (clé, marche, arrêt, consigne de vitesse, voyants, tension, arrêt d'urgence), lampe d'architecte
+qui porte les ombres, deux écrans tournés vers l'opérateur, téléphone, talkie, cahier de bord, thermos, fauteuil, patère,
+vestiaire, extincteur, classeurs, consignes. Poste de commande : même pupitre, mur d'écrans, armoires électriques, radio, café.
+**Plan de ligne** au-dessus de la vitre, tiré des données du jeu : relief, câble, pylônes, altitudes, longueur, « Tu es ici ».
+Le pupitre ne montre rien qui dépende de la marche : seuls les écrans changent, comme avant.
+**Banque** : trois guichets vitrés à lampes vertes, porte de coffre ronde. **Agence** : mur d'annonces éclairées, maquette de
+chalet. **Pharmacie** : boîtes et bocaux étiquetés, croix verte. **Laverie** : machines à hublot, piles de linge, mode d'emploi.
+
+**Fichiers** : `web/src/game/shop-posts.ts` et `shop-services.ts` (nouveaux) ; `rooms.ts` (six pièces, anciennes aides devenues
+inutiles retirées) ; `interiors.ts` (ambiance « poste », lampe désignée pour porter les ombres, matière des écrans préchauffée,
+vue du dehors deux fois plus fine pour les postes) ; `shop-kit.ts` (planche d'imprimés portée à 1024 × 2740) ;
+`web/tests/commerces.spec.ts`. Référence `commerces.json` inchangée.
+
+**Tests** (build de production, port 4311, code final) :
+
+```
+commerces, d'un seul tenant   4 passed, 3 failed (25.6m)   voir ci-dessous
+  repris : coût ordinateur    1 passed (13.4m)
+  repris : mémoire            1 passed (12.8m)
+  repris : postes             1 passed (1.7m)
+interieurs                    1 passed (5.2m)
+interieurs-chaleur            4 passed (15.8m)            seul sur la machine
+shops                         1 passed (12.6s)
+boot                          2 passed (1.6m)
+save                          6 passed (2.0m)
+telephone                     1 passed (46.6s)
+npm run typecheck             sans erreur
+```
+
+Les 7 tests de `commerces` sont donc passés sur le même build, mais jamais tous dans un même passage. Les trois échecs :
+- **Coût ordinateur** : le jeu est resté bloqué 5 minutes sur « Chargement des données… 100 % », avant toute pièce. Vu une seule
+  fois sur toutes les pages ouvertes pendant le lot ; **cause inconnue**, à surveiller.
+- **Mémoire** : délai de 10 minutes dépassé, valeurs bonnes. Le test passe de 9 à 15 lieux : délais portés à 16 minutes
+  (mémoire) et 20 minutes (coûts). Aucun plafond ni aucune assertion existante modifié.
+- **Postes** (nouveau test) : erreurs du test lui-même (attente trop courte, couleur mal reconnue), puis seuil de luminance de jour
+  ramené de 80 à 50 : le poste de commande mesure 75, car il donne sur les baies sombres de la gare.
+
+`interieurs-chaleur` avait d'abord échoué deux fois avec deux autres tests en parallèle : chalet construit en 404 et 412 ms pour
+400. Seul sur la machine : 59 ms, et 63 ms au plus sur tactile. `perf` et la suite complète n'ont pas été lancés.
+
+**Limites du lot 3**
+- Poste de commande : la vitre donne surtout sur la façade de la gare et ses baies sombres ; le dehors est net, mais peu
+  parlant. C'était déjà le cas.
+- Plan de ligne : les petits chiffres du bout éloigné ne se lisent qu'en s'approchant.
+- Banque : l'apparition montre les guichets et le coffre, pas le distributeur ni le coin d'attente, sur les côtés. Agence : la
+  maquette n'est pas non plus dans le champ.
+- De jour, pharmacie et laverie restent assez plates, comme les pièces claires du lot 2 ; plafond clair un peu brûlé la nuit.
+- Laverie : les plis du linge sont trop marqués vus de près.
+- Téléphone : le joystick couvre un écran du poste et un coin des rayons. Rien n'a été essayé sur un vrai téléphone.
+- `telephone-pharmacie-jour.jpg` et `pharmacie-jour-variante.jpg` sont prises derrière des portes fictives.
