@@ -301,3 +301,9 @@ Les 7 tests de `commerces` sont donc passés sur le même build, mais jamais tou
 - Laverie : les plis du linge sont trop marqués vus de près.
 - Téléphone : le joystick couvre un écran du poste et un coin des rayons. Rien n'a été essayé sur un vrai téléphone.
 - `telephone-pharmacie-jour.jpg` et `pharmacie-jour-variante.jpg` sont prises derrière des portes fictives.
+
+**Contrôle du directeur (lot 3)** : critère 2 tenu ; les postes de contrôle sont les plus réussis, banque et agence restent sobres
+comme demandé. Le blocage à « 100 % » s'est reproduit au passage complet suivant, donc cherché : le test « deux portes d'un même
+lieu » entrait dans 87 pièces en 17 s et laissait autant de vues du dehors à calculer au rendu logiciel ; la page suivante
+attendait 498 s, au-delà du délai de 300 s. Ce test ne calcule plus ces vues. Aucun changement dans le jeu, aucun plafond ni
+aucune assertion modifiés.

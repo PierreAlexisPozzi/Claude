@@ -52,6 +52,8 @@ test('S09 · deux portes d’un même lieu se distinguent', async ({ browser }) 
     const s = (window as any).__ski, out: any = {};
     for (const [n, [t, k]] of Object.entries(L) as any) {
       out[n] = (window as any).__portes(t, k).l.slice(0, 6).map((d: any) => {
+        // vue du dehors coupée : inutile ici, et en rendu logiciel ces 80 captures occupaient encore le processeur graphique plusieurs minutes, ce qui bloquait la page du test suivant à « Chargement des données… 100 % »
+        if (s.INSIDE.IS && s.INSIDE.IS.cubeCam) s.INSIDE.IS.cubeCam.update = () => {};
         s.enterDoor(d); const R = s.INSIDE.room, col: any = {}, garn: string[] = [];
         // couleur moyenne des principales matières, côté (abscisse du comptoir ou du coin d'attente), garnissage (sommets de chaque matière)
         for (const m of s.INSIDE.IS.group.children) { const c = m.geometry.attributes.color, key = m.material.uuid; garn.push(m.geometry.attributes.position.count + '×' + (m.isInstancedMesh ? m.count : 1)); if (m.isInstancedMesh || !c || c.count < 200) continue; const a = [0, 0, 0]; for (let i = 0; i < c.count; i++) { a[0] += c.getX(i); a[1] += c.getY(i); a[2] += c.getZ(i); } col[key] = a.map((x) => x / c.count); }

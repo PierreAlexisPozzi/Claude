@@ -30,8 +30,8 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
   développeur : interieurs, interieurs-chaleur, shops, boot, save, telephone. Pas de QA indépendante, ni `perf`, ni suite
   complète, ni vrai téléphone.
 - **Allers-retours** : 0
-- **Reste / limites** : aucune porte ne mène à la boucherie, ni à la pharmacie sur téléphone → B47 ; un blocage au
-  chargement (« 100 % ») vu une fois en test, cause inconnue → B48 ; finitions → B49.
+- **Reste / limites** : aucune porte ne mène à la boucherie, ni à la pharmacie sur téléphone → B47 ; le blocage au
+  chargement vu en test venait du test lui-même, corrigé (B48, clos) ; finitions → B49.
 
 ### S08-camera-sortie · 2026-12-22 · commit fbf5df6
 - **Backlog** : B22
