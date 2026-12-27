@@ -144,3 +144,7 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
   B02, B03, B04, B05 et B07 toujours présents. 7 nouvelles entrées : B15 à B21.
 - **Limites** : missions, nuit et remontées non rejouées ; rendu logiciel.
 
+## B45 et mise en ligne S08 + S09 (27/12/2026)
+- Portes 39 et 73 déplacées, skieur visible à toutes les portes (`camera-sortie` 3 passed), autres portes et pièces inchangées.
+- Artefact mis à jour (version 73) : S08, S09, B45. Page jouée avant envoi, quatre fichiers relus en ligne et identiques.
+- S10 lancé, lot 1 (bâtiments réels). Accord du propriétaire : artefact mis à jour après chaque lot contrôlé.
