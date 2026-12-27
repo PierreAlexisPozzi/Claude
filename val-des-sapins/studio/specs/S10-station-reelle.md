@@ -2,6 +2,7 @@
 
 - **Backlog** : B50 (demande du propriétaire, 27/12/2026) · **Pilier** : P2, P5 · **Taille** : L, en 2 lots
 - **Statut** : conception validée ; lot 1 à faire
+- **Mise en ligne** : accord du propriétaire (27/12/2026) pour mettre l'artefact à jour après **chaque lot**, une fois le lot contrôlé et la page jouée
 
 ## Problème joueur
 Le propriétaire a comparé avec un export cartographique du même secteur : la station y paraît plus fidèle. Il a raison.
