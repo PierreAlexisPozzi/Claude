@@ -9,12 +9,13 @@
    - Remontées : la cabine d'exploitation de chaque gare (aval et amont) est un poste de contrôle ; les télécabines, une
      salle de commande dans la halle.
    Une porte n'est gardée que si son seuil (1,2 m devant elle) est libre (ni bâtiment, ni terrasse, ni obstacle, ni pente
-   de plus de 35°), à plus de 4 m de tout point d'embarquement et de 3 m des arrivées : E y monte toujours dans la
+   de plus de 35°, ni socle vitré, ni balcon à hauteur du skieur), à plus de 4 m de tout point d'embarquement et de 3 m des arrivées : E y monte toujours dans la
    remontée. Les refus sont comptés par raison (DOORS_STATS). Aucun tirage du générateur partagé ; rien n'est modifié dans
    les grilles du jeu. Portes dessinées en un seul maillage instancié. */
 import * as THREE from 'three';
 import { BUILDINGS, hashSeed } from './assembly';
-import { DECKS, FLOOR } from './buildings';
+import { nearestCannon } from './cannons';
+import { DECKS, FLOOR, SOCLES, balconiesOf } from './buildings';
 import { LIFTS } from './pistes';
 import { H, gridH, mulberry32, obstacles } from './terrain';
 import { stationStyle } from './fauna';
@@ -52,14 +53,32 @@ function sillWhy(x, z, self, lift) {
   }
   for (const d of DOORS) if (Math.hypot(d.ax - x, d.az - z) < 2.5) return 'voisine';
   const e = 0.75, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e);
-  return gx * gx + gz * gz > 0.49 ? 'pente' : null;
+  return gx * gx + gz * gz > 0.49 ? 'pente' : hiddenBy(x, z);
+}
+
+/** B45 : volumes hors de l'emprise des bâtiments où le skieur serait caché : socle vitré au pied d'une aile, et, quand la
+ *  neige monte jusqu'aux étages, dalle ou garde-corps d'un balcon (largeur de la porte comprise) */
+function hiddenBy(x, z) {
+  for (const s of SOCLES) if (rect(x, z, s.x, s.z, s.rot, s.w, s.d, 0.5)) return 'socle';
+  const g = H(x, z);
+  for (const b of BUILDINGS) {
+    if (Math.abs(b.x - x) > 120 || Math.abs(b.z - z) > 120) continue;
+    const B = balconiesOf(b); if (!B) continue;
+    let hit = false; for (let f = 0; f < B.n; f++) { const y = B.y + f * FLOOR; if (g + 1.8 > y - 0.25 && g + 0.1 < y + 1.25) hit = true; }   // solives, neige sur la lisse
+    if (!hit) continue;
+    for (const [nu, nv] of B.faces) {
+      const L = nu ? b.d : b.w, D = (nu ? b.w : b.d) / 2 + B.out / 2, [cx, cz] = loc(b.x, b.z, b.rot, nu * D, nv * D);
+      if (rect(x, z, cx, cz, b.rot, nu ? B.out + 0.6 : L * B.k + 1.7, nu ? L * B.k + 1.7 : B.out + 0.6, 0)) return 'garde-corps';
+    }
+  }
+  return null;
 }
 
 function addDoor(o) {
   const d = Object.assign({ id: DOORS.length, w: 1.0, h: 2.15, floor: 0 }, o);
   d.yaw = Math.atan2(d.nx, d.nz);
   d.ax = d.x + d.nx * 1.2; d.az = d.z + d.nz * 1.2;
-  d.seed = hashSeed(d.x, d.z, 16);
+  d.seed = o.seed ?? hashSeed(d.x, d.z, 16);
   DOORS.push(d); DOORS_STATS.byType[d.type] = (DOORS_STATS.byType[d.type] || 0) + 1;
   return d;
 }
@@ -113,6 +132,22 @@ function buildingDoors() {
   }
 }
 
+/** B45 : la place prévue d'un commerce est cachée : la porte s'ouvre dans la face avant du socle, qui est la vraie façade à
+ *  cet endroit, ou se décale le long de la façade du commerce ; la place libre la plus proche, porte entière sur le mur */
+function shopAside(b, q, why) {
+  const S = why === 'socle' && SOCLES.find((s) => s.b === b), F = S || b, n = S ? [0, S.nv] : [[0, 1], [0, -1], [1, 0], [-1, 0]][q.face];
+  const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = q.x - F.x, dz = q.z - F.z, E = (n[0] ? F.d : F.w) / 2 - 0.9, D = (n[0] ? F.w : F.d) / 2 + 0.08;   // même saillie que les autres vitrines
+  const u0 = Math.max(-E, Math.min(E, n[0] ? dx * s + dz * c : dx * c - dz * s)), us = [-E, E], [nx, nz] = dirW(b.rot, n[0], n[1]);
+  for (let u = u0; u < E; u += 0.5) us.push(u);
+  for (let u = u0 - 0.5; u > -E; u -= 0.5) us.push(u);
+  for (const u of us.sort((a, e) => Math.abs(a - u0) - Math.abs(e - u0))) {
+    const [x, z] = loc(F.x, F.z, b.rot, n[0] ? n[0] * D : u, n[0] ? u : n[1] * D);
+    const sx = x + nx * 1.2, sz = z + nz * 1.2;
+    if (nearestCannon(sx, sz) > 3 && !sillWhy(sx, sz, b, null)) return { x, z, nx, nz };   // ni canon à neige juste devant (dessiné, mais absent des obstacles)
+  }
+  return null;
+}
+
 /** commerces : la porte vitrée de chaque vitrine */
 function shopDoors() {
   for (const b of BUILDINGS) if (b.shopList) for (const q of b.shopList) {
@@ -120,9 +155,12 @@ function shopDoors() {
     for (const du of [0, 1.6, -1.6, 2.6, -2.6]) {
       const tx = -q.nz, tz = q.nx, x = q.x + tx * du - q.nx * 0.26, z = q.z + tz * du - q.nz * 0.26;   // q est à 0,3 m devant la façade
       const sx = x + q.nx * 1.2, sz = z + q.nz * 1.2, why = sillWhy(sx, sz, b, null);
-      if (why) { refuse('commerce · ' + why); continue; }
-      const g = Math.min(H(x + q.nx * 0.3, z + q.nz * 0.3), H(sx, sz));
-      addDoor({ kind: 'shop', type: shopType(q.k), q, x: x + q.nx * 0.04, z: z + q.nz * 0.04, y: g, nx: q.nx, nz: q.nz, w: 1.7, h: 2.3, col: '#26313c', bld: BUILDINGS.indexOf(b) });
+      const aside = /socle|garde-corps/.test(why || '') ? shopAside(b, q, why) : null;
+      if (why) refuse('commerce · ' + why);
+      if (why && !aside) continue;
+      const at = aside || { x: x + q.nx * 0.04, z: z + q.nz * 0.04, nx: q.nx, nz: q.nz };
+      const g = aside ? Math.min(H(at.x + at.nx * 0.3, at.z + at.nz * 0.3), H(at.x + at.nx * 1.2, at.z + at.nz * 1.2)) : Math.min(H(x + q.nx * 0.3, z + q.nz * 0.3), H(sx, sz));
+      addDoor({ kind: 'shop', type: shopType(q.k), q, ...at, y: g, seed: hashSeed(x + q.nx * 0.04, z + q.nz * 0.04, 16), w: 1.7, h: 2.3, col: '#26313c', bld: BUILDINGS.indexOf(b) });
       done = true; break;
     }
     if (!done) refuse('commerce sans seuil');

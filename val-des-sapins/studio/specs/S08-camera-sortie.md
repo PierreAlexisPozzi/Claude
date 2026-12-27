@@ -1,7 +1,7 @@
 # S08-camera-sortie : ressortir d'un bâtiment en voyant son skieur
 
 - **Backlog** : B22 (demande du propriétaire, 22/12/2026) · **Pilier** : P4, P5 · **Taille** : M
-- **Statut** : livré (code), critère 2 non tenu aux portes 39 et 73 et adapté pour 17 seuils de gare ; en ligne seulement avec l'accord du propriétaire
+- **Statut** : livré ; portes 39 et 73 corrigées (B45, 27/12/2026) ; critère 2 adapté pour 17 seuils de gare
 
 ## Problème joueur
 En sortant, le skieur est sur le seuil, à 1,2 m de la façade, dos au bâtiment. La caméra se place 6,6 m derrière lui
@@ -113,3 +113,38 @@ et la sortie par E.
 - **Appels de dessin (téléphone, Moyenne)**, sondés à 72 portes sur 285 : à la sortie, médiane 283 (S07 : 289), mais 6 portes
   dépassent 400 (463 au plus) contre 3 sur S07, puisqu'on voit maintenant le village. La caméra de ski ordinaire, 12 m plus
   loin, dépasse déjà 400 à 23 de ces 72 portes (468 au plus).
+
+## B45 : portes 39 et 73
+
+**Cause.** `sillWhy` ne connaissait que l'emprise des bâtiments, les terrasses et les obstacles. Le socle vitré du France (et
+non du Paquebot, comme écrit plus haut) dépasse de 5 m de l'aile : le seuil de la 39 était dedans. À la 73, la neige monte de
+8 m contre la façade : le seuil était dans le garde-corps du troisième balcon.
+
+**Correction**, sans numéro de porte dans le code :
+- `buildings.ts` : les socles sont enregistrés (`SOCLES`), les balcons en saillie sont décrits (`balconiesOf`).
+- `doors.ts` : `sillWhy` refuse en dernier un seuil dans un socle, ou au niveau d'une dalle ou d'un garde-corps. Un commerce
+  refusé pour cette raison prend la place libre la plus proche sur la face avant du socle, sinon le long de sa façade, à plus
+  de 3 m d'un canon à neige. Il garde sa graine, donc sa pièce.
+- `sill-camera.ts` : la caméra de seuil évite aussi les socles.
+
+**Résultat.** La 39 s'ouvre dans la face avant du socle, à 5,9 m de l'ancienne place ; la 73 au bout de la même façade, après
+les balcons, à 22,3 m : entre les deux bouts, les balcons sont à hauteur du skieur, et l'autre bout est
+trop en pente. Aucune porte retirée. Relevé
+complet avant et après (position, type, graine, couleur, pièce) : 346 portes sur 348 identiques sur ordinateur, 283 sur 285 sur
+téléphone. Référence mise à jour : `chalets-telephone.json`, lignes 39 et 73. Le critère 2 est tenu à toutes les portes,
+hors l'écart des seuils de gare.
+
+**Tests** (build de production, port 4311, trois groupes en parallèle) :
+
+```
+camera-sortie (HIDDEN vide)            3 passed (2.1m)
+interieurs                             1 passed (3.6m)
+boot                                   2 passed (1.1m)
+chalets-telephone                      4 passed (4.1m)
+telephone + chalets-telephone          5 passed (4.0m)
+commerces -g "toutes les portes"       1 passed (22.7s)
+npm run typecheck                      sans erreur
+```
+
+**Limites.** La porte 73 est loin de la vitrine du commerce, elle-même sous la neige. Le canon à neige près de la 39 reste
+visible à la sortie. Suite complète et `perf` non lancés. Captures : `review/vues/S08/porte-39-apres.jpg`, `porte-73-apres.jpg`.

@@ -6,17 +6,16 @@
    - Critère 6 : sans sortie de bâtiment, 20 s de descente identiques au bit près à S07 (empreintes relevées sur S07 dans
      tests/baselines/camera-sortie.json).
    - Critère 7 : coût. Et aussi : sortie par la touche E, remontée, motoneige, chute, téléportation, première personne.
-   Exceptions, dues à la pose des portes (T16) et non à la caméra :
-   - « enceinte » : seuil lui-même dans le rectangle d'une gare (postes de contrôle), d'où l'on ne peut sortir la caméra sans
-     filmer de face ; pour ces portes, rien ne doit cacher le skieur ;
-   - 39 (seuil dans le socle vitré du paquebot) et 73 (seuil dans un garde-corps, la neige arrivant au balcon). */
+   Exception, due à la pose des portes (T16) et non à la caméra : « enceinte », seuil lui-même dans le rectangle d'une gare
+   (postes de contrôle), d'où l'on ne peut sortir la caméra sans filmer de face ; pour ces portes, rien ne doit cacher le skieur.
+   Le skieur est visible à toutes les portes (B45 : les 39 et 73, dans un socle vitré et un garde-corps, ont été déplacées). */
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { openGame, start, pump, expectNoErrors, AUTOPILOT } from './helpers';
 
 const REF = JSON.parse(fs.readFileSync(path.resolve('tests/baselines/camera-sortie.json'), 'utf8'));
-const HIDDEN = [39, 73];
+const HIDDEN: number[] = [];   // portes où le skieur reste caché : aucune depuis B45
 const FORMATS = [
   { name: 'ordinateur', viewport: { width: 1600, height: 1067 }, doors: 348 },
   { name: 'telephone', viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, doors: 285 },
@@ -139,7 +138,6 @@ for (const F of FORMATS) {
     expect(seen.filter((r) => r.old).length / seen.length).toBeGreaterThan(0.9);
     expect.soft(bad.map((r) => [r.id, r.type, ...r.bad])).toEqual([]);
     expect.soft(enc.length).toBeLessThanOrEqual(17);
-    expect.soft(seen.filter((r) => HIDDEN.includes(r.id)).map((r) => r.bad.filter((b: string) => !/tête|bassin|épaule/.test(b))).flat()).toEqual([]);   // les deux exceptions ne valent que pour le skieur caché
     expect.soft(Math.max(...seen.map((r) => r.off))).toBeLessThan(0.05);   // même point, même cap
 
     // critère 5 : avancer tout droit 4 s ; la caméra normale est recalculée ici, avec la formule d'origine

@@ -11,7 +11,7 @@
      tirage, rien n'est enregistré. */
 import * as THREE from 'three';
 import { BUILDINGS, FURN } from './assembly';
-import { DECKS, FLOOR } from './buildings';
+import { DECKS, FLOOR, SOCLES } from './buildings';
 import { cabinOf } from './doors';
 import { inAnyStation } from './exits';
 import { stationStyle } from './fauna';
@@ -40,6 +40,7 @@ export function sillBoxes() {
     if (bridge) add(b.x, b.z, b.rot, b.w, b.d, 0, 1e9, 0, b.top - 1);
     else add(b.x, b.z, b.rot, b.w + e, b.d + e, 2.7, b.top + (b.type === 'chalet' ? 2.0 : 3.1), FLOOR);
   }
+  for (const q of SOCLES) add(q.x, q.z, q.rot, q.w + 0.1, q.d + 0.1, 0, 1e9);   // B45 : socle vitré, hors de l'emprise de l'aile
   for (const L of LIFTS) for (const top of [false, true]) {
     const E = top ? L.T : L.B, C = cabinOf(L, top), back = top ? 1 : -1, st = stationStyle(L), g = H(E.x, E.z);
     const at = (cx, cz, w, d, ov, ceil) => add(E.x + cx * Math.cos(L.yaw) + cz * Math.sin(L.yaw), E.z - cx * Math.sin(L.yaw) + cz * Math.cos(L.yaw), L.yaw, w, d, ov, ceil);

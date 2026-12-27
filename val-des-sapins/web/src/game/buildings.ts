@@ -13,7 +13,7 @@ import { LIFTS, PISTES, ZN, ZR, clearGrid, pisteHeading, rasterSeg, tunnelLocal,
 import { MAX_ANISO, scene } from './render';
 import { CELL, HALF, VN, gridH, heights, mulberry32, obstacles, rnd } from './terrain';
 
-export let DECKS, VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID, LATE_CHALETS;
+export let DECKS, VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SOCLES, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID, LATE_CHALETS;
 
 
 export function makeFacade(kind) {
@@ -319,6 +319,16 @@ export function bldWoodRes(x, z, rot, w, d) {
   finish(grp, parts, rails);
 }
 
+/** B45 : balcons en saillie d'un bâtiment, mêmes cotes que bldWoodRes, bldStoneChalet, bldPlSlab et leurs versions
+ *  détaillées : { faces [nu, nv], y (dessus de la première dalle), n (étages), k (part de la façade), out (saillie) }, ou null.
+ *  Les étages du Paquebot sont en retrait : rien ne dépasse de son emprise. */
+export function balconiesOf(b) {
+  if (b.type === 'woodres') return { faces: [[0, 1], [0, -1]], y: b.top + 3.4, n: b.floors, k: 0.92, out: 1.4 };
+  if (b.type === 'chalet') return { faces: [[0, 1]], y: b.top + b.sf * FLOOR, n: b.wf, k: 0.85, out: 1.35 };
+  if (b.pal && (b.type === 'block' || b.type === 'tower')) return { faces: b.pal.tower ? [[0, 1], [0, -1], [1, 0], [-1, 0]] : [[0, 1], [0, -1]], y: b.top + b.gf, n: b.floors - 1, k: 1, out: b.pal.tower ? 1.0 : 1.3 };
+  return null;
+}
+
 /* photo 3: stone ground floors, timber upper floors, carved balconies, heavy snow */
 export function bldStoneChalet(x, z, rot, w, d, small) {
   const sf = small ? 1 : 2, wf = small ? 1 : 2;
@@ -501,6 +511,7 @@ export function bldLeFrance(x, z, rot, w, d) {
     boxP(parts, L + 0.1, 0.6, D + 0.1, a, y + 3.6, v, '#f0efe9');                     // bandeau blanc
     boxP(parts, L - 0.2, 0.35, D - 0.2, a, y + 4.05, v, SNOWC);
     claim(...at(a, v), rot, L, D);
+    { const [cx, cz] = at(a, v); SOCLES.push({ x: cx, z: cz, rot, w: L, d: D, nv: sd, b: B2 }); }   // B45 : hors de l'emprise de l'aile ; connu des portes et de la caméra de seuil
   }
   { const B0 = wings[0], u = e0 + 3.5, yt = B0.top + B0.gf + (B0.floors - 1) * FLOOR;
     boxP(parts, 7, yt - B0.top + 1.5, 9, u, (B0.top + yt + 1.5) / 2, -sd * (d / 2 - 2), '#8a5a35');
@@ -1054,5 +1065,5 @@ CUR_PAL = null;
    the bar or the parapet, with a mulled wine, a beer, a glass of red or a cone of chips. */
 TERRACE_FOLK = [];
 CUR_FLOOR = null;
-DECKS = []; TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = []; LATE_CHALETS = [];
+DECKS = []; TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SOCLES = []; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = []; LATE_CHALETS = [];
 }
