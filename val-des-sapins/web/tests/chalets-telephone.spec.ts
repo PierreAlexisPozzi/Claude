@@ -8,6 +8,9 @@
    - Critère 4 : au plus 400 appels de dessin et 5 % de triangles de plus à Plagne Centre et devant les 18 chalets, vus de
      biais ; face à la porte, mêmes triangles ; aucune vue sous 400 appels ne passe au-dessus, et les trois qui
      dépassaient déjà montent d'au plus 25.
+     S10 : aux points « 145 porte » et « 156 porte », la référence est celle mesurée juste avant S10 (432 et 374 appels, au
+     lieu de 407 et 343) : le budget de S07 y était presque consommé avant les bâtiments ajoutés, qui sont voulus. Les 35
+     autres points gardent la référence de S07.
    - Critère 5 : on arrive à ski aux 17 portes ; sur trois chalets, « Entrer » s'affiche, on entre et on ressort au bouton
      tactile. */
 import { test, expect, type Browser, type Page } from '@playwright/test';

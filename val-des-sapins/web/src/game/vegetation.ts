@@ -252,7 +252,7 @@ export function placeTrees() {
       g.boundingSphere = new THREE.Sphere(new V3(0, 6, 0), C2 * 0.72 + ry + 14);
       const pmesh = new THREE.InstancedMesh(g, pm, b.length); pmesh.position.set(cx, cy, cz); pmesh.castShadow = true; pmesh.layers.set(PROXY_LAYER);
       if (trees.farSpecies) pmesh.customDepthMaterial = depth;
-      b.forEach((i, k) => { m4.fromArray(trees.mat, i * 16); m4.elements[12] -= cx; m4.elements[13] -= cy; m4.elements[14] -= cz; pmesh.setMatrixAt(k, m4); });
+      b.forEach((i, k) => { (trees.proxy || (trees.proxy = []))[i] = [pmesh, k]; /* S10 */ m4.fromArray(trees.mat, i * 16); m4.elements[12] -= cx; m4.elements[13] -= cy; m4.elements[14] -= cz; pmesh.setMatrixAt(k, m4); });
       pmesh.instanceMatrix.needsUpdate = true; scene.add(pmesh);
     });
   }

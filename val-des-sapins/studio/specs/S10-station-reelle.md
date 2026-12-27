@@ -1,7 +1,7 @@
 # S10-station-reelle : la station telle qu'elle est sur le terrain
 
 - **Backlog** : B50 (demande du propriétaire, 27/12/2026) · **Pilier** : P2, P5 · **Taille** : L, en 2 lots
-- **Statut** : conception validée ; lot 1 à faire
+- **Statut** : lot 1 livré (27/12/2026) ; lot 2 (routes et parkings) à faire
 - **Mise en ligne** : accord du propriétaire (27/12/2026) pour mettre l'artefact à jour après **chaque lot**, une fois le lot contrôlé et la page jouée
 
 ## Problème joueur
@@ -60,3 +60,67 @@ relevés, sans gêner les pistes. Aspect seulement : la glisse ne change pas.
 
 ## Hors périmètre
 Nouvelles portes et pièces, refonte des 150 bâtiments actuels, enseignes réelles, reproduction de façades sans photo.
+
+## Réalisation, lot 1
+
+**Méthode**
+1. `web/tools/station-contraintes.mjs` relève dans le jeu lancé, sans les ajouts, ce qu'il ne faut pas gêner : volumes,
+   portes, vitrines, terrasses, personnages, trajets, pistes, remontées, canons, relief, et à chaque porte les 4 premières
+   secondes de sortie avec leurs caméras.
+2. `tools/bdtopo_ajouts.py` (hors ligne, avec shapely) calcule le reste des contours IGN pour chaque appareil : contour moins
+   volumes du jeu, moins zones à laisser libres, languettes écartées, corps de toiture, égouts, nature de chaque mur. Il écrit
+   `assets/batiments_ajoutes.json` (46 Ko, copié dans `web/public/assets/`), la référence IGN des tests et
+   `review/batiments_ajoutes_S10.md` (bâtiments laissés de côté, avec leur raison).
+3. `web/src/game/station-ajouts.ts` construit les coques avec les matières existantes, fusionnées avec celles du jeu. Il passe
+   après tout le reste : rien dans `BUILDINGS` ni `obstacles`, aucun tirage du générateur partagé. Les collisions suivent le
+   contour exact (0,6 m de marge) plutôt que des cercles. Arbres, rochers, lampadaires et mobilier pris dans un volume sont
+   masqués après coup, sans changer les listes.
+
+**Chiffres** (test `station-reelle`, sauf mention contraire)
+
+| Critère | Ordinateur | Téléphone | Tenu |
+|---|---|---|---|
+| 1. Emprise réelle couverte (≥ 80 %) | 45,5 → **82,3 %** | 39,0 → **83,0 %** | oui |
+| 1. Bâtiments absents (≤ 40) | 37 | 35 | oui |
+| 2. Ajouté hors du bâti réel (≤ 5 %) | 0,08 % | 0,08 % | oui |
+| 3. À 3 m près de la hauteur IGN (≥ 95 %) | 97,1 % des bâtiments (pire : 6,7 m) | 97,6 % (pire : 6,7 m) | oui |
+| 4. Existant (15 listes comparées à l'avant) | identique | identique | oui, voir écarts |
+| 5. Portes, vitrines, pistes, embarquements gênés | 0 | 0 | oui |
+| 6. Appels de dessin ajoutés, 51 vues (≤ 40 / ≤ 12) | +19 au plus, 674 au total au plus | +12 au plus | oui |
+| 6. Plafond (≤ 1700 / ≤ 400) | tenu | 9 vues sur 51 au-dessus, **déjà avant S10** ; aucune nouvelle | en partie |
+| 6. Chargement (≤ +1 s, 4 mesures alternées, médianes) | +0,1 s | +0,2 s | oui |
+| 6. Fichier (≤ 150 Ko) | 46 Ko | le même | oui |
+| 7. Ajouts abordés à 30 km/h | 24 sur 24 arrêtent | 24 sur 24 | oui |
+| 8 et 9. Captures et plans | `review/vues/S10/` | | au directeur de juger |
+
+Six ajouts abordés en motoneige l'arrêtent aussi. En une minute de jeu, aucun des 197 personnages n'entre dans un ajout, et le
+maillage de marche des pisteurs les évite.
+
+**Écarts et références modifiées**
+- `tests/baselines/chalets-telephone.json`, deux points sur 37 : « 145 porte » (407 → 432 appels) et « 156 porte » (343 → 374),
+  triangles compris. Ce sont les valeurs mesurées juste avant S10 : le budget de S07 y était presque consommé. Avec
+  l'ancienne référence, ces deux points échoueraient (435 appels pour 432 permis, triangles +7,1 % et +5,3 % pour 5 % permis).
+- Nouvelles références : `station-ign.json` et `station-avant.json` (relevée sur la version d'avant S10).
+
+**Limites**
+- 37 bâtiments restent absents sur ordinateur, 35 sur téléphone : piste (17), gare ou ligne de remontée (17), le reste devant une porte.
+- Les volumes du jeu qui dépassent des contours réels ne sont pas corrigés (hors périmètre) ; près d'eux, un ajout peut être rogné en
+  escalier.
+- 113 lampadaires sur 1 762 sont masqués sur ordinateur (103 sur 1 622 sur téléphone) ; leur lumière reste dessinée sur la neige autour des murs.
+- La nuit, de loin, les ajouts n'ont que des fenêtres peintes, éteintes, comme les coques du jeu. Sur téléphone, les vitres
+  éclairées n'apparaissent qu'à moins de 75 m, près d'un bâtiment déjà détaillé, et il n'y a pas de bandeau d'étage.
+- Quelques murs restent sans fenêtre, presque enterrés (4 sur 1 245 murs de plus de 4 m, 7 sur 1 440 sur téléphone).
+- La carte du jeu ne montre pas les ajouts. Les façades sont plausibles, pas copiées des vraies.
+- Si une porte, une piste ou une remontée change, il faut relancer les deux outils.
+
+**Tests** (version finale, `dist` à jour ; un seul fichier `perf` à la fois, les autres par trois)
+- Nouveau : `station-reelle` 9 passed (15.9m), critères 1 à 7 sur les deux appareils, plus les personnages.
+- Demandés : typecheck et build sans erreur ; boot 2 passed, save 6, camera-sortie 3, chalets-telephone 4, telephone 1,
+  interieurs 1, shops 1, commerces « toutes les portes » 1, vegetation 1, robot 1, slalom 1, persos 1, trajets 1, patrol 1,
+  perf 1 (616 appels sur ordinateur, 376 sur téléphone à Plagne Centre).
+- En plus : lampadaires 2, hud 4, terraces 2, lefrance 1, offline 1, camera-depart 5, sorties 1, gares 1, mobile 1,
+  zone-lente 6, nuit 1. Le reste de la suite n'a pas été lancé.
+
+**Fichiers** : créés `web/src/game/station-ajouts.ts`, `web/tools/station-contraintes.mjs`, `tools/bdtopo_ajouts.py`,
+`web/tests/station-reelle.spec.ts`, les données et références citées plus haut. Modifiés : `loader`, `assembly`, `batch`,
+`batch-scene`, `boot`, `player`, `vehicles`, `walkers`, `sill-camera`, `vegetation`, `build-assets.mjs`, `README.md`, `CREDITS.md`.

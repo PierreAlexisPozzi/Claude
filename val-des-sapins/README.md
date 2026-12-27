@@ -31,6 +31,9 @@ npm test           # construit puis lance tous les tests Playwright (rendu logic
   accesseur `__set_x()`. Les modules portent encore `// @ts-nocheck` : le typage strict se fera module par module.
 - `src/hud/hud.html` et `hud.css` : le HUD, les écrans et les commandes tactiles, en HTML/CSS. Le contrat
   d'identifiants est inchangé (vérifié par test).
+- `src/game/station-ajouts.ts` (S10) : les bâtiments et les ailes qui manquaient, d'après les contours réels de l'IGN
+  (`public/assets/batiments_ajoutes.json`, préparé hors ligne par `tools/bdtopo_ajouts.py` à partir du relevé de
+  `web/tools/station-contraintes.mjs`). Construits après tout le reste : ni dans `BUILDINGS`, ni dans `obstacles`.
 - `src/assets/` + `public/assets/` : assets en fichiers, produits par `npm run assets` (`tools/build-assets.mjs`)
   à partir des sorties brutes de `../assets/` :
   - modèles `.glb` compressés **meshopt** (EXT_meshopt_compression, sans perte) ;

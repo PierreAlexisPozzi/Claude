@@ -20,6 +20,7 @@ import { PEOPLE } from './people';
 import { LIFTS } from './pistes';
 import { P } from './player';
 import { camera } from './render';
+import { addedBlocks } from './station-ajouts';
 import { H, obstacles } from './terrain';
 
 export const SILL = { on: false, fresh: false, door: null as any, a: 0, d: 0, h: 0, s: 0, k: 1, wait: 0, turn: 0, out: true, x: 0, z: 0 };
@@ -107,6 +108,7 @@ function clear(cx, cy, cz, want) {
       const t = k / 8; if (cy + (py + HEAD - cy) * t > ceil + 0.1 && Math.abs(u + du * t) < hw + b.ov && Math.abs(v + dv * t) < hd + b.ov) return false;
     }
   }
+  if (addedBlocks(cx, cz, MARGIN, want === BODY ? null : px, pz)) return false;   // S10 : bâtiments ajoutés
   if (SILL.out && gates && inAnyStation(cx, cz, MARGIN)) return false;
   if (want !== BODY) for (let k = 1; k < 6; k++) { const t = k / 6; if (H(cx + (px - cx) * t, cz + (pz - cz) * t) > cy + (py + 0.3 - cy) * t) return false; }   // relief
   return true;

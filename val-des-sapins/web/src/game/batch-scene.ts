@@ -9,13 +9,15 @@
 import { BUILDINGS, FURN } from './assembly';
 import { POOLS, mergeChildren, mergeShells, mergeStatic, setShellHidden } from './batch';
 import { skier } from './humans';
+import { IS_TOUCH } from './core';
 import { SMALL_LAYER, scene } from './render';
+import { ADDED } from './station-ajouts';
 
 export { POOLS };
 export const BATCH = { shells: 0, merged: null, skier: 0, furniture: 0 };
 
 export function batchScene() {
-  BATCH.shells = mergeShells(BUILDINGS);
+  BATCH.shells = mergeShells(BUILDINGS.concat(ADDED.list), IS_TOUCH ? (b) => b.ign !== undefined : null);   // S10 : bâtiments ajoutés, mêmes matières
   for (const b of BUILDINGS) if (b.detail) setShellHidden(b, true);   // déjà assemblé (et versé dans sa réserve) avant la fusion
   BATCH.merged = mergeStatic(scene.children.filter(o => o.userData.merge));
   for (const g of FURN) {

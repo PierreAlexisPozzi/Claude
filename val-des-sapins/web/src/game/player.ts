@@ -15,6 +15,7 @@ import { emit, emitCloud } from './particles';
 import { tryAction } from './people';
 import { LIFTS, PIPE, SKI, SN, SNOW, inPipe, nearKicker, pipeLocal, rails, snowAt, tunnelLocal, tunnels, zoneAt } from './pistes';
 import { RIDER, lockOf, riderEvent, riderStep } from './progression';
+import { ADDED, ADDED_M, addedHit } from './station-ajouts';
 import { ALT0, H, HALF, TC, normalAt, obstacles, perlin, trees } from './terrain';
 import { skierSkis, sled, stepSled, toggleSled } from './vehicles';
 import { liftDrop } from './lifts';
@@ -489,6 +490,12 @@ export function collideObstacles() {
       const d = Math.hypot(ex, ez) || 1; P.pos.x = o.x + ex / d * o.r; P.pos.z = o.z + ez / d * o.r; P.vel.set(0, 0, 0); return true;
     }
   }
+  const a = ADDED.on && addedHit(P.pos.x, P.pos.z);   // S10 : contour des bâtiments ajoutés
+  if (a) {
+    P.lastHit = { kind: 'obstacle', x: P.pos.x, z: P.pos.z, r: ADDED_M };
+    if (sp > 7 && P.state !== 'crash') { P.vel.multiplyScalar(0.1); crash('Choc contre un chalet'); return true; }
+    P.pos.x = a.x; P.pos.z = a.z; P.vel.set(0, 0, 0); return true;
+  }
   return false;
 }
 
@@ -499,6 +506,7 @@ export function pushOutObstacles() {
     for (const i of l) { const r = 0.5 * trees.s[i] + 0.35, ex = P.pos.x - trees.x[i], ez = P.pos.z - trees.z[i], d = Math.hypot(ex, ez); if (d < r) { const k = d || 1; P.pos.x = trees.x[i] + ex / k * r; P.pos.z = trees.z[i] + ez / k * r; const vr = (P.vel.x * ex + P.vel.z * ez) / k; if (vr < 0) { P.vel.x -= vr * ex / k; P.vel.z -= vr * ez / k; } } }
   }
   for (const o of obstacles) { const ex = P.pos.x - o.x, ez = P.pos.z - o.z, d = Math.hypot(ex, ez); if (d < o.r) { const k = d || 1; P.pos.x = o.x + ex / k * o.r; P.pos.z = o.z + ez / k * o.r; P.vel.set(0, 0, 0); } }
+  const a = ADDED.on && addedHit(P.pos.x, P.pos.z); if (a) { P.pos.x = a.x; P.pos.z = a.z; P.vel.set(0, 0, 0); }   // S10
 }
 
 export function checkRails() {

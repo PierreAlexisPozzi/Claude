@@ -14,6 +14,7 @@ import { emit } from './particles';
 import { P, _f, _g, _l, _n, _t, clampWorld, groundBasis, groundN, groundY, input, steerIn, updateTunnel } from './player';
 import { riderEvent } from './progression';
 import { scene } from './render';
+import { ADDED, ADDED_M, addedHit } from './station-ajouts';
 import { H, HALF, TC, normalAt, obstacles, trees } from './terrain';
 import { BLEND } from './world-data';
 
@@ -129,6 +130,7 @@ export function sledCollide() {
   const cx = Math.floor((P.pos.x + HALF) / TC), cz = Math.floor((P.pos.z + HALF) / TC);
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const l = trees.grid.get(cx + dx + (cz + dz) * 1000); if (l) for (const i of l) if (push(trees.x[i], trees.z[i], 0.45 * trees.s[i] + R)) return; }
   for (const o of obstacles) if (push(o.x, o.z, o.r + R * 0.6)) return;
+  { const m = ADDED_M + R * 0.6, a = ADDED.on && addedHit(P.pos.x, P.pos.z, m); if (a && push(a.x - a.nx * m, a.z - a.nz * m, m)) return; if (a) { P.pos.x = a.x; P.pos.z = a.z; P.vel.multiplyScalar(0.3); return; } }   // S10 : contour des bâtiments ajoutés
   const n = npcHit(1.6); if (n && sp > 2) { push(n.x, n.z, 1.6); showTrick('Attention aux skieurs !', 'Roulez au pas sur les pistes'); }
 }
 

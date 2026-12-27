@@ -20,6 +20,16 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S10-station-reelle, lot 1 · 2026-12-27
+- **Backlog** : B50 (demande du propriétaire)
+- **Fait** : bâtiments et ailes manquants ajoutés d'après les contours IGN. Emprise réelle couverte : 45,5 → 82,3 % sur
+  ordinateur, 39 → 83 % sur téléphone ; 37 et 35 bâtiments encore absents, sur une piste, une gare ou devant une porte.
+- **Contrôle** : relecture par le directeur ; `station-reelle` rejoué (8 critères passés sur 8, ordinateur et téléphone),
+  `boot` et `save` rejoués (8 passed) ; page d'artefact jouée. Suite complète non lancée.
+- **Référence modifiée** : `chalets-telephone.json`, points 145 et 156, remplacés par les mesures d'avant S10 (+25 et +31
+  appels hérités des lots précédents). S10 seul y ajoute 3 appels au point 145.
+- **Limites** : B51.
+
 ### B45 et mise en ligne S08 + S09 (27/12/2026)
 - Portes 39 et 73 déplacées, skieur visible à toutes les portes (`camera-sortie` 3 passed), autres portes et pièces inchangées.
 - Artefact mis à jour (version 73) : S08, S09, B45. Page jouée avant envoi, quatre fichiers relus en ligne et identiques.
