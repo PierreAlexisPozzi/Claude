@@ -29,6 +29,7 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Référence modifiée** : `chalets-telephone.json`, points 145 et 156, remplacés par les mesures d'avant S10 (+25 et +31
   appels hérités des lots précédents). S10 seul y ajoute 3 appels au point 145.
 - **Limites** : B51.
+- **Artefact** : mis à jour (version 74), page jouée avant envoi.
 
 ### B45 et mise en ligne S08 + S09 (27/12/2026)
 - Portes 39 et 73 déplacées, skieur visible à toutes les portes (`camera-sortie` 3 passed), autres portes et pièces inchangées.
