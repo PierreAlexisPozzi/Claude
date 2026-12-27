@@ -1,7 +1,7 @@
 # S10-station-reelle : la station telle qu'elle est sur le terrain
 
 - **Backlog** : B50 (demande du propriétaire, 27/12/2026) · **Pilier** : P2, P5 · **Taille** : L, en 2 lots
-- **Statut** : lot 1 livré (27/12/2026) ; lot 2 (routes et parkings) à faire
+- **Statut** : lot 1 livré (27/12/2026) ; lot 1 bis (emplacements) en cours ; lot 2 (routes et parkings) à faire
 - **Mise en ligne** : accord du propriétaire (27/12/2026) pour mettre l'artefact à jour après **chaque lot**, une fois le lot contrôlé et la page jouée
 
 ## Problème joueur
@@ -124,3 +124,38 @@ maillage de marche des pisteurs les évite.
 **Fichiers** : créés `web/src/game/station-ajouts.ts`, `web/tools/station-contraintes.mjs`, `tools/bdtopo_ajouts.py`,
 `web/tests/station-reelle.spec.ts`, les données et références citées plus haut. Modifiés : `loader`, `assembly`, `batch`,
 `batch-scene`, `boot`, `player`, `vehicles`, `walkers`, `sill-camera`, `vegetation`, `build-assets.mjs`, `README.md`, `CREDITS.md`.
+
+## Lot 1 bis : emplacements et volumes vérifiés au laser (demande du propriétaire, 27/12/2026)
+
+**Constat du propriétaire** : le Funiplagne touche presque un immeuble, ce qui est faux dans la réalité. Il a raison
+(`review/vues/S10/funiplagne-*.jpg`). À cet endroit, le jeu dresse un immeuble de 59 × 17 m (bâtiment n° 15, x -1, z -223) là
+où il n'y a qu'un petit bâtiment bas en étoile et une terrasse, et la gare a une aile arrière qui va jusqu'à cet immeuble.
+
+**Cause** : le contour de la BD TOPO couvre aussi les terrasses et les dalles. Le critère de couverture du lot 1 comptait donc
+des terrasses comme des bâtiments. La référence devient le relevé laser de l'IGN (LiDAR HD, hauteur au-dessus du sol).
+
+**Mesure** (volume « dans le vide » : hauteur réelle sous 2 m)
+- Volumes d'origine du jeu : 15 610 m² sur 73 954 (21 %), 36 volumes à plus de 25 %.
+- Ajouts du lot 1 : environ 12 % de leur emprise.
+- 21 contours IGN de plus de 120 m² ont plus d'un quart de leur surface en terrasse.
+
+### Attendu
+1. **Gare du Funiplagne** : halle à sa place réelle, sans l'aile arrière, avec l'aile basse sur le côté ouest comme sur la
+   photo aérienne. Même style. Embarquement, file, câble, poste de contrôle et trajets restent utilisables.
+2. **Bâtiment n° 15 et sa terrasse** : petit bâtiment bas au vrai endroit, et terrasse dégagée. Passage libre entre la gare
+   et lui, comme dans la réalité.
+3. **Volumes d'origine mal placés** : recalés, réduits, redressés ou retirés d'après le laser, position, longueur, largeur,
+   orientation et nombre d'étages compris. Priorité : ceux qui sont à plus de 25 % dans le vide.
+4. **Ajouts** : regénérés à partir des parties réellement hautes ; une terrasse n'est jamais montée en bâtiment.
+5. Les commerces gardent leur emplacement réel et leur type. Les portes peuvent bouger avec leur bâtiment.
+
+### Critères
+1. Emprise du jeu dans le vide : **≤ 5 %** pour les ajouts, **≤ 10 %** pour les volumes d'origine ; aucun volume à plus de
+   35 %, sauf liste justifiée (Paquebot compris, dont la forme est vérifiée à part).
+2. Emprise réelle **haute** (laser ≥ 2,5 m dans un contour IGN) couverte : ≥ 80 % sur ordinateur et sur téléphone.
+3. Hauteur : écart ≤ 3 m avec le laser (sommet du toit) pour 90 % des volumes, ajouts et origine.
+4. Autour du Funiplagne (60 m) : plan superposé à la photo sans écart de plus de 3 m, et passage libre d'au moins 8 m entre
+   la gare et le bâtiment le plus proche, ou la distance réelle si elle est plus faible.
+5. Les 15 lieux de commerces, les chalets, un studio, un deux-pièces, un local à skis et un poste de contrôle restent
+   visitables ; missions, défis, personnes nommées et robot fonctionnent ; une sauvegarde d'avant se recharge.
+6. Pistes, remontées, chronos et relief inchangés. Coûts du lot 1 toujours tenus.
