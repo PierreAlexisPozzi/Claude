@@ -27,6 +27,7 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Contrôle** : relecture par le directeur, mesure refaite à part, `station-reelle` 9 sur 9 et une vingtaine de fichiers de tests rejoués.
 - **Test modifié** : `aime` (Paquebot sur sa vraie pente, voir la fiche). Références refaites : liste dans la fiche.
 - **Limites** : 24 portes de moins sur ordinateur et 21 sur téléphone, 2 terrasses et 1 terrasse de moins ; aile ouest de la gare en gradins.
+- **Artefact** : mis à jour (version 75), page jouée avant envoi.
 
 ### S10-station-reelle, lot 1 · 2026-12-27
 - **Backlog** : B50 (demande du propriétaire)
