@@ -16,6 +16,7 @@ import { tryAction } from './people';
 import { LIFTS, PIPE, SKI, SN, SNOW, inPipe, nearKicker, pipeLocal, rails, snowAt, tunnelLocal, tunnels, zoneAt } from './pistes';
 import { RIDER, lockOf, riderEvent, riderStep } from './progression';
 import { ADDED, ADDED_M, addedHit } from './station-ajouts';
+import { CAR_M, carHit, overCars } from './voitures';
 import { ALT0, H, HALF, TC, normalAt, obstacles, perlin, trees } from './terrain';
 import { skierSkis, sled, stepSled, toggleSled } from './vehicles';
 import { liftDrop } from './lifts';
@@ -496,6 +497,11 @@ export function collideObstacles() {
     if (sp > 7 && P.state !== 'crash') { P.vel.multiplyScalar(0.1); crash('Choc contre un chalet'); return true; }
     P.pos.x = a.x; P.pos.z = a.z; P.vel.set(0, 0, 0); return true;
   }
+  const v = !overCars(P.pos.x, P.pos.y, P.pos.z) && carHit(P.pos.x, P.pos.z);   // S10, lot 3 : voitures garées
+  if (v) {
+    P.lastHit = { kind: 'obstacle', x: P.pos.x, z: P.pos.z, r: CAR_M };
+    const dur = sp > 7 && P.state !== 'crash'; P.pos.x = v.x; P.pos.z = v.z; if (dur) { P.vel.multiplyScalar(0.1); crash('Choc contre une voiture'); } else P.vel.set(0, 0, 0); return true;
+  }
   return false;
 }
 
@@ -507,6 +513,7 @@ export function pushOutObstacles() {
   }
   for (const o of obstacles) { const ex = P.pos.x - o.x, ez = P.pos.z - o.z, d = Math.hypot(ex, ez); if (d < o.r) { const k = d || 1; P.pos.x = o.x + ex / k * o.r; P.pos.z = o.z + ez / k * o.r; P.vel.set(0, 0, 0); } }
   const a = ADDED.on && addedHit(P.pos.x, P.pos.z); if (a) { P.pos.x = a.x; P.pos.z = a.z; P.vel.set(0, 0, 0); }   // S10
+  const v = !overCars(P.pos.x, P.pos.y, P.pos.z) && carHit(P.pos.x, P.pos.z); if (v) { P.pos.x = v.x; P.pos.z = v.z; P.vel.set(0, 0, 0); }   // S10, lot 3
 }
 
 export function checkRails() {

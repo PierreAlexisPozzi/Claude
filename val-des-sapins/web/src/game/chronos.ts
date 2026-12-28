@@ -259,12 +259,12 @@ export function updateChronoHud() {
 }
 
 // S02 : poteaux posés par buildChronoGates (piste, banderole, indice, positions au sol), pour les tests
-export const CHRONO_GATES = [];
+export const CHRONO_GATES = [], GATE_MAT = { post: null as any };   // GATE_MAT : matière des poteaux (S10, lot 3)
 
 // gates: two posts and a banner across the piste (visual only, no collision)
 export function buildChronoGates() {
   const post = new THREE.CylinderGeometry(0.09, 0.11, 3.6, 8); post.translate(0, 1.8, 0);
-  const pm = pbr({ color: '#2a2f38', roughness: 0.5 });
+  const pm = GATE_MAT.post = pbr({ color: '#2a2f38', roughness: 0.5 });
   for (const p of chronoPistes()) for (const [i, label] of [[chronoK0(p), 'DÉPART'], [p.samples.length - 4, 'ARRIVÉE']]) {   // S02 : départ à S[k0]
     const S = p.samples, a = S[i], b = S[Math.min(S.length - 1, i + 1)], hu = label === 'DÉPART' ? CHRONO_U[p.name] : undefined, hd = hu ?? Math.atan2(b.x - a.x, b.z - a.z), lx = Math.cos(hd), lz = -Math.sin(hd);   // S02 : banderole dans l'axe imposé de la ligne
     const bw = Math.min(14, p.w - 4), g = new THREE.Group();

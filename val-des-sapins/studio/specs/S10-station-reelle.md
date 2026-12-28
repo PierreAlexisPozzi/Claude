@@ -390,3 +390,49 @@ sol, bordures). C'est une **photo d'été** : elle donne la place, le sens et le
 ### Hors périmètre
 Circulation, voitures qui roulent, navettes, engins de chantier, intérieurs de voitures.
 
+
+### Réalisation, lot 3 (28/12/2026)
+
+**Méthode**
+- **Relevé** : 152 rangées, 1 024 places, levées à la main sur la photo de l'IGN et redessinées dessus (`tools/voitures.py`, `assets/voitures.json`, 5 Ko). La photo est
+  d'été : elle donne la place et le sens des rangées. **Le remplissage, les modèles, les couleurs et la neige sont un choix du jeu.**
+- **Placement** (`web/src/game/voitures.ts`) : en tout dernier au démarrage, générateur propre au lot, graine fixe. Une place qui gêne (point 7), penche de plus de 12 % ou n'est
+  pas peinte reste vide. La voiture peut se décaler de 0,75 m au plus. 651 places permises sur 1 024 : refus surtout pour surface non peinte (184), pente (88), trajet de
+  piéton ou de skieur hors-piste (50), chaussée (45).
+- **Modèles** (`voitures-modeles.ts`) : citadine, compacte, break, SUV, minibus, construits dans le code ; 8 couleurs, trois états de neige par voisinage, barres, coffre ou skis.
+- **Dessin** : un seul maillage groupé, trois niveaux de détail. Les deux niveaux fins sont construits après le chargement, en tâche de fond et par petits
+  morceaux (15 % du temps d'image, de 2 à 20 ms), les plus proches d'abord.
+- **Collisions** : grille à part, `obstacles` inchangé. Passages de moins de 0,7 m et recoins sans issue comblés.
+- **Hors du lot, à savoir** : sur téléphone, les poteaux des portes de chrono (15 petits maillages) passent dans le maillage des voitures. Sans cela, deux vues déjà au-dessus de
+  400 appels en gagnaient un. Positions inchangées (`chronos.ts` expose seulement leur matière).
+
+| Critère | Mesuré (ordinateur / téléphone) | Tenu |
+|---|---|---|
+| 1. Sur une rangée relevée, surface peinte | 431 sur 431 / 367 sur 367 | oui |
+| 2. Nombre ; parkings de plus de 600 m² | 431 / 367 voitures, 66 % / 57 % des places permises ; n° 20 vide, n° 10 et 14 à une seule voiture | **en partie** |
+| 3. Interdits et recouvrements | 0 / 0, toutes les voitures contrôlées | oui |
+| 4. Roues à la neige | 2,6 cm pour 95 %, 9,4 cm au plus | oui |
+| 5. Collisions à 40 km/h | 40 essais (20 voitures, face et côté), 40 chocs, 0 traversée ; 0 position coincée, 0 poche ; motoneige : 16 / 15 essais, 0 traversée | oui |
+| 6. Reste du jeu | état identique avec et sans les voitures | oui |
+| 7. Appels | ordinateur +2 à +5 ; téléphone -7 à +2 ; plafonds non aggravés | oui |
+| 7. Chargement, données | 268 / 219 ms au mieux de trois (jusqu'à 364 / 404 ms avec un autre test en parallèle) ; 5 Ko | oui, au mieux |
+| 7. Temps d'image médian | cinq vues, rendu logiciel : +2,8 % en médiane, mais **+5,3 % et +8,6 % face aux deux vues du parking 1** | **en partie** |
+| 8. Captures | `review/vues/S10/lot3-*` : 9 paires, modèles à 3-4 m, plan | oui, voir la file |
+
+**Tests**, version finale, tous verts : voitures 6 (nouveau), routes 5, station-reelle 9, boot 2, save 6, hud 4, mobile 1, robot 1, camera-sortie 3, terraces 2, zone-lente 6, lampadaires 2,
+vegetation 1, perf 1, patrol 1. L'essai de motoneige a été ajouté après, et rejoué seul (2 verts). Aucun test ni référence existants modifiés. Suite complète non lancée. Typecheck et build sans erreur.
+
+**Limites**
+- **Parking n° 20** : ses 5 places relevées sont refusées (4 pour la pente, 1 pour un bâtiment). Le nouveau test l'inscrit comme exception. Les n° 11 et 16 sont sous 600 m² visibles, et vides.
+- **Files le long des rues** : une seule voiture sur 21 places relevées hors parking ; les autres sont en pente ou hors de la surface peinte. La capture « file » montre donc
+  le parking n° 7, pas une vraie file de rue.
+- Temps d'image mesuré en rendu logiciel, une paire de mesures avant la correction du directeur : ni vraie carte graphique, ni vrai téléphone.
+- Les personnages n'évitent pas les voitures : leurs trajets fixes en sont libres, mais un pisteur en poursuite peut en traverser une (non testé).
+- « À pied » : le jeu n'a pas de marche dehors ; testé à skis, à petite vitesse.
+
+### Contrôle, lot 3 (directeur, 28/12/2026)
+- **À-coup corrigé** : la première version construisait chaque voiture détaillée d'un bloc, soit 50 à 280 ms d'image bloquée sur un processeur bridé quatre fois (ordre de
+  grandeur d'un téléphone). La construction est maintenant découpée et commence dès l'écran d'accueil. Les 45 modèles sont identiques à l'octet près. Nouveau test : au plus trois
+  images bloquées plus de 10 ms.
+- **Tranché** : le parking n° 20 reste vide et les files de rue presque vides. Les remplir demanderait d'aplanir le relief ou de garer des voitures sur plus de 12 % de pente.
+- **Accepté** : +5 à +9 % de temps d'image face au parking n° 1, à confirmer sur un vrai téléphone.

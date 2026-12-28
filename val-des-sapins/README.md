@@ -37,6 +37,9 @@ npm test           # construit puis lance tous les tests Playwright (rendu logic
 - `src/game/routes.ts` + `route-uniforms.ts` (S10, lot 2) : routes revêtues et parkings (`public/assets/routes.json`, copie de
   `../assets/routes.json`, préparé hors ligne par `tools/routes.py`), peints par le nuanceur du relief d'après une carte de
   distances, et bourrelets de neige. Aspect seulement : `s.roadAt(x, z)` dit ce qui est peint.
+- `src/game/voitures.ts` + `voitures-modeles.ts` (S10, lot 3) : voitures garées sur les rangées levées sur la photo
+  (`public/assets/voitures.json`, copie de `../assets/voitures.json`, préparé hors ligne par `tools/voitures.py`) ;
+  silhouettes construites dans le code, un seul appel de dessin par passe, grille de collision à part (`s.carHit`).
 - `src/assets/` + `public/assets/` : assets en fichiers, produits par `npm run assets` (`tools/build-assets.mjs`)
   à partir des sorties brutes de `../assets/` :
   - modèles `.glb` compressés **meshopt** (EXT_meshopt_compression, sans perte) ;

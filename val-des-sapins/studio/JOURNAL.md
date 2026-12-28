@@ -20,6 +20,16 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S10-station-reelle, lot 3 · 2026-12-28
+- **Backlog** : B52 (demande du propriétaire)
+- **Fait** : 431 voitures garées sur ordinateur, 367 sur téléphone, sur 152 rangées levées sur la photo de l'IGN. Cinq silhouettes sans marque, huit couleurs, trois états
+  de neige, solides à ski et en motoneige. Remplissage, modèles et neige sont un choix du jeu (photo d'été).
+- **Contrôle** : relecture par le directeur, plan sur photo, planche des modèles, 9 paires de captures. Tests rejoués verts : 8 pour les voitures et 40 autres ; page
+  d'artefact jouée. Suite complète et vrai téléphone : non faits.
+- **Corrigé au contrôle** : la construction des voitures détaillées bloquait l'image à l'approche d'un parking ; elle est découpée et faite en tâche de fond.
+- **Limites** : parking n° 20 vide, files de rue presque vides (pente) ; +5 à +9 % de temps d'image face au parking n° 1 (rendu logiciel).
+- **Artefact** : mis à jour (version 77).
+
 ### S10-station-reelle, lot 2 · 2026-12-28
 - **Backlog** : B50 (routes et parkings, accord du propriétaire)
 - **Fait** : 119 routes et 52 parkings (IGN, OpenStreetMap, photo) peints dans la matière de la neige, bourrelets de 0,2 à 0,34 m, routes en gris sur les

@@ -21,6 +21,7 @@ import { LIFTS } from './pistes';
 import { P } from './player';
 import { camera } from './render';
 import { addedBlocks } from './station-ajouts';
+import { CARS } from './voitures';
 import { H, obstacles } from './terrain';
 
 export const SILL = { on: false, fresh: false, door: null as any, a: 0, d: 0, h: 0, s: 0, k: 1, wait: 0, turn: 0, out: true, x: 0, z: 0 };
@@ -74,6 +75,7 @@ function around(x, z) {
   for (const l of LAMPS.list) add(l, 0.25);
   for (const p of PEOPLE) if (!p.hidden) add(p, 0.45, 1.9);
   for (const g of FURN) if (g.userData.radius <= 6) add(g.userData.c, 1.45, g.userData.top);   // pas les filets
+  for (const c of CARS.list) add(c, 2.1, 1.7);   // S10, lot 3 : voitures garées
 }
 function clearThings(cx, cy, cz) {
   const dx = P.pos.x - cx, dz = P.pos.z - cz, l2 = dx * dx + dz * dz;
