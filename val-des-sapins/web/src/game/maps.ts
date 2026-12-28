@@ -16,6 +16,7 @@ import { HALF, WORLD, __set_minimapImg, gridH, minimapImg, obstacles, trees } fr
 import { PLAGNE } from './world-data';
 import { PATROL, SLOW, slowHatch } from './patrol';
 import { INSIDE } from './interiors';
+import { drawRoads } from './routes';
 
 export let mini, mctx, mapOpen;
 
@@ -40,6 +41,7 @@ export function buildMapImage() {
   g.putImageData(img, 0, 0);
   const tp = (x, z) => [(x + HALF) / WORLD * S, (z + HALF) / WORLD * S];
   g.lineCap = 'round'; g.lineJoin = 'round';
+  drawRoads(g, tp, S);   // S10, lot 2 : routes en gris, sous les pistes
   if (PLAGNE && PLAGNE.areas) for (const a of PLAGNE.areas) {   // groomed areas, under the run lines
     g.beginPath(); a.poly.forEach(([x, z], i) => { const [px, py] = tp(x, z); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath();
     g.fillStyle = (LEVELS[a.lvl] || LEVELS.bleue).c + '55'; g.fill();

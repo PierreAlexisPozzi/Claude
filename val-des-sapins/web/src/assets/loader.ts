@@ -31,7 +31,7 @@ export interface PreloadProgress { loaded: number; total: number; bytes: number 
 
 export async function preloadAssets(onProgress?: (p: PreloadProgress) => void): Promise<void> {
   const names = (manifest as string[]).filter((n) => !n.startsWith('world/'));
-  const p: PreloadProgress = { loaded: 0, total: names.length + 3, bytes: 0 };
+  const p: PreloadProgress = { loaded: 0, total: names.length + 4, bytes: 0 };
   const done = () => { p.loaded++; onProgress?.(p); };
   const world = loadWorld('assets/', (n) => fetchBinary(n).then((b) => { p.bytes += b.byteLength; return b; }))
     .then((w) => { if (w) { ASSETS['plagne.json'] = w.plagne; ASSETS.__grids = w.grids; } })
@@ -43,7 +43,10 @@ export async function preloadAssets(onProgress?: (p: PreloadProgress) => void): 
   // S10, lot 1 bis : bâtiments d'origine calés sur le relevé laser ; absent, ils restent à leur ancienne place
   const calib = fetchBinary('batiments_cales.json').then((b) => { p.bytes += b.byteLength; ASSETS['batiments_cales.json'] = JSON.parse(new TextDecoder().decode(b)); })
     .catch((e) => console.warn('Calage des bâtiments indisponible', e)).finally(done);
-  await Promise.all([world, added, calib, ...names.map(async (name) => {
+  // S10, lot 2 : routes et parkings ; absent, la station reste sans route
+  const roads = fetchBinary('routes.json').then((b) => { p.bytes += b.byteLength; ASSETS['routes.json'] = JSON.parse(new TextDecoder().decode(b)); })
+    .catch((e) => console.warn('Routes indisponibles', e)).finally(done);
+  await Promise.all([world, added, calib, roads, ...names.map(async (name) => {
     try { const buf = await fetchBinary(name); p.bytes += buf.byteLength; ASSETS[name] = buf; }
     catch (e) { console.warn('Asset indisponible : ' + name, e); }
     finally { done(); }

@@ -239,6 +239,16 @@ export function addedBlocks(cx, cz, m, px = null, pz = null) {
   return false;
 }
 
+const drop = (g, hit) => { for (const l of g.values()) for (let k = l.length - 1; k >= 0; k--) if (hit(l[k])) l.splice(k, 1); };
+/** arbres et rochers masqués après coup (dessin, ombre, collision) : les numéros des autres ne changent pas */
+export function hideDecor(T, K) {
+  for (const i of T) { setFar(i, false); const q = trees.proxy && trees.proxy[i]; if (q) { q[0].setMatrixAt(q[1], ZERO_M); q[0].instanceMatrix.needsUpdate = true; } }
+  drop(trees.grid, (i) => T.has(i)); if (NEAR.grid) drop(NEAR.grid, (i) => T.has(i));
+  for (const m of trees.farMeshes) if (m.userData.dirty) { m.instanceMatrix.needsUpdate = true; m.userData.dirty = false; }
+  for (const i of K) rocks.mesh.setMatrixAt(i, ZERO_M); if (K.size) rocks.mesh.instanceMatrix.needsUpdate = true;
+  drop(rocks.grid, (i) => K.has(i));
+}
+
 /** quand tout le reste est en place : collisions, et décor pris dans les volumes masqué */
 export function openAdded() {
   ADDED.grid.clear();
@@ -248,16 +258,10 @@ export function openAdded() {
   }
   ADDED.on = ADDED.list.length > 0; if (!ADDED.on) return;
   const n = ADDED.gone; n.trees = n.rocks = n.lamps = n.furniture = 0;
-  // arbres (2 m autour) et rochers : les numéros des autres ne changent pas
-  const drop = (g, hit) => { for (const l of g.values()) for (let k = l.length - 1; k >= 0; k--) if (hit(l[k])) l.splice(k, 1); };
-  const T = new Set(), K = new Set();
+  const T = new Set(), K = new Set();   // arbres (2 m autour) et rochers
   for (let i = 0; i < trees.x.length; i++) if (addedHit(trees.x[i], trees.z[i], 2)) T.add(i);
   for (let i = 0; i < rocks.x.length; i++) if (addedHit(rocks.x[i], rocks.z[i], 1)) K.add(i);
-  for (const i of T) { setFar(i, false); const q = trees.proxy && trees.proxy[i]; if (q) { q[0].setMatrixAt(q[1], ZERO_M); q[0].instanceMatrix.needsUpdate = true; } }
-  drop(trees.grid, (i) => T.has(i)); if (NEAR.grid) drop(NEAR.grid, (i) => T.has(i));
-  for (const m of trees.farMeshes) if (m.userData.dirty) { m.instanceMatrix.needsUpdate = true; m.userData.dirty = false; }
-  for (const i of K) rocks.mesh.setMatrixAt(i, ZERO_M); if (K.size) rocks.mesh.instanceMatrix.needsUpdate = true;
-  drop(rocks.grid, (i) => K.has(i));
+  hideDecor(T, K);
   // lampadaires : la liste est gardée (missions, tests) ; mât, tête, halo et lumière masqués, l'éclat reste sur la neige au pied du mur
   const L = new Set(); LAMPS.list.forEach((l, i) => { if (addedHit(l.x, l.z, 0.35)) L.add(i); });
   if (LAMPS.poles) for (const i of L) { LAMPS.poles.setMatrixAt(i, ZERO_M); LAMPS.heads.setMatrixAt(i, ZERO_M); LAMPS.glow.geometry.attributes.position.setY(i, -9999); }

@@ -283,3 +283,110 @@ gares 1, hud 4. Façade du Paquebot regardée de près : la neige rejoint propre
 
 ### Hors périmètre
 Voitures, navettes, panneaux, ponts et tunnels construits, glisse différente sur la route. À noter au backlog si utile.
+
+## Réalisation, lot 2
+
+**État : livré, en ligne le 28/12/2026.** Routes revêtues et parkings peints dans la matière du relief, bourrelets de neige, routes en gris sur les cartes. Aspect seulement.
+
+**Méthode**
+- Hors ligne, `tools/routes.py` réunit la BD TOPO de l'IGN, OpenStreetMap et quelques parkings levés à la main sur la photo aérienne. Résultat :
+  119 routes et 52 parkings dans `assets/routes.json` (20 Ko). Liste : `review/parkings_S10.md`. Plan : `review/vues/S10/lot2-plan-apres.jpg`.
+- En jeu, `routes.ts` en tire une carte de distances au bord (1400 × 1400, pas de 2 m) que le nuanceur du relief lit (`materials.ts`). Le bord reste net
+  de près, et la carte moyennée évite l'escalier et le scintillement de loin. Aucun appel de dessin pour la peinture ; 11 textures au plus sur les 16 permises.
+- Bourrelets : 0,2 à 0,34 m, un seul maillage dont seuls les carreaux proches sont dessinés (un appel). Aucun tirage du générateur partagé.
+
+**Critères** (`tests/routes.spec.ts`, ordinateur / téléphone)
+
+| Critère | Demandé | Mesuré |
+|---|---|---|
+| 1. Points d'axe avec une chaussée à 1,5 m près | 95 % sur 300 points | 95,7 % sur 723 / 722 points |
+| 2. Surface des parkings de plus de 300 m² dessinée | 90 % | 92,3 / 92,3 % (39 parkings) |
+| 2. Parking ou route dans un bâtiment | 0 | 0 |
+| 3. Peinture à moins de 3 m d'une zone damée, 6 m d'un quai | 0 | 0 sur 131 700 m² (toute la carte, au pas de 1 m) |
+| 4. Arbres et rochers sur chaussée ou parking | 0 | 0 ; retirés : 190 arbres et 7 rochers / 83 et 5 |
+| 4. Forêt ailleurs | identique | identique |
+| 5. Relief, pistes, remontées, chronos, portes, commerces, terrasses, obstacles, personnages | inchangés | identiques avec et sans le fichier des routes |
+| 6. Appels de dessin ajoutés (12 vues) | +8 / +3 | +1 / +1 au plus |
+| 6. Chargement jusqu'au bouton (médiane de 14 paires) | +0,5 s | +0,21 / +0,35 s |
+| 6. Données | 150 Ko | 20 Ko |
+| 6. Temps d'image (6 vues, Moyenne) | médian +5 % | -0,7 / +1,3 % ; vue la plus touchée +3,8 / +3,3 % |
+
+Temps mesurés en rendu logiciel, contre la version d'avant, hors de la suite de tests, et avant le masquage du mobilier (ajouté ensuite, 12 objets).
+Le chargement varie d'une à deux secondes d'un essai à l'autre : écart moyen +0,23 ± 0,15 s et +0,41 ± 0,14 s.
+
+**Exceptions du critère 1** (points écartés) : 61 sous une piste ou à moins de 3 m, 5 sur un pont, 4 dans un tunnel, 1 / 2 sous un bâtiment. Les 31 points
+manqués sont tous à moins de 10 m d'une piste, dans le fondu.
+
+**Parkings peu ou pas visibles**, parce qu'une piste du jeu passe dessus : n° 35 (0 %), 33 (21 %), 11 (24 %), 39 (37 %), 36 (41 %), 24 (48 %), 16 (61 %), 37 (80 %).
+
+**Mobilier** : lampadaires de la chaussée déplacés au bord (54 / 38) ou masqués (1 / 1) ; 12 / 6 meubles de rue masqués, comme
+ceux pris dans un mur au lot 1. La liste des lampadaires, donc la lumière au sol, ne change pas. Piquets, canons, personnages et obstacles : aucun sur une chaussée.
+Un meuble reste sur un parking, en (-441, -322).
+
+**Pour le lot 3 (voitures)** : `routes.json` garde pour chaque parking `[numéro, contour, trou…]`, net des bâtiments, en décimètres et en écarts successifs. En jeu :
+`ROADS.lots` donne ces contours en mètres et `roadAt(x, z)` dit ce qui est visible (`lot` > 0 et `lotFade` = 1), pistes déduites. L'orientation des rangées
+n'est pas relevée. Des trajets de piétons traversent un parking d'Aime 2000 vers (-915, -850).
+
+**Références modifiées** : aucune. Nouvelle : `web/tests/baselines/routes-ign.json` (23 Ko, tests seulement).
+
+**Tests**. Les 15 fichiers demandés ont été joués ensemble, 48 tests verts : routes 5, station-reelle 9, boot 2, save 6, robot 1, vegetation 1, lampadaires 2, nuit 1,
+zone-lente 6, terraces 2, chalets-telephone 4, perf 1, camera-sortie 3, hud 4, mobile 1. Après le dernier changement du jeu (mobilier masqué), rejoués : routes,
+station-reelle, boot, save, robot, camera-sortie, terraces, lampadaires, perf, soit 30 verts et un rouge. Le rouge : préparation des routes en 519 ms pour 500 permis, avec
+trois navigateurs en parallèle. Le test garde maintenant le meilleur de trois chargements, limite inchangée ; rejoué seul, il est vert (262 et 235 ms). Non rejoués
+après ce changement : vegetation, nuit, zone-lente, chalets-telephone, hud, mobile. Suite complète non lancée. Typecheck et build sans erreur.
+
+**Limites**
+- Le relief n'est pas aplani : une route à flanc de pente penche avec la neige, et un parking en pente aussi.
+- Les routes s'interrompent aux pistes, aux ponts et dans les tunnels ; on ne voit ni pont ni entrée de tunnel.
+- Une seule route par point : aux carrefours, les restes de neige du centre suivent la route la plus proche.
+- Les captures avant et après sont prises jeu en marche : skieurs et cabines n'y sont pas à la même place.
+
+### Contrôle (directeur), 28/12/2026
+Diff relu, plan sur photo et 10 paires de captures regardés un à un. Rejoués sur la version finale, y compris les fichiers que la réalisation n'avait pas rejoués :
+routes 5, station-reelle 9, boot 2, save 6, hud 4, mobile 1, zone-lente 6, chalets-telephone 4, nuit 1, vegetation 1, robot 1, soit 40 tests verts. Préparation des routes : 252 ms
+(ordinateur) et 233 ms (téléphone) au mieux. Page de l'artefact jouée en 844 × 390 : chalet, épicerie, poste, quatre vues de routes, aucune erreur. Non faits : suite
+complète, vrai téléphone.
+**Tranché** : les parkings couverts en partie par une piste restent ainsi. La règle « pistes prioritaires » passe avant la photo ; déplacer une piste changerait les
+chronos. **Accepté** : lumière des lampadaires déplacés restée à l'ancienne place (déjà suivi dans B51).
+
+## Lot 3 : voitures garées (B52, demande du propriétaire, 28/12/2026)
+
+**Problème joueur** : les parkings du lot 2 sont vides. Une station en saison est pleine de voitures enneigées.
+
+**Vérification des données faite avant de construire** : photo aérienne IGN à 20 cm, 26 plus grands parkings regardés un à un. Les rangées se lisent (voitures, traits au
+sol, bordures). C'est une **photo d'été** : elle donne la place, le sens et le type des rangées, pas le remplissage d'hiver, qui est donc un choix du jeu.
+- n° 1 (Aime 2000) : rangées en épi double, perpendiculaires à la longueur, de part et d'autre d'une allée centrale ; terrain de tennis et bout sud (engins) sans voiture.
+- n° 2 (Plagne Soleil) : trois terrasses, rangées en biais face aux talus, une file le long du bord nord.
+- n° 3, 8, 15, 18, 23, 25 : rangées serrées, une ou deux files ; n° 4 et 5 : terrasses marquées ; n° 7 : rangées plus une file le long du mur.
+- n° 6, 9, 19 : vides sur la photo, sans marquage : une seule file au bord, ou rien.
+- Files le long des routes : Aime 2000 ouest, bord sud du n° 1, croissant nord, Plagne Soleil.
+
+### Attendu
+1. **Rangées relevées sur la photo** : segments levés à la main (début, fin, sens des voitures, pas de 2,4 à 2,7 m ; créneau 5,5 à 6 m), dans un fichier versionné produit
+   par un outil. Allées et entrées libres. Jamais un remplissage au hasard d'un contour.
+2. **Remplissage** : 55 à 80 % des places visibles, trous répartis, tirés d'un générateur propre au lot (graine fixe), jamais du générateur partagé.
+3. **Modèles** : 4 silhouettes au moins (citadine, break, SUV, fourgon ou minibus), sans marque, logo, calandre reconnaissable ni plaque lisible. 6 à 8 couleurs
+   courantes, surtout blanc, gris, noir. Aucune ressource téléchargée, aucune dépendance.
+4. **Neige** : trois états au moins (dégagée avec restes, 5 à 10 cm sur toit et capot, ensevelie), cohérents par voisinage ; barres et coffre de toit ou porte-skis sur
+   quelques-unes. Vitres sombres, feux éteints la nuit.
+5. **Posées** : quatre roues sur la neige, inclinées avec la pente, ni enfoncées ni flottantes ; place non occupée si la pente dépasse 12 %. Ombre de contact, y compris sur
+   téléphone.
+6. **Solides** : on ne traverse ni à ski, ni à pied, ni en motoneige ; un choc se comporte comme sur un obstacle existant ; le joueur ne reste jamais coincé entre deux voitures
+   (couloir de 0,7 m ou volume fermé). Pisteurs, piétons et skieurs ne changent pas de chemin : c'est la voiture qui cède la place.
+7. **Interdits** : piste + 5 m, téléski, embarquement et arrivée à 10 m, porte et commerce à 4 m, trajet de piéton à 2 m, terrasse, départ, sortie de bâtiment, point de
+   réapparition, bâtiment à 0,8 m, chaussée au-delà de 0,3 m (sauf file relevée le long d'une route), place non peinte (`lotFade` < 1).
+8. **Coûts** : maillages instanciés regroupés ; détail de près, silhouette simple au loin ; moins de places et portée réduite sur téléphone.
+
+### Critères
+1. 95 % des voitures à moins de 1 m et 10° d'une rangée relevée ; toutes sur une surface peinte ; plan de contrôle sur la photo.
+2. 250 voitures au moins sur ordinateur, 120 sur téléphone ; chaque parking visible de plus de 600 m² qui a des voitures sur la photo en a dans le jeu.
+3. Zéro violation du point 7, mesurée sur toutes les voitures ; zéro recouvrement entre deux voitures (contours orientés).
+4. Roues : écart à la neige de 5 cm au plus pour 95 % d'entre elles, 12 cm au plus partout.
+5. Collision : lancé à 40 km/h sur 20 voitures, de face et de côté, on ne traverse jamais ; à pied, on fait le tour ; aucune position coincée.
+6. Référence inchangée sans les voitures : forêt, pistes, chronos, portes, commerces, personnages, trajets, sauvegarde. Les tests S10 des lots 1 et 2 restent verts.
+7. Au plus +10 appels par vue sur ordinateur et +4 sur téléphone ; plafonds 1700 et 400 non aggravés ; chargement +0,3 s ; données 40 Ko au plus ; temps d'image médian +5 % au plus.
+8. Captures avant et après regardées une à une : parkings 1, 2, 3, 15, 18, une file le long d'une route, une voiture de chaque modèle à 3 m, vue d'ensemble, nuit, téléphone 844 × 390.
+
+### Hors périmètre
+Circulation, voitures qui roulent, navettes, engins de chantier, intérieurs de voitures.
+

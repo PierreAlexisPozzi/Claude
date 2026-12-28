@@ -20,6 +20,15 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S10-station-reelle, lot 2 · 2026-12-28
+- **Backlog** : B50 (routes et parkings, accord du propriétaire)
+- **Fait** : 119 routes et 52 parkings (IGN, OpenStreetMap, photo) peints dans la matière de la neige, bourrelets de 0,2 à 0,34 m, routes en gris sur les
+  cartes. Chaussée sur 95,7 % des points d'axe, 92,3 % de la surface des grands parkings. Rien à moins de 3 m d'une piste. Glisse, relief et sauvegarde inchangés.
+- **Contrôle** : relecture par le directeur, plan sur photo, 10 paires de captures, 40 tests rejoués verts, page d'artefact jouée. Suite complète et vrai
+  téléphone : non faits.
+- **Limites** : ni pont ni tunnel ; route penchée à flanc de pente ; n° 35 invisible et 5 parkings visibles à moins de la moitié, couverts par une piste.
+- **Artefact** : mis à jour (version 76).
+
 ### S10-station-reelle, lot 1 bis · 2026-12-28
 - **Backlog** : B50 (signalement du propriétaire : le Funiplagne touchait un immeuble qui n'existe pas)
 - **Fait** : bâtiments d'origine recalés sur le relevé laser de l'IGN (32 déplacés de plus de 5 m, 3 retirés), ajouts régénérés

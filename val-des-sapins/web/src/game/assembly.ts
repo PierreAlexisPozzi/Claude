@@ -14,6 +14,7 @@ import { POOLS, setShellHidden } from './batch';
 import { updateLabels } from './furniture';
 import { H, HALF, gridH, minimapImg, mulberry32, obstacles, trees } from './terrain';
 import { updateNearAdded } from './station-ajouts';
+import { updateNearRoads } from './routes';
 import { BLEND } from './world-data';
 
 export const ABORDS = { n: 0 };
@@ -420,7 +421,7 @@ export function updateNearBuildings(cam, budgetMs) {
 
 export function updateNear(cam, dt) {
   NEAR.acc = (NEAR.acc || 0) + dt; if (NEAR.acc < 0.15) return; NEAR.acc = 0;
-  updateNearTrees(cam, 3); updateNearRocks(cam); updateNearTowers(cam); updateNearBuildings(cam, 6); updateNearAdded(cam); updateFurniture(cam); updateLabels(cam);
+  updateNearTrees(cam, 3); updateNearRocks(cam); updateNearTowers(cam); updateNearBuildings(cam, 6); updateNearAdded(cam); updateNearRoads(cam); updateFurniture(cam); updateLabels(cam);
 }
 
 /** T5 : typologie Plagne Centre (barres et tours en béton brun rouille) : palettes pc_rust et pc_tower. */
