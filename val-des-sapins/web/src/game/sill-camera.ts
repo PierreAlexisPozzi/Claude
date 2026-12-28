@@ -14,7 +14,7 @@ import { BUILDINGS, FURN } from './assembly';
 import { DECKS, FLOOR, SOCLES } from './buildings';
 import { cabinOf } from './doors';
 import { inAnyStation } from './exits';
-import { stationStyle } from './fauna';
+import { FUNI, stationStyle } from './fauna';
 import { LAMPS } from './lamps';
 import { PEOPLE } from './people';
 import { LIFTS } from './pistes';
@@ -49,7 +49,12 @@ export function sillBoxes() {
     if (st === 'omega' || st === 'tsd') at(0, back * -6, 2 * L.off + 2.6, 21, 0, 1e9);   // capot et sa charpente
     else if (st === 'tsf') at(0, back * 1.2, 2 * L.off + 1.4, 8.6, 0, 1e9);
     else if (st === 'tbar') at(0, back * 2.2, 3.4, 5, 0.9, g + 2.2);
-    else if (st === 'funiplagne' && !top) { at(0, back * 21, 2 * L.off + 10, 25, 0.6, g + 2.6); at(0, back * -7, 2 * L.off + 14, 30, 5.5, g + 3.6); for (const z of [8, -7, -22]) at(0, back * z, 2 * L.off + 16, 2.4, 0, 1e9); }   // aile basse, halle et auvent, piliers
+    else if (st === 'funiplagne' && !top) {   // S10 : halle, préau devant la porte, corps fermé de l'aile, piliers
+      const F = FUNI, xc = (F.x0 + F.x1) / 2, w = F.x1 - F.x0; at(xc, (F.z0 + F.z1) / 2, w, F.z1 - F.z0, 11.5, g + 3.6);
+      for (const [za, zb, , kind] of F.wing) if (kind) at((F.wx0 + F.x0) / 2, (za + zb) / 2, F.x0 - F.wx0, zb - za, 0.4, 1e9);
+      for (const z of [F.porch, (F.porch + F.z1) / 2, F.z1]) at(xc, z, w + 2, 2.6, 0, 1e9);
+      for (const z of [-1.6, 12.4]) at(F.wx0 + 0.2, z, 1, 1, 0, 1e9);
+    }
   }
   return BOXES;
 }

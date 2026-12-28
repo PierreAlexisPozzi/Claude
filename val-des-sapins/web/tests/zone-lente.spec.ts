@@ -110,15 +110,15 @@ test('zone lente : la règle (points du rapport, bordure, pistes sans front de n
   expect(top.ok).toBe(true);
   expect(top.hits).toBe(0);
 
-  // 3a. front de Plagne Centre : (−398, −146), échantillon 264 de Mont Saint-Sauveur, 41 km/h pendant 10 s : ≥ 2 infractions
+  // 3a. front de Plagne Centre : (−382, −142), échantillon 268 de Mont Saint-Sauveur (264 avant S10, lot 1 bis : le bâtiment voisin, recalé au laser, est plus court), 41 km/h pendant 10 s : ≥ 2 infractions
   const pc = await page.evaluate(() => {
     const s = (window as any).__ski, z = (window as any).__zl; z.resetVig(); s.PATROL.frozen = false;
-    const p = z.piste('Mont Saint-Sauveur'), a = p.samples[264];
-    const r = z.ride(p, { from: 264, cap: 41, v0: 41, force: () => 41, limit: 10 });
+    const p = z.piste('Mont Saint-Sauveur'), a = p.samples[268];
+    const r = z.ride(p, { from: 268, cap: 41, v0: 41, force: () => 41, limit: 10 });
     return { start: [Math.round(a.x), Math.round(a.z)], inAtStart: s.inSlowZone(a.x, a.z), hits: r.hits, t: r.t, inside: r.outs.length === 0 };
   });
   console.log('Plagne Centre, 41 km/h', JSON.stringify(pc));
-  expect(pc.start).toEqual([-398, -146]);
+  expect(pc.start).toEqual([-382, -142]);
   expect(pc.inAtStart).toBe(true);
   expect(pc.inside).toBe(true);   // les 10 s se passent en zone
   expect(pc.hits.length).toBeGreaterThanOrEqual(2);

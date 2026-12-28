@@ -159,3 +159,77 @@ des terrasses comme des bâtiments. La référence devient le relevé laser de l
 5. Les 15 lieux de commerces, les chalets, un studio, un deux-pièces, un local à skis et un poste de contrôle restent
    visitables ; missions, défis, personnes nommées et robot fonctionnent ; une sauvegarde d'avant se recharge.
 6. Pistes, remontées, chronos et relief inchangés. Coûts du lot 1 toujours tenus.
+
+## Réalisation, lot 1 bis
+
+**État : livré.** Contrôlé par le directeur (voir « Contrôle » en fin de section).
+
+**Méthode**. Hors ligne, `tools/lidar_hd.py` lit le relevé LiDAR HD (hauteur et terrain, pas de 1 m) et `tools/batiments_laser.py` cale chaque
+bâtiment d'origine (place, orientation, taille, altitude du toit) sur sa partie haute. Le jeu lit `assets/batiments_cales.json` (39 Ko).
+Le relief et les zones sans arbres de la station d'origine y sont gardés tels quels. `tools/bdtopo_ajouts.py` régénère ensuite les ajouts à partir des
+parties hautes (631 corps distincts, 456 sur ordinateur, 495 sur téléphone). Aucun nouveau tirage du générateur partagé.
+
+**Critères** (ordinateur / téléphone, mesurés dans la page par `station-reelle.spec.ts`)
+
+| Critère | Avant | Après |
+|---|---|---|
+| 1. Ajouts dans le vide (≤ 5 %) | environ 12 % | 0,3 / 0,3 % |
+| 1. Volumes d'origine dans le vide (≤ 10 %) | 19,4 % | 2,0 / 2,0 % |
+| 1. Volumes à plus de 35 % dans le vide | 36 à plus de 25 % | 0 |
+| 2. Emprise haute couverte (≥ 80 %) | non mesuré ainsi | 80,9 / 81,2 % |
+| 3. Toits à 3 m près, origine (≥ 90 %) | non mesuré | 95,5 / 96,5 % |
+| 3. Toits à 3 m près, ajouts (≥ 90 %) | non mesuré | 99,8 / 99,8 % |
+| 4. Écart de plan de la gare (≤ 3 m) | aile arrière en trop | 1,7 m |
+| 4. Passage libre près de la gare (≥ 8 m) | presque nul | 25,2 m |
+| 5. Genres de commerces avec une porte | 15 / 14 | 15 / 14 |
+| 6. Relief, pistes, remontées, chronos | | identiques (relief comparé sur toute la grille) |
+
+Coûts (51 vues par appareil) : au plus 662 appels sur ordinateur et +21 ; au plus 469 sur téléphone, sur une vue qui en avait déjà 465, et +10. Données :
+91 Ko. Chargement (médiane de 4, contre la version d'avant) : 14,8 s contre 14,9 s ; téléphone 13,1 s contre 12,8 s.
+
+**Funiplagne** : halle à sa place, sans aile arrière, aile basse à l'ouest. Le n° 15 passe de 59 × 17 m à 14 × 11 m, en (-16, -217) : seule
+la partie haute du bâtiment en étoile est montée ; la terrasse est dégagée.
+
+**Retirés** : n° 90 (74, -904), n° 131 (735, -289), n° 150 (-144, -269). **Déplacés de plus de 5 m** : 32, liste complète dans
+`review/batiments_cales_S10.md`. Deux contours plus récents que le laser sont gardés d'après la photo : (-453, -329) et (-237, -1274).
+
+**Ce que ça change pour le joueur**
+- Portes : 348 → 324 sur ordinateur, 285 → 264 sur téléphone. Sept commerces perdent leur porte (3 bars n° 13, 1 bar n° 14, 2 locations de skis, 1 boulangerie),
+  cinq en gagnent une. Les 100 commerces communs gardent exactement leur pièce ; 127 logements, halls et locaux aussi.
+- Terrasses : 8 → 6 sur ordinateur, 6 → 5 sur téléphone, faute de neige plate devant les nouvelles façades ; 24 personnages de moins sur ordinateur.
+- Zones lentes : la règle ne change pas, mais elle suit les murs. Points de piste en zone : 447 → 404. « Bridge » (11) et « Écartée » (6) n'en ont plus.
+- Lignes hors-piste : elles contournent les bâtiments, donc leur tracé change un peu.
+- Forêt : quelques arbres retirés à moins de 11 m d'un bâtiment déplacé, aucun ajouté.
+- Personnes nommées et cibles de missions accessibles ; une sauvegarde faite sur la version d'avant se recharge à l'identique.
+
+**Tranché : `aime.spec.ts`, relief gardé**. Le test voulait la neige à 0,35 m près du plancher des commerces du Paquebot. La vraie barre fait 20 m de
+profondeur, l'ancien bloc 40 : la façade est donc sur la neige en pente que l'ancien bloc cachait. Le relevé laser du terrain montre que cette pente
+est réelle (0,7 à 6 m de dénivelé par module au pied de la façade) : l'aplanir éloignerait le jeu de la réalité. Nouvelle règle du test pour le
+Paquebot : plancher centré sur la neige à 0,35 m près, écart local de 1,2 m au plus (mesuré : 1,11 m), et 0,35 m partout devant la terrasse. Les règles
+des autres immeubles d'Aime 2000 ne changent pas.
+
+**Références modifiées**
+- `station-avant.json` : `existant-*` remplacé par `fixe-*` (relevé sur la version d'avant) et `places-*` (nouvel état). `vues-*` inchangé.
+- `etat-initial.json` : `buildings` 158 → 155. `rnd-pnj.json` : `pnjN` 176 → 152 (clients des terrasses) ; tirages inchangés.
+- `chalets-telephone.json` : bâtiments, portes, obstacles ; `points` (coûts) inchangé. Dans la spec : 158/469 → 155/447 et 98 → 97.
+- `commerces.json` : `rooms` et `s06`, car les portes changent de numéro. `camera-sortie.spec.ts` : nombre de portes.
+- `zone-lente.spec.ts` : point de départ, échantillon 264 → 268. Mêmes exigences.
+- `station-reelle.spec.ts` : les critères 1 à 3 du lot 1 (mesurés sur les contours entiers) sont remplacés par ceux du lot 1 bis. Les
+  bâtiments absents sont comptés sur leur partie haute : 25 / 29. Sur les contours entiers, terrasses et gare comprises, l'outil en compte 48 / 51 (limite de 40 au lot 1).
+- Nouvelle : `station-laser.json` (342 Ko, tests seulement).
+
+**Tests**. `aime` vert avec la règle ci-dessus. Verts : station-reelle 9, boot 2, save 6, camera-sortie 3, chalets-telephone 4, telephone 1, interieurs 1, interieurs-chaleur 4,
+shops 1, commerces 7, vegetation 1, robot 1, slalom 1, persos 1, trajets 1, patrol 1, lampadaires 2, terraces 2, lefrance 1, gares 1, sorties 1, zone-lente 6, hud 4,
+perf 1, offline 1, camera-depart 5, mobile 1, nuit 1, economy 2, micro 1 ; typecheck et build sans erreur. Il n'existe pas de spec « missions ». Après le
+dernier changement (graines des pièces de logement), ont été rejoués : station-reelle (4 tests sur 9), boot, save, camera-sortie, chalets-telephone,
+interieurs, interieurs-chaleur, shops, commerces, robot, slalom, sorties, terraces, aime, perf, zone-lente. Les autres datent de juste avant.
+
+**Limites**
+- L'aile ouest de la gare est en gradins, car le relief du jeu monte derrière elle ; la halle s'arrête 1,3 m avant la vraie. Les murs de la gare n'arrêtent
+  pas le skieur (comme avant).
+- Trois immeubles n'ont plus de porte d'entrée, faute de seuil praticable. Les ajouts n'ont toujours pas de porte.
+
+**Contrôle (directeur)**. Mesure refaite avec un outil indépendant : 4,3 % de vide pour l'origine et 1,9 % pour les ajouts, sans écarter les deux
+contours plus récents que le laser (2 369 m² sur 55 652, 1 113 sur 58 401). Rejoués sur la version finale : station-reelle 9, boot 2, save 6,
+camera-sortie 3, robot 1, terraces 2, aime 1, interieurs 1, shops 1, lefrance 1, zone-lente 6, slalom 1, persos 1, patrol 1, telephone 1, mobile 1,
+gares 1, hud 4. Façade du Paquebot regardée de près : la neige rejoint proprement le pied des vitrines.

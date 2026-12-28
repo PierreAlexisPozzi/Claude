@@ -75,7 +75,7 @@ for (const file of fs.readdirSync(SRC).sort()) {
   let out;
   if (/\.(jpe?g|png)$/i.test(file)) out = await texture(file);
   else if (file.endsWith('.glb')) out = await model(file, io);
-  else if (file === 'batiments_ajoutes.json') { fs.copyFileSync(path.join(SRC, file), path.join(OUT, file)); continue; }   // S10 : hors manifeste, lu tel quel (loader.ts)
+  else if (/^batiments_(ajoutes|cales)\.json$/.test(file)) { fs.copyFileSync(path.join(SRC, file), path.join(OUT, file)); continue; }   // S10 : hors manifeste, lu tel quel (loader.ts)
   else continue;   // .json et .bin : remplacés par les tuiles ci-dessous
   manifest.push(out);
   report.push([file, out, before, fs.statSync(path.join(OUT, out)).size]);

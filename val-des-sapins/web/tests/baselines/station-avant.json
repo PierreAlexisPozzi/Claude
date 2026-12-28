@@ -1,21 +1,4 @@
 {
- "existant-ordinateur": {
-  "batiments": "158:a4de309f",
-  "portes": "348:b1eac616",
-  "commerces": "113:52aa5986",
-  "terrasses": "8:b8e4a15d",
-  "obstacles": "469:b132244",
-  "arbres": "20296:78a19b75",
-  "rochers": "3325:260c8765",
-  "lampadaires": "1762:8e63b9cd",
-  "pistes": "12224:a92bafdc",
-  "horsPiste": "78:7d33515f",
-  "remontees": "18:98061b64",
-  "chronos": "40:74166c7f",
-  "personnages": "197:939b3458",
-  "gens": "15:7f16155",
-  "trajets": "10:54da663d"
- },
  "vues-ordinateur": [
   [
    "facade-plagne-centre-barre",
@@ -273,23 +256,6 @@
    8951535
   ]
  ],
- "existant-telephone": {
-  "batiments": "115:668b49a8",
-  "portes": "285:6fdbcccc",
-  "commerces": "93:e8cac0f9",
-  "terrasses": "6:c60a5569",
-  "obstacles": "386:a32a6032",
-  "arbres": "8492:9e01eb33",
-  "rochers": "2332:6787785e",
-  "lampadaires": "1622:514d30a7",
-  "pistes": "12224:a92bafdc",
-  "horsPiste": "79:f92dd821",
-  "remontees": "18:98061b64",
-  "chronos": "40:74166c7f",
-  "personnages": "126:7049fa62",
-  "gens": "15:c1ae915e",
-  "trajets": "10:7a3d35db"
- },
  "vues-telephone": [
   [
    "facade-plagne-centre-barre",
@@ -546,5 +512,45 @@
    293,
    4145875
   ]
- ]
+ ],
+ "fixe-ordinateur": {
+  "relief": "1:9e01c39c",
+  "pistes": "12224:a92bafdc",
+  "remontees": "18:b261c665",
+  "chronos": "40:74166c7f"
+ },
+ "fixe-telephone": {
+  "relief": "1:666f8115",
+  "pistes": "12224:a92bafdc",
+  "remontees": "18:b261c665",
+  "chronos": "40:74166c7f"
+ },
+ "places-ordinateur": {
+  "horsPiste": "78:5888043f",
+  "batiments": "155:995b9247",
+  "portes": "324:8fd89b86",
+  "commerces": "112:71e581b5",
+  "terrasses": "6:b0ef65c5",
+  "obstacles": "447:3447b617",
+  "arbres": "20283:91027c70",
+  "rochers": "3324:30142777",
+  "lampadaires": "1757:43ac21ce",
+  "personnages": "171:89695d01",
+  "gens": "15:4b0d08c8",
+  "trajets": "10:1525d7e1"
+ },
+ "places-telephone": {
+  "horsPiste": "80:9fe5a559",
+  "batiments": "114:2dfdc21c",
+  "portes": "264:23be6939",
+  "commerces": "92:91345651",
+  "terrasses": "5:f772a136",
+  "obstacles": "375:9e36aac8",
+  "arbres": "8485:a411acd0",
+  "rochers": "2332:6787785e",
+  "lampadaires": "1615:fd810f36",
+  "personnages": "118:63d20b68",
+  "gens": "15:400db2b6",
+  "trajets": "10:bbcca36d"
+ }
 }

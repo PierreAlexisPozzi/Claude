@@ -1,26 +1,28 @@
 """S10, lot 1 : ce qui manque à la station, d'après les contours réels de la BD TOPO® de l'IGN.
 
-Préparation hors ligne : le jeu ne fait que lire le fichier produit. Les bâtiments déjà construits par le jeu ne changent
-pas ; ce script calcule, pour l'ordinateur et pour le téléphone (90 bâtiments au lieu de 150), le reste des contours réels :
-bâtiments absents, et ailes manquantes des bâtiments présents.
-  1. contour IGN (≥ 40 m², en service, hors constructions légères) moins les volumes du jeu ;
+Préparation hors ligne : le jeu ne fait que lire le fichier produit. Les bâtiments déjà construits par le jeu (calés par
+tools/batiments_laser.py) ne changent pas ; ce script calcule, pour l'ordinateur et pour le téléphone (90 bâtiments au lieu de
+150), le reste des contours réels : bâtiments absents, et ailes manquantes des bâtiments présents.
+  1. contour IGN (≥ 40 m², en service, hors constructions légères), réduit à sa partie vraiment haute (lot 1 bis : LiDAR HD,
+     2,5 m et plus au-dessus du sol ; ni terrasse, ni cour, ni dalle), coupé là où le toit change de niveau, moins les volumes
+     du jeu ;
   2. moins les endroits à laisser libres (relevés dans le jeu par web/tools/station-contraintes.mjs) : pistes, remontées,
      embarquements et arrivées, portes et vitrines, terrasses, personnages et trajets, canons, lignes hors-piste. La découpe
      se fait par rectangles parallèles au bâtiment, pour garder des murs droits ;
   3. languettes de moins de 3,2 m et restes de moins de 14 m² écartés ; contour simplifié à 0,35 m ;
   4. toits à pans (villages, chalets) : le contour en L ou en courbe est découpé en corps presque rectangulaires, chacun avec
      son faîtage ; une aile est prolongée sous le toit du corps voisin, ce qui dessine les noues ;
-  5. hauteur : égout du toit = sol le plus bas du contour dans le jeu + « hauteur » de l'IGN (toit − sol le plus bas) ; une
-     aile est alignée sur le bâtiment du jeu qu'elle touche quand l'écart est de 2,5 m au plus ;
+  5. hauteur : altitude du toit relevée au laser dans chaque corps (niveau courant d'un toit plat ; faîte d'un toit à pans, dont
+     l'égout se déduit) ; une aile est alignée sur le bâtiment du jeu qu'elle touche quand l'écart est de 1,2 m au plus ;
   6. chaque mur sait s'il est libre, libre avec la place d'un balcon, contre un volume plus bas, ou caché.
 
-Sorties : assets/batiments_ajoutes.json (copié dans web/public/assets/), web/tests/baselines/station-ign.json (contours et
-hauteurs IGN, pour les tests) et review/batiments_ajoutes_S10.md (bâtiments laissés de côté, avec leur raison).
+Sorties : assets/batiments_ajoutes.json (copié dans web/public/assets/), web/tests/baselines/station-ign.json (contours IGN et
+relevé laser compact, pour les tests) et review/batiments_ajoutes_S10.md (bâtiments laissés de côté, avec leur raison).
 Licence des données : Licence Ouverte Etalab 2.0. shapely (BSD) ne sert qu'ici, dans un environnement Python à part.
 
 Usage : cd web && node tools/station-contraintes.mjs <adresse du jeu>, puis python3 tools/bdtopo_ajouts.py (avec shapely)
 """
-import base64, json, math, os, struct, sys
+import base64, json, math, os, struct, sys, zlib
 from array import array
 from shapely.geometry import Polygon, Point, LineString, MultiPoint, box
 from shapely.ops import unary_union, split
@@ -31,8 +33,10 @@ from bdtopo_buildings import fetch, ASSETS, ROOT
 
 WEB = os.path.join(ROOT, 'web')
 MITRE = dict(join_style=2, mitre_limit=2.5)
-THIN, AMIN, TOL, ALIGN = 1.6, 14.0, 0.35, 2.5
+THIN, AMIN, TOL, ALIGN = 1.6, 14.0, 0.35, 1.2
 CODES = ('ordinateur', 'telephone')
+GARE = ('BATIMENT0000000012683719', 'BATIMENT0000002493158604', 'BATIMENT0000002493158605')   # gare du Funiplagne : dessinée par le jeu (fauna.ts)
+PITCH = {'v': .5, 'h': .58}                                                               # pentes des toits (station-ajouts.ts)
 
 
 def rect(x, z, rot, u0, u1, v0, v1):
@@ -103,7 +107,7 @@ class Jeu:
         # sortie de chaque porte : 4 s tout droit, et les caméras qui suivent
         for q in c['sorties']:
             m = [tuple(v) for v in q['moi']]; k = [tuple(v) for v in q['cam']]
-            for l, w in ((m, 1.7), (k, 1.3), ([q['loin'], m[0]], 0.8), ([k[0], m[0]], 0.9)):
+            for l, w in ((m, 1.7), (k, 1.3), ([q['loin'], m[0]], 1.4), ([k[0], m[0]], 0.9)):
                 d.append((LineString(l) if len(set(map(tuple, l))) > 1 else Point(l[0])).buffer(w))
             d += [Point(k[0]).buffer(2.1), Point(q['loin']).buffer(2.1)]                       # balcons et débords compris
             d += [LineString([a, b]).buffer(0.5) for a, b in zip(m[::2], k[::2]) if a != b]    # et la vue entre les deux
@@ -209,6 +213,59 @@ def prolonge(C):
     return out
 
 
+def cellules(M, x0, z0):
+    """contour des cases vraies d'un bloc (coin x0, z0), par rangées de 1 m"""
+    B = []
+    for j, l in enumerate(M):
+        i = 0; n = len(l)
+        while i < n:
+            if not l[i]: i += 1; continue
+            a = i
+            while i < n and l[i]: i += 1
+            B.append(box(x0 + a, z0 + j, x0 + i, z0 + j + 1))
+    return unary_union(B)
+
+
+def ouvre(g, d): return g.buffer(-d, **MITRE).buffer(d + .02, **MITRE)
+
+
+class Haut:
+    """partie haute réelle (batiments_laser.Reel) : bas(g), niveaux(g), toit(g)"""
+    def __init__(self, reel): self.r = reel
+
+    def bloc(self, g):
+        import numpy as np
+        x0, z0, x1, z1 = (int(math.floor(v)) for v in g.bounds); im = self.r.H[z0 + 1400:z1 + 1402, x0 + 1400:x1 + 1402]; X, Z = np.meshgrid(np.arange(im.shape[1]) + x0 + .5, np.arange(im.shape[0]) + z0 + .5)
+        from shapely import contains_xy
+        return x0, z0, im, self.r.S[z0 + 1400:z1 + 1402, x0 + 1400:x1 + 1402], contains_xy(g, X, Z)
+
+    def bas(self, g, seuil):
+        """partie basse (terrasse, cour) : assez large pour compter ; les bords à moins de 1 m d'une partie haute sont gardés"""
+        x0, z0, H, _, d = self.bloc(g.buffer(1)); return ouvre(cellules((H < seuil) & d, x0, z0).buffer(.05), .9)
+
+    def niveaux(self, g, prof=0):
+        """g coupé là où le toit change nettement de niveau"""
+        import numpy as np
+        if g.area < 70 or prof > 3: return [g]
+        x0, z0, H, S, d = self.bloc(g); m = d & (H >= 2.5); v = np.sort(S[m])
+        if len(v) < 60: return [g]
+        c = v.cumsum(); n = np.arange(1, len(v) + 1); a = c / n; b = (c[-1] - c) / np.maximum(1, len(v) - n); k = int((n * (len(v) - n) * (b - a) ** 2)[25:-25].argmax()) + 25
+        if b[k] - a[k] < 3.6: return [g]
+        t = (v[k] + v[min(k + 1, len(v) - 1)]) / 2; hi = ouvre(cellules(m & (S > t), x0, z0).buffer(.05), 1.4); lo = ouvre(cellules(m & (S <= t), x0, z0).buffer(.05), 1.4)
+        if hi.area < 28 or lo.area < 28: return [g]
+        U = polys(ouvre(rogne(g, lo.intersection(g)), 1.2)); U = [q for q in U if q.area > 20]
+        if not U: return [g]
+        u = unary_union(U); V = [q for q in polys(ouvre(g.difference(u), 1.2)) if q.area > 14]
+        return [q for w in U + V for q in self.niveaux(w, prof + 1)] if V else [g]
+
+    def toit(self, g, q):
+        import numpy as np
+        _, _, H, S, d = self.bloc(g); v = S[d & (H >= 2.5)]; return float(np.percentile(v, q)) if len(v) > 5 else None
+
+    def vide(self, g):
+        _, _, H, _, d = self.bloc(g); return float((H[d] < 2).mean()) if d.any() else 1.0
+
+
 def style(jeu, b, touch, lieux):
     """famille de façade : celle du bâtiment du jeu que l'ajout touche ou côtoie, sinon celle du lieu"""
     c, A = b['g'].centroid, b['g'].area; lieu = min(lieux, key=lambda q: math.hypot(q[1] - c.x, q[2] - c.y))[0]
@@ -223,17 +280,21 @@ def style(jeu, b, touch, lieux):
     return 'v' if A > 160 else 'h'
 
 
-def construire(code, B, half):
+def construire(code, B, half, haut):
     jeu = Jeu(code, half); lieux = jeu.c['lieux']; P, cote = [], []; T = STRtree([g for g, _ in jeu.bat])
     for i, b in enumerate(B):
         g = b['g']; dans = g.intersection(jeu.vol).area / g.area
-        k = rogne(g.difference(jeu.trou), jeu.tout)
-        R = propre(k)
+        if b['id'].split('/')[0] in GARE: continue
+        k = rogne(g.difference(jeu.trou), jeu.tout); bas = haut.bas(g, CORPS.get(b['id'].split('/')[0], 2.5))
+        k = rogne(k, bas.intersection(k)) if not k.is_empty and not bas.is_empty else k
+        R = [q for w in propre(k) for v in haut.niveaux(w) for q in propre(v)]
+        R = [q for q in R if haut.vide(q) < .3]
         near = [jeu.bat[t] for t in T.query(g) if jeu.bat[t][0].intersection(g).area > 3 and not jeu.bat[t][1]['pont']]
         near.sort(key=lambda q: -q[0].intersection(g).area)
         lo, hi = jeu.sol_bord(g); eg = lo + b['h']
         tot = dans + sum(r.difference(jeu.vol).area for r in R) / g.area
-        if dans < 0.15 and tot < 0.15:
+        if haut.vide(g) > .85: cote.append((b, 'dalle ou terrasse au ras du sol (laser)', {})); R = []
+        elif dans < 0.15 and tot < 0.15:
             A = {n: g.intersection(z).area / g.area for n, z in jeu.F.items()}; why = max(A, key=A.get)
             if A['remontée'] > .75: why = 'gare ou ligne de remontée'
             cote.append((b, why, A)); R = []
@@ -242,15 +303,18 @@ def construire(code, B, half):
         st = style(jeu, b, vois[0] if vois else None, lieux)
         for r in R:
             touch = [q for q in near if q[0].distance(r) < 0.05]
-            e = eg
-            if touch:
-                q = max(touch, key=lambda q: q[0].buffer(0.4).intersection(r).area)[1]
-                if abs(q['toit'] - eg) <= ALIGN: e = q['toit'] - 0.25
             pans = st in 'vh'
             C = corps(r) if pans else [r]
+            def egout(o):
+                t = haut.toit(o, 95 if pans else 75); t = eg if t is None else t
+                e = t - PITCH[st] * pan(o)[0] / 2 if pans else t - .9
+                if touch:
+                    q = max(touch, key=lambda q: q[0].buffer(0.4).intersection(r).area)[1]
+                    if abs(q['toit'] - e) <= ALIGN: e = q['toit'] - 0.25
+                return e
             for q, o in zip(prolonge(C) if pans and len(C) > 1 else C, C):
                 # pas de toit au ras de la neige côté amont : chaque corps est relevé s'il le faut (toits en gradins dans la pente)
-                s_lo, s_hi = jeu.sol_bord(o); ec = max(e, s_hi + 2.65 if s_hi - s_lo < 6 or o.area < 80 else (s_lo + s_hi) / 2 + 2.65)
+                s_lo, s_hi = jeu.sol_bord(o); ec = max(egout(o), s_lo + 2.65, s_hi + 1.2 if s_hi - s_lo < 6 or o.area < 80 else (s_lo + s_hi) / 2 + 2.65)
                 P.append({'g': q, 'o': o, 'e': ec, 'h': b['h'], 'st': st, 'i': i, 'pans': pans})
     # murs : libre (f), libre avec balcon (b), contre un volume plus bas (x), caché (n)
     G = [p['g'] for p in P]; T2 = STRtree(G); out = []
@@ -299,10 +363,11 @@ def construire(code, B, half):
 
 
 def main():
-    B, half = ign_contours(); U = unary_union([b['g'] for b in B]); print('contours IGN', len(B), round(U.area), 'm²')
+    from batiments_laser import Reel, CORPS as C0
+    globals()['CORPS'] = C0; reel = Reel(); haut = Haut(reel); B, half = reel.B, reel.half; U = unary_union([b['g'] for b in B]); print('contours IGN', len(B), round(U.area), 'm²')
     seen, bits, rap = {}, [], []
     for n, code in enumerate(CODES):
-        jeu, L, cote = construire(code, B, half)
+        jeu, L, cote = construire(code, B, half, haut)
         for r in L:
             k = json.dumps(r); i = seen.setdefault(k, len(bits))
             if i == len(bits): bits.append([0, r])
@@ -321,7 +386,12 @@ def main():
     for f in (os.path.join(ASSETS, 'batiments_ajoutes.json'), os.path.join(WEB, 'public', 'assets', 'batiments_ajoutes.json')): open(f, 'w').write(s)
     ref = [[b['id'], round(b['h'], 1), [round(v * 10) for q in list(b['g'].simplify(0.1).exterior.coords)[:-1] for v in q]] for b in B]
     open(os.path.join(WEB, 'tests', 'baselines', 'station-ign.json'), 'w').write(json.dumps(ref, separators=(',', ':')) + '\n')
-    md = ['# S10, lot 1 : bâtiments ajoutés d’après la BD TOPO® de l’IGN', '', 'Généré par `tools/bdtopo_ajouts.py`. %d contours IGN de 40 m² et plus, %d m² d’emprise. Fichier : %d Ko.' % (len(B), U.area, len(s.encode()) // 1024), '',
+    # relevé laser compact : hauteur (1 + demi-mètres, 0 hors contour à 2 m près) et altitude des toits (quarts de mètre, dans le repère du jeu), cases de 1 m
+    import numpy as np
+    z = lambda a: base64.b64encode(zlib.compress(a.tobytes(), 9)).decode()
+    H = np.where(reel.bord, 1 + np.clip(np.floor(reel.H * 2), 0, 254), 0).astype('u1'); T = np.where(reel.haut, np.round(reel.S * 4), 0).astype('<i2'); D = T.copy(); D[:, 1:] -= T[:, :-1]
+    json.dump({'source': 'IGN LiDAR HD (Licence Ouverte Etalab 2.0), tools/bdtopo_ajouts.py', 'n': 2800, 'hauteur': z(H), 'toit': z(D), 'gare': list(GARE), 'recents': [b['id'] for b in reel.recents]}, open(os.path.join(WEB, 'tests', 'baselines', 'station-laser.json'), 'w'))
+    md = ['# S10, lots 1 et 1 bis : bâtiments ajoutés d’après la BD TOPO® et le LiDAR HD de l’IGN', '', 'Généré par `tools/bdtopo_ajouts.py`. %d contours IGN de 40 m² et plus, %d m² d’emprise. Fichier : %d Ko.' % (len(B), U.area, len(s.encode()) // 1024), '',
           '| | Ordinateur | Téléphone |', '|---|---|---|']
     for lab, f in (('Corps ajoutés', lambda r: '%d' % len(r[2])), ('Emprise ajoutée', lambda r: '%d m²' % r[8]), ('Emprise réelle couverte avant', lambda r: '%.1f %%' % (100 * r[4])), ('Emprise réelle couverte après', lambda r: '%.1f %%' % (100 * r[5])),
                    ('Bâtiments absents (couverts à moins de 15 %)', lambda r: '%d' % r[6]), ('Emprise ajoutée hors du bâti réel', lambda r: '%.2f %%' % (100 * r[7]))): md.append('| %s | %s | %s |' % (lab, f(rap[0]), f(rap[1])))

@@ -339,59 +339,78 @@ function tsfStation(A, L, isTop, cableH, back, gl) {
   woodCabin(A, -(L.off + 3.4), back * 1.2, back);
 }
 
+/* S10, lot 1 bis : plan de la gare aval du Funiplagne, relevé au laser et sur la photo de l'IGN, dans le repère de la gare (x en
+   travers, z le long de la ligne, 0 à l'embarquement). Halle : x de -9,9 à 8,3 m, z de -9,5 à 31 m (32 m en vrai) ; aile basse contre
+   son long côté ouest, x de -20,7 à -9,9 m, z de -2 à 46 m ; rien à l'arrière. */
+export const FUNI = { x0: -9.9, x1: 8.3, z0: -9.5, porch: -2.5, z1: 31, slot: [9, 24], wx0: -20.7, wing: [[-2, 13, 4.6, 0], [13, 24, 7.4, 1], [24, 35, 3.4, 2], [35, 46, 3.4, 2]] };
+
 /** T15d : gare aval du Funiplagne Grande Rochette, d'après les photos et le rendu 3D fournis (gare refaite) : halle
  *  vitrée sur soubassement de pierre grise, piliers de pierre aux angles, épais bandeau sombre et toit plat, bardage de
- *  bois gris, auvent en porte-à-faux côté front de neige, portique de poutres obliques à la sortie du câble, aile basse à
- *  toit incliné et ailettes verticales à l'arrière. Sans logo ni inscription. */
+ *  bois gris, portique de poutres obliques à la sortie du câble. S10, lot 1 bis : plan réel (FUNI) ; entrée par un porche bas côté
+ *  front de neige, précédé d'un treillis métallique ; fente dans le toit là où montent les cabines ; aile basse à l'ouest, à
+ *  ailettes verticales : préau ouvert devant la porte (la liaison skis aux pieds passe dessous), puis corps fermé en gradins
+ *  qui suit la pente. Sans logo ni inscription. */
 function funiplagneStation(A, L, isTop, cableH, back, gl) {
-  const W = 2 * L.off + 14, z0 = back * 8, z1 = -back * 22, zc = (z0 + z1) / 2, Lc = Math.abs(z1 - z0), H1 = 1.2, H2 = 7.2, HT = 8.6;
-  const STONE = '#8e8a84', DARK = '#383b40', WOOD = '#8f877d';
-  // halle : soubassement de pierre, baies vitrées, bandeau sombre (ouverte côté ligne)
-  const Fs = faces(W, Lc).map(F => { F.o.z += zc; return F; }).filter(F => !(F.n.z && Math.sign(F.n.z) === -back));
-  for (const F of Fs) {
-    const p = onFace(F, F.L / 2, H1 / 2, -0.25); A.put('box', 'masonry', p.x, p.y, p.z, F.u, _ay, F.n, F.L, H1, 0.5, C_(STONE));
-    if (F.n.z) {   // pignon arrière : bardage de bois gris
-      const q = onFace(F, F.L / 2, (H1 + H2) / 2, -0.2); A.put('box', 'plank', q.x, q.y, q.z, F.u, _ay, F.n, F.L, H2 - H1, 0.3, C_(WOOD));
-    } else {   // grandes baies : verre sombre, montants fins tous les 1,7 m, traverse à mi-hauteur
-      const g = onFace(F, F.L / 2, (H1 + H2) / 2, -0.12); A.put('box', 'glass', g.x, g.y, g.z, F.u, _ay, F.n, F.L, H2 - H1, 0.08, C_('#27303b'));
-      for (let u = 0; u <= F.L + 0.01; u += F.L / Math.round(F.L / 1.7)) { const m = onFace(F, u, (H1 + H2) / 2, -0.05); A.put('box', 'stone', m.x, m.y, m.z, F.u, _ay, F.n, 0.1, H2 - H1, 0.16, C_('#2f3237')); }
-      const r = onFace(F, F.L / 2, H1 + (H2 - H1) * 0.55, -0.05); A.put('box', 'stone', r.x, r.y, r.z, F.u, _ay, F.n, F.L, 0.1, 0.16, C_('#2f3237'));
-    }
-    const t = onFace(F, F.L / 2, (H2 + HT) / 2, -0.35); A.put('box', 'stone', t.x, t.y, t.z, F.u, _ay, F.n, F.L + 0.6, HT - H2, 0.7, C_(DARK));
-  }
-  A.put('box', 'stone', 0, HT + 0.1, zc, X1, _ay, Z1, W + 0.8, 0.3, Lc + 0.8, C_(DARK));
-  A.put('box', 'snow', 0, HT + 0.45, zc, X1, _ay, Z1, W + 0.5, 0.45, Lc + 0.5, C_('#f4f7fb'));
-  // piliers de pierre : aux quatre angles et au milieu des longs côtés
-  for (const sx of [-1, 1]) for (const z of [z0, zc, z1]) A.put('box', 'masonry', sx * (W / 2 + 0.2), HT / 2, z, X1, _ay, Z1, 1.6, HT + 0.2, 2.4, C_(STONE));
+  const { x0, x1, z0, porch, z1, slot, wx0, wing } = FUNI, W = x1 - x0, xc = (x0 + x1) / 2, H1 = 1.2, H2 = 7.2, HT = 8.6, HP = 5.5;
+  const STONE = '#8e8a84', DARK = '#383b40', WOOD = '#8f877d', SNOW = '#f4f7fb', EW = [[x0, -1], [x1, 1]];
+  const box = (mat, xa, xb, ya, yb, za, zb, c) => A.put('box', mat, (xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2, X1, _ay, Z1, xb - xa, yb - ya, zb - za, C_(c));
+  const low = (x, za, zb) => { let g = 0; for (let k = 0; k <= 6; k++) g = Math.min(g, gl(x, za + (zb - za) * k / 6)); return g - 0.4; };
+  const slab = (xa, xb, za, zb, y, dy = 0) => { box('stone', xa, xb, y, y + 0.3, za, zb, DARK); box('snow', xa + 0.15, xb - 0.15, y + 0.3, y + 0.65 + dy, za + 0.15, zb - 0.15, SNOW); };
+  // long côté : soubassement de pierre, baie de verre sombre, montants fins tous les 1,7 m, traverse, bandeau
+  const side = (x, sx, za, zb, yb, yt) => {
+    box('masonry', x - 0.25, x + 0.25, low(x, za, zb), H1, za, zb, STONE); box('glass', x - 0.04 - sx * 0.12, x + 0.04 - sx * 0.12, H1, yb, za, zb, '#27303b');
+    const n = Math.max(1, Math.round((zb - za) / 1.7));
+    for (let k = 0; k <= n; k++) { const z = za + (zb - za) * k / n; box('stone', x - 0.08 - sx * 0.05, x + 0.08 - sx * 0.05, H1, yb, z - 0.05, z + 0.05, '#2f3237'); }
+    box('stone', x - 0.08 - sx * 0.05, x + 0.08 - sx * 0.05, H1 + (yb - H1) * 0.55 - 0.05, H1 + (yb - H1) * 0.55 + 0.05, za, zb, '#2f3237');
+    box('stone', x - 0.35, x + 0.35, yb, yt, za, zb, DARK);
+  };
+  for (const [x, sx] of EW) { side(x, sx, porch, z1, H2, HT); side(x, sx, z0, porch, HP - 1.1, HP); }
+  // pignons : au-dessus du porche, bardage de bois gris ; au bout de la halle, côté pente, mur plein
+  box('plank', x0, x1, HP, H2, porch - 0.15, porch + 0.15, WOOD); box('stone', x0 - 0.3, x1 + 0.3, H2, HT, porch - 0.35, porch + 0.35, DARK);
+  box('plank', x0, x1, low(xc, z1, z1), H2, z1 - 0.3, z1, WOOD); box('stone', x0 - 0.3, x1 + 0.3, H2, HT, z1 - 0.5, z1 + 0.2, DARK);
+  // entrée du porche : large ouverture entre deux pans de bois, linteau sombre
+  for (const [xa, xb] of [[x0, -5.2], [5.2, x1]]) { box('masonry', xa, xb, low(xc, z0, z0), H1, z0 - 0.25, z0 + 0.25, STONE); box('plank', xa, xb, H1, HP - 1.1, z0 - 0.15, z0 + 0.15, WOOD); }
+  box('stone', x0 - 0.3, x1 + 0.3, HP - 1.1, HP, z0 - 0.35, z0 + 0.35, DARK);
+  // toits : porche, halle fendue au-dessus des cabines qui montent
+  slab(x0 - 0.4, x1 + 0.4, z0 - 0.4, porch - 0.35, HP); const e = L.off + 1.7;
+  slab(x0 - 0.4, x1 + 0.4, porch - 0.4, slot[0], HT); slab(x0 - 0.4, x1 + 0.4, slot[1], z1 + 0.4, HT); slab(x0 - 0.4, -e, slot[0], slot[1], HT); slab(e, x1 + 0.4, slot[0], slot[1], HT);
+  for (const x of [-e, e]) box('stone', x - 0.12, x + 0.12, H2, HT, slot[0], slot[1], DARK);
+  for (const z of slot) box('stone', -e, e, H2, HT, z - 0.12, z + 0.12, DARK);
+  // piliers de pierre : aux angles et au milieu des longs côtés
+  for (const [x, sx] of EW) for (const z of [porch, (porch + z1) / 2, z1]) box('masonry', x + sx * 0.2 - 0.8, x + sx * 0.2 + 0.8, low(x, z, z), HT + 0.1, z - 1.2, z + 1.2, STONE);
+  for (const [x, sx] of EW) box('masonry', x + sx * 0.1 - 0.6, x + sx * 0.1 + 0.6, low(x, z0, z0), HP + 0.1, z0 - 0.8, z0 + 0.8, STONE);
   // quai, poulie, rails de la boucle
-  A.put('box', 'stone', 0, 0.12, zc, X1, _ay, Z1, W - 1, 0.24, Lc - 1, C_('#8d949c'));
+  box('stone', x0 + 0.5, x1 - 0.5, 0, 0.24, z0 + 0.5, z1 - 0.5, '#8d949c');
   A.put('ring', 'stone', 0, cableH, 0, X1, NZ, _ay, L.off * 2, L.off * 2, 1, C_('#3a414c'));
-  for (const sx of [-1, 1]) A.put('box', 'stone', sx * L.off, cableH + 0.4, zc, X1, _ay, Z1, 0.25, 0.25, Lc - 2, C_('#6c7682'));
-  // auvent en porte-à-faux, côté le plus bas (le front de neige)
-  const side = gl(W / 2 + 4, zc) <= gl(-W / 2 - 4, zc) ? 1 : -1, cx = side * (W / 2 + 2.6);
-  A.put('box', 'stone', cx, 3.9, zc + back * 2, X1, _ay, Z1, 5.2, 0.35, 18, C_(DARK));
-  A.put('box', 'snow', cx, 4.2, zc + back * 2, X1, _ay, Z1, 5.0, 0.3, 17.8, C_('#f4f7fb'));
-  for (const z of [zc + back * 2 - 8, zc + back * 2 + 8]) tube(A, 'stone', v3(cx + side * 2.2, gl(cx + side * 2.2, z), z), v3(cx + side * 2.2, 3.75, z), 0.09, C_(DARK));
-  // portique de poutres obliques à la sortie du câble
-  const zq = z1 - back * 3.5, BEAM = C_('#7d6e5e');
-  for (const sx of [-1, 1]) {   // de chaque côté, deux grosses poutres qui se croisent au-dessus du câble
-    const x0 = sx * (L.off + 4.5);
-    tube(A, 'wood', v3(x0, gl(x0, zq) - 0.3, zq), v3(sx * (L.off + 1.4), cableH + 6.5, zq - back * 9), 0.36, BEAM);
-    tube(A, 'wood', v3(x0, gl(x0, zq - back * 8) - 0.3, zq - back * 8), v3(sx * (L.off + 2.0), cableH + 5.2, zq + back * 1), 0.32, BEAM);
+  for (const sx of [-1, 1]) box('stone', sx * L.off - 0.125, sx * L.off + 0.125, cableH + 0.28, cableH + 0.53, z0 + 2, slot[0] - 1, '#6c7682');
+  // treillis métallique devant l'entrée (photo de l'IGN : douze mètres au-delà du porche, côté front de neige)
+  const ST = C_('#59616b');
+  for (const z of [-13, -20]) { for (const x of [-8.6, 7.4]) tube(A, 'stone', v3(x, gl(x, z) - 0.4, z), v3(x, 6.2, z), 0.2, ST); tube(A, 'stone', v3(-8.6, 6.2, z), v3(7.4, 6.2, z), 0.16, ST); }
+  for (const x of [-8.6, 7.4]) tube(A, 'stone', v3(x, 6.2, -20), v3(x, 6.2, z0), 0.16, ST);
+  for (const [xa, xb] of [[-8.6, -0.6], [7.4, -0.6]]) { tube(A, 'stone', v3(xa, 6.2, -20), v3(xb, 6.2, -13), 0.11, ST); tube(A, 'stone', v3(xb, 6.2, -20), v3(xa, 6.2, -13), 0.11, ST); }
+  // portique de poutres obliques à la sortie du câble : de chaque côté, deux grosses poutres qui se croisent
+  const zq = z1 + 3.5, BEAM = C_('#7d6e5e');
+  for (const sx of [-1, 1]) {
+    const xb = sx * (L.off + 4.5), top = Math.max(cableH + 6.5, gl(sx * (L.off + 1.4), zq + 9) + 14.5);
+    tube(A, 'wood', v3(xb, gl(xb, zq) - 0.3, zq), v3(sx * (L.off + 2.2), top, zq + 9), 0.36, BEAM);
+    tube(A, 'wood', v3(xb, gl(xb, zq + 8) - 0.3, zq + 8), v3(sx * (L.off + 2.6), top - 1.3, zq - 1), 0.32, BEAM);
   }
-  for (const k of [3, 6]) tube(A, 'wood', v3(-(L.off + 3.4), cableH + 3.2 + k * 0.25, zq - back * k), v3(L.off + 3.4, cableH + 3.2 + k * 0.25, zq - back * k), 0.24, BEAM);
-  A.put('box', 'masonry', 0, 0.6, zq - back * 6.5, X1, _ay, Z1, 2 * L.off + 7, 1.2, 1.2, C_(STONE));   // muret de pierre au pied
-  // aile basse à l'arrière : toit incliné, ailettes verticales, soubassement de pierre
-  const zw = z0 + back * 13, Lw = 24, Ww = W - 4;
-  A.put('box', 'masonry', 0, 0.6, zw, X1, _ay, Z1, Ww, 1.2, Lw, C_(STONE));
-  const a = Math.atan2(2.6, Ww), nrm = new V3(-Math.sin(a), Math.cos(a), 0), up = new V3(Math.cos(a), Math.sin(a), 0);
-  A.put('box', 'stone', 0, 4.6, zw, up, nrm, Z1, Ww / Math.cos(a) + 1, 0.4, Lw + 1, C_(DARK));
-  A.put('box', 'snow', 0, 4.95, zw, up, nrm, Z1, Ww / Math.cos(a) + 0.6, 0.3, Lw + 0.6, C_('#f4f7fb'));
-  for (let z = -Lw / 2 + 0.8; z <= Lw / 2 - 0.8; z += 1.3) for (const sx of [-1, 1]) {
-    const hgt = 4.6 + sx * 1.3 - 1.4;
-    A.put('box', 'stone', sx * (Ww / 2 - 0.2), 1.2 + hgt / 2, zw + z, X1, _ay, Z1, 0.18, hgt, 0.45, C_('#e4e2dc'));
+  // aile basse, côté ouest : [de, à, hauteur du toit, genre] ; 0 : préau, 1 : corps au niveau de la halle, 2 : gradin, au-dessus de la neige
+  for (const [za, zb, h, kind] of wing) {
+    let up = -9, dn = 9; for (const x of [wx0, (wx0 + x0) / 2, x0]) for (let k = 0; k <= 4; k++) { const g = gl(x, za + (zb - za) * k / 4); up = Math.max(up, g); dn = Math.min(dn, g); }
+    const y = kind === 2 ? up + h : h, xe = x0 - 0.36;
+    slab(wx0 - 0.35, xe, za - 0.2, zb + (zb === 46 ? 0.35 : -0.2), y);
+    box('stone', wx0 - 0.3, wx0 + 0.1, y - 0.5, y, za, zb, DARK); box('stone', wx0, xe, y - 0.5, y, za - 0.15, za + 0.15, DARK);
+    if (kind === 0) {   // piliers de pierre, sans mur
+      for (const z of [za + 0.4, zb - 0.6]) box('masonry', wx0 - 0.2, wx0 + 0.6, gl(wx0, z) - 0.5, y - 0.5, z - 0.4, z + 0.4, STONE);
+      continue;
+    }
+    const b0 = Math.min(dn, 0) - 0.5, b1 = Math.min(y - 1.5, Math.max(up, 0) + 0.9);
+    box('masonry', wx0 - 0.1, wx0 + 0.4, b0, b1, za, zb, STONE); box('glass', wx0 + 0.1, wx0 + 0.2, b1, y - 0.5, za, zb, '#2c3440');
+    const n = Math.round((zb - za) / 1.3); for (let k = 0; k <= n; k++) { const z = za + 0.2 + (zb - za - 0.4) * k / n; box('stone', wx0 - 0.25, wx0 + 0.2, b1, y - 0.5, z - 0.09, z + 0.09, '#e4e2dc'); }   // ailettes
+    box('plank', wx0, xe, b0, y - 0.5, za - 0.1, za + 0.1, WOOD); if (zb === 46) box('plank', wx0, xe, b0, y, zb - 0.1, zb + 0.1, WOOD);
+    if (kind === 2) box('plank', xe - 0.2, xe, b0, y, za, zb, WOOD);
   }
-  A.put('box', 'glass', 0, 2.4, zw, X1, _ay, Z1, Ww - 1, 2.4, Lw - 1, C_('#2c3440'));
 }
 
 function gondolaStation(A, L, isTop, cableH, back, gl) {

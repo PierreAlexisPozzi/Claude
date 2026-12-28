@@ -17,8 +17,8 @@ import { openGame, start, pump, expectNoErrors, AUTOPILOT } from './helpers';
 const REF = JSON.parse(fs.readFileSync(path.resolve('tests/baselines/camera-sortie.json'), 'utf8'));
 const HIDDEN: number[] = [];   // portes où le skieur reste caché : aucune depuis B45
 const FORMATS = [
-  { name: 'ordinateur', viewport: { width: 1600, height: 1067 }, doors: 348 },
-  { name: 'telephone', viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, doors: 285 },
+  { name: 'ordinateur', viewport: { width: 1600, height: 1067 }, doors: 324 },
+  { name: 'telephone', viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, doors: 264 },
 ];
 
 /** outils de mesure, indépendants du module testé */

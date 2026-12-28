@@ -15,10 +15,10 @@
 import * as THREE from 'three';
 import { BUILDINGS, hashSeed } from './assembly';
 import { nearestCannon } from './cannons';
-import { DECKS, FLOOR, SOCLES, balconiesOf } from './buildings';
+import { CALE, DECKS, FLOOR, SOCLES, balconiesOf } from './buildings';
 import { LIFTS } from './pistes';
 import { H, gridH, mulberry32, obstacles } from './terrain';
-import { stationStyle } from './fauna';
+import { FUNI, stationStyle } from './fauna';
 import { LAMPS } from './lamps';
 import { pbr } from './materials';
 import { scene } from './render';
@@ -74,24 +74,31 @@ function hiddenBy(x, z) {
   return null;
 }
 
+/** S10 : un bâtiment recalé garde ses pièces d'avant (graine de sa porte d'origine, de même genre et de même rang) */
+function seedOf(d) {
+  if (!CALE?.logis || d.bld == null) return null;
+  const src = BUILDINGS[d.bld].src; let n = 0; for (let i = 0; i < d.bld; i++) if (BUILDINGS[i].src === src) n++;
+  return CALE.logis[n ? src + '#' + n : src]?.[d.type]?.[DOORS.filter((q) => q.bld === d.bld && q.type === d.type).length];
+}
 function addDoor(o) {
   const d = Object.assign({ id: DOORS.length, w: 1.0, h: 2.15, floor: 0 }, o);
   d.yaw = Math.atan2(d.nx, d.nz);
   d.ax = d.x + d.nx * 1.2; d.az = d.z + d.nz * 1.2;
-  d.seed = o.seed ?? hashSeed(d.x, d.z, 16);
+  d.seed = o.seed ?? seedOf(d) ?? hashSeed(d.x, d.z, 16);
   DOORS.push(d); DOORS_STATS.byType[d.type] = (DOORS_STATS.byType[d.type] || 0) + 1;
   return d;
 }
 
 /** une porte sur la face (nu, nv) d'un bâtiment, aux abscisses proposées ; renvoie la porte ou null */
-function tryFace(b, nu, nv, us, mk) {
+function tryFace(b, nu, nv, us, mk, mild = false) {
   for (const u of us) {
     const fu = nu ? nu * b.w / 2 : u, fv = nv ? nv * b.d / 2 : u;
     const [x, z] = loc(b.x, b.z, b.rot, fu, fv), [nx, nz] = dirW(b.rot, nu, nv);
-    if (b.shopList && b.shopList.some((q) => Math.hypot(q.x - x, q.z - z) < 3.2)) { refuse('commerce'); continue; }
+    if ((b.noShops || b.shopList || []).some((q) => Math.hypot(q.x - x, q.z - z) < 3.2)) { refuse('commerce'); continue; }
     if (b.noTerrace && nv === 1 && Math.abs(u - b.noTerrace.uc) < b.noTerrace.W / 2 + 0.6) { refuse('terrasse'); continue; }   // S07 : terrasse omise sur téléphone, même porte que sur ordinateur
     const sx = x + nx * 1.2, sz = z + nz * 1.2, why = sillWhy(sx, sz, b, null);
     if (why) { refuse(why); continue; }
+    if (mild && H(sx, sz) - H(sx + nx * 6, sz + nz * 6) > 3.8) { refuse('abord raide'); continue; }   // S10 : on n'y monterait pas à ski
     const g = Math.min(H(x + nx * 0.3, z + nz * 0.3), H(sx, sz));
     if (g > b.top + 2.5) { refuse('enneigée'); continue; }
     const o = mk(g); if (!o) continue;
@@ -110,8 +117,11 @@ function buildingDoors() {
     if (b.bridge || (b.pal && b.pal.bridge)) continue;
     if (b.type === 'chalet') {
       const r = mulberry32(hashSeed(b.x, b.z, 21));
-      const d = tryFace(b, 0, 1, [0, b.w * 0.25, -b.w * 0.25], () => ({ kind: 'chalet', type: 'chalet', name: 'Chalet', col: ['#6a4428', '#5a3a22', '#7a5232', '#4f3422'][Math.floor(r() * 4)] }))
-        || tryFace(b, 0, -1, [0, b.w * 0.25], () => ({ kind: 'chalet', type: 'chalet', name: 'Chalet', col: '#5a3a22' }));
+      const col = ['#6a4428', '#5a3a22', '#7a5232', '#4f3422'], mk = (c) => ({ kind: 'chalet', type: 'chalet', name: 'Chalet', col: c });
+      // S10 : après l'avant et l'arrière, les pignons (neige au niveau du balcon) ; d'abord là où l'on monte à ski
+      const faces = (mild) => tryFace(b, 0, 1, [0, b.w * 0.25, -b.w * 0.25], () => mk(col[Math.floor(r() * 4)]), mild) || tryFace(b, 0, -1, [0, b.w * 0.25], () => mk('#5a3a22'), mild)
+        || [1, -1].reduce((q, nu) => q || tryFace(b, nu, 0, [0, b.d * 0.25, -b.d * 0.25, b.d * 0.35, -b.d * 0.35], () => mk('#5a3a22'), mild), null);
+      const d = (CALE && faces(true)) || faces(false);
       if (!d) refuse('chalet sans seuil');
       continue;
     }
@@ -160,7 +170,7 @@ function shopDoors() {
       if (why && !aside) continue;
       const at = aside || { x: x + q.nx * 0.04, z: z + q.nz * 0.04, nx: q.nx, nz: q.nz };
       const g = aside ? Math.min(H(at.x + at.nx * 0.3, at.z + at.nz * 0.3), H(at.x + at.nx * 1.2, at.z + at.nz * 1.2)) : Math.min(H(x + q.nx * 0.3, z + q.nz * 0.3), H(sx, sz));
-      addDoor({ kind: 'shop', type: shopType(q.k), q, ...at, y: g, seed: hashSeed(x + q.nx * 0.04, z + q.nz * 0.04, 16), w: 1.7, h: 2.3, col: '#26313c', bld: BUILDINGS.indexOf(b) });
+      addDoor({ kind: 'shop', type: shopType(q.k), q, ...at, y: g, seed: CALE?.graines?.[q.i] ?? hashSeed(x + q.nx * 0.04, z + q.nz * 0.04, 16), w: 1.7, h: 2.3, col: '#26313c', bld: BUILDINGS.indexOf(b) });
       done = true; break;
     }
     if (!done) refuse('commerce sans seuil');
@@ -175,7 +185,7 @@ export function cabinOf(L, top) {
   if (s === 'tsf') return { cx: -(off + 3.4), cz: back * 1.2, w: 2.6, d: 2.2, kind: 'control' };
   if (s === 'tbar') return { cx: -(off + 2.5), cz: back * -1, w: 2.4, d: 2.4, kind: 'control' };
   if (s === 'gondola') { const W = 2 * off + 5, z0 = back * 4.5, z1 = -back * 13; return { cx: 0, cz: (z0 + z1) / 2, w: W, d: Math.abs(z1 - z0), kind: 'hall', camIn: [-W / 2 + 1.6, (z0 + z1) / 2] }; }
-  if (s === 'funiplagne') { const W = 2 * off + 14, z0 = back * 8, z1 = -back * 22; return { cx: 0, cz: (z0 + z1) / 2, w: W, d: Math.abs(z1 - z0), kind: 'hall', fz: (z0 + z1) / 2 + back * 4, camIn: [-W / 2 + 2.4, (z0 + z1) / 2 + back * 4] }; }
+  if (s === 'funiplagne') { const F = FUNI; return { cx: (F.x0 + F.x1) / 2, cz: (F.porch + F.z1) / 2, w: F.x1 - F.x0, d: F.z1 - F.porch, kind: 'hall', fz: 3, camIn: [-(F.x1 - F.x0) / 2 + 2.4, 3] }; }   // S10 : plan réel
   return null;
 }
 

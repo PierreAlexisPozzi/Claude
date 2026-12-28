@@ -1,5 +1,5 @@
 // @ts-nocheck — module S10
-/* S10, lot 1 : la station telle qu'elle est sur le terrain. Ce qui manque aux bâtiments du jeu (bâtiments absents, ailes)
+/* S10, lots 1 et 1 bis : la station telle qu'elle est sur le terrain (bâtiments du jeu recalés au laser : buildings.ts, CALE). Ce qui manque aux bâtiments du jeu (bâtiments absents, ailes)
    est ajouté d'après les contours réels de la BD TOPO de l'IGN, préparés hors ligne (tools/bdtopo_ajouts.py) dans
    assets/batiments_ajoutes.json : par corps, un contour, l'altitude de l'égout du toit, une famille de façade et, pour chaque
    mur, sa nature (libre, avec balcon, contre un volume plus bas, caché).

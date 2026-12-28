@@ -20,6 +20,14 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S10-station-reelle, lot 1 bis · 2026-12-28
+- **Backlog** : B50 (signalement du propriétaire : le Funiplagne touchait un immeuble qui n'existe pas)
+- **Fait** : bâtiments d'origine recalés sur le relevé laser de l'IGN (32 déplacés de plus de 5 m, 3 retirés), ajouts régénérés
+  sans les terrasses, gare du Funiplagne refaite. Construit là où rien ne dépasse 2 m : 21 → 4,3 % (origine), 12 → 1,9 % (ajouts).
+- **Contrôle** : relecture par le directeur, mesure refaite à part, `station-reelle` 9 sur 9 et une vingtaine de fichiers de tests rejoués.
+- **Test modifié** : `aime` (Paquebot sur sa vraie pente, voir la fiche). Références refaites : liste dans la fiche.
+- **Limites** : 24 portes de moins sur ordinateur et 21 sur téléphone, 2 terrasses et 1 terrasse de moins ; aile ouest de la gare en gradins.
+
 ### S10-station-reelle, lot 1 · 2026-12-27
 - **Backlog** : B50 (demande du propriétaire)
 - **Fait** : bâtiments et ailes manquants ajoutés d'après les contours IGN. Emprise réelle couverte : 45,5 → 82,3 % sur

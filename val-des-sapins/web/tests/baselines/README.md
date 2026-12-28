@@ -16,3 +16,9 @@ Résultats de `game.html` (version d'avant T1), enregistrés en T2 avec `VDS_WRI
 | S07 | `chalets-telephone.json` | nouveau fichier | relevé avant S07 (bâtiments, portes et obstacles de l'ordinateur et du téléphone, appels et triangles tactiles à 37 points), pour vérifier que seuls 18 chalets s'ajoutent sur téléphone. |
 | S09 | `commerces.json` | nouveau fichier | relevé sur fbf5df6, avant S09, en Moyenne : signatures des pièces de S06 et type, dimensions, actions et écrans des 348 portes, pour vérifier que S09 ne change que le décor. |
 | B45 | `chalets-telephone.json` | portes 39 et 73 seulement (x, z, y ; ordinateur et téléphone) | leur seuil était dans le socle vitré du France et dans un garde-corps : portes déplacées. Les autres portes, les bâtiments et les obstacles sont inchangés. |
+| S10, lot 1 bis | `station-laser.json` | nouveau fichier | relevé LiDAR HD de l'IGN (hauteur au-dessus du sol, altitude des toits) dans les contours de la BD TOPO, écrit par `tools/bdtopo_ajouts.py`. |
+| S10, lot 1 bis | `station-avant.json` | `existant-*` remplacé par `fixe-*` et `places-*` ; `vues-*` inchangé | les bâtiments d'origine sont recalés au laser. `fixe-*` (relief, pistes, remontées, chronos) est relevé sur la version d'avant le lot 1 bis ; `places-*` est le nouvel état. |
+| S10, lot 1 bis | `etat-initial.json` | `buildings` (158 → 155) | trois volumes sans bâtiment réel retirés. |
+| S10, lot 1 bis | `rnd-pnj.json` | `pnjN` (176 → 152) | deux terrasses de moins, donc moins de clients. Les tirages (`pnj`, `horizon`) sont inchangés. |
+| S10, lot 1 bis | `chalets-telephone.json` | bâtiments, portes et obstacles ; `points` inchangé | bâtiments recalés. |
+| S10, lot 1 bis | `commerces.json` | `rooms` et `s06` | les portes changent de numéro. Les pièces des 100 commerces présents avant et après sont identiques (graine conservée). |

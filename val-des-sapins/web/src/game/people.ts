@@ -15,7 +15,7 @@ import { nearDoor } from './doors';
 import { enterDoor } from './interiors';
 import { SMALL_LAYER, scene } from './render';
 import { H, normalAt } from './terrain';
-import { PLAGNE } from './world-data';
+import { ASSET_DATA, PLAGNE } from './world-data';
 
 export let PEOPLE, SHOP_ANCHORS, CUR_BLD, bldToWorld, FEMALE_PEOPLE, PROP_KINDS, markerTexCache, person;
 
@@ -33,9 +33,10 @@ const SHOP_LIKE = { 0: [0, 2], 1: [1], 2: [2, 0], 3: [13, 14, 15], 4: [4, 1], 5:
 function placeAtShop(d) {
   const all = []; for (const b of BUILDINGS) if (b.shopList) for (const q of b.shopList) if (!SHOP_TAKEN_BY.has(q)) all.push(q);
   if (!all.length) return null;
+  const own = ASSET_DATA['batiments_cales.json']?.commercants?.[d.id], first = own !== undefined && all.find(q => q.i === own);   // S10 : chacun garde son commerce quand les bâtiments sont recalés
   const dist = q => Math.hypot(q.x - d.near[0], q.z - d.near[1]);
-  for (const pool of [all.filter(q => (SHOP_LIKE[d.shop] || [d.shop]).includes(q.k)), all]) {
-    for (const q of pool.filter(q => dist(q) < 350).sort((a, c) => dist(a) - dist(c))) {
+  for (const pool of [first ? [first] : [], all.filter(q => (SHOP_LIKE[d.shop] || [d.shop]).includes(q.k)), all]) {
+    for (const q of pool.filter(q => q === first || dist(q) < 350).sort((a, c) => dist(a) - dist(c))) {
       const x = q.x + q.nx * 3, z = q.z + q.nz * 3; if (!spotClear(x, z)) continue;
       SHOP_TAKEN_BY.add(q); d.osmShop = q.k; q.k = d.shop; SHOP_ANCHORS.push({ x: q.x, z: q.z, shop: d.shop });
       return [x, z, Math.atan2(q.nx, q.nz)];
