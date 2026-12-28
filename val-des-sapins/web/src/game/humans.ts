@@ -507,12 +507,14 @@ export function buildSkier() {
   // skis and boots
   const feet = [1, -1].map(sd => {
     const g = new THREE.Group(); g.rotation.order = 'YXZ'; base.add(g);
-    mesh(SKI_GEO, SKI_MAT, g, 0, 0, 0);
-    mesh(new THREE.BoxGeometry(0.07, 0.04, 0.12), DARK, g, 0, 0.038, 0.17); mesh(new THREE.BoxGeometry(0.07, 0.05, 0.1), DARK, g, 0, 0.042, -0.16);
+    // S11 : tout ce qui part avec le ski (planche, butée, talonnière) porte userData.ski ; le reste est la chaussure. La fusion des
+    // pièces (batch.ts) garde cette marque mais change leur ordre : ne jamais trier par position dans la liste
+    for (const m of [mesh(SKI_GEO, SKI_MAT, g, 0, 0, 0), mesh(new THREE.BoxGeometry(0.07, 0.04, 0.12), DARK, g, 0, 0.038, 0.17), mesh(new THREE.BoxGeometry(0.07, 0.05, 0.1), DARK, g, 0, 0.042, -0.16)]) m.userData.ski = true;
     { const A = new Assembly(sd > 0 ? 501 : 502); A.put('cap', 'wood', 0, 0.045, 0.24, Z1, X1, _ay, 0.06, 0.05, 0.05, C_('#c8ccd2')); A.put('box', 'wood', 0, 0.06, 0.2, X1, _ay, Z1, 0.08, 0.025, 0.06, C_('#e0393e'));
       A.put('box', 'wood', 0, 0.07, -0.2, X1, _ay, Z1, 0.08, 0.06, 0.08, C_('#c8ccd2')); A.put('box', 'wood', 0, 0.1, -0.22, X1, _ay, Z1, 0.05, 0.02, 0.12, C_('#e0393e'));
       for (const x of [-0.055, 0.055]) A.put('box', 'wood', x, 0.025, -0.14, X1, _ay, Z1, 0.012, 0.012, 0.14, C_('#9aa3ae'));
       A.put('box', 'wood', 0, 0.026, 0.0, X1, _ay, Z1, 0.07, 0.008, 0.3, C_('#3a3f46'));
+      A.put('box', 'wood', 0, 0.035, 0.18, X1, _ay, Z1, 0.08, 0.025, 0.05, C_('#151820')); A.put('box', 'wood', 0, 0.035, -0.13, X1, _ay, Z1, 0.08, 0.025, 0.05, C_('#151820'));   // S11 : débords pris dans la fixation : ils partent avec le ski
       const bm = mesh(A.toGeometry(), skMatVC(), g); bm.userData.ski = true; }
     const shell = mesh(lathe([[0, 0], [0.06, 0.005], [0.062, 0.07], [0.05, 0.1], [0, 0.1]], 12), BOOT, g, 0, 0.035, 0.03); shell.scale.set(1, 1, 2.45);
     const cuff = mesh(lathe([[0, 0], [0.072, 0], [0.074, 0.12], [0.068, 0.22], [0, 0.22]], 14), BOOT, g, 0, 0.08, -0.03); cuff.rotation.x = 0.2; cuff.scale.z = 1.15;
@@ -520,8 +522,8 @@ export function buildSkier() {
     { const A = new Assembly(sd > 0 ? 511 : 512);
       for (const [y, z] of [[0.1, 0.13], [0.15, 0.06], [0.21, 0.04], [0.27, 0.01]]) { const v = new V3(0, Math.cos(0.5), Math.sin(0.5)); A.put('box', 'wood', -sd * 0.07, y, z, X1, v, new V3().crossVectors(X1, v), 0.012, 0.05, 0.016, C_('#c7ccd3')); }
       A.put('disc', 'wood', 0, 0.3, -0.03, X1, _ay, Z1, 0.155, 0.04, 0.17, C_('#151820'));
-      A.put('box', 'wood', 0, 0.035, 0.18, X1, _ay, Z1, 0.08, 0.025, 0.05, C_('#151820')); A.put('box', 'wood', 0, 0.035, -0.13, X1, _ay, Z1, 0.08, 0.025, 0.05, C_('#151820'));
-      A.put('box', 'wood', sd * 0.06, 0.16, -0.06, X1, _ay, Z1, 0.004, 0.12, 0.12, C_('#e0393e'));
+      A.put('disc', 'wood', 0, 0.018, 0.03, X1, _ay, Z1, 0.118, 0.036, 0.292, C_('#151820'));   // S11 : semelle au ras de la coque, visible quand on marche
+      A.put('box', 'wood', sd * 0.072, 0.17, -0.015, X1, _ay, Z1, 0.006, 0.08, 0.06, C_('#e0393e'));
       mesh(A.toGeometry(), skMatVC(), g); }
     return { g, sd };
   });

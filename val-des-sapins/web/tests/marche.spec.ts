@@ -22,7 +22,11 @@ for (const [dev, touch] of [['ordinateur', false], ['telephone', true]] as const
       // 1. aller-retour
       s.teleport(plat.x, plat.z, 1); s.clear(); s.step(5); s.skierTick(1 / 60); const v0 = vis();
       key('walk'); const v1 = vis(); out.etat = P.state; out.porte = [s.CARRY.on, s.CARRY.g.visible];
-      out.piedsNus = s.skier.feet.every((f: any) => f.g.children.every((c: any, i: number) => !(i <= 2 || c.userData.ski) || !c.visible));
+      // formes, pas marques : les blocs de fixation et les débords de semelle ne restent pas au pied : rien au-delà de la coque (− 14 à + 18,5 cm) ; la chaussure y est entière
+      const long = (c: any) => { c.geometry.computeBoundingBox(); const b = c.geometry.boundingBox, k = c.scale.z; return [b.min.z * k + c.position.z, b.max.z * k + c.position.z, b.max.y + c.position.y]; };
+      const auPied = () => s.skier.feet.map((f: any) => f.g.children.filter((c: any) => c.visible).map(long)); const pied = auPied();
+      out.piedsNus = pied.every((L: any) => L.length && L.every(([a, b]: number[]) => a > -0.14 && b < 0.185) && Math.max(...L.map((q: any) => q[2])) > 0.3);
+      out.portees = s.CARRY.g.children.map((g: any) => g.children.length);
       key('walk'); s.skierTick(1 / 60); const v2 = vis(); out.retour = [P.state, v0.join() === v2.join(), v1.length - v0.length];
       // 2. refus
       s.teleport(plat.x, plat.z, 1); P.vel.set(Math.sin(1) * 5, 0, Math.cos(1) * 5); key('walk'); out.vite = P.state;
@@ -37,13 +41,13 @@ for (const [dev, touch] of [['ordinateur', false], ['telephone', true]] as const
       s.unlockAll?.(); const L = s.SPAWN_LIFT(); s.teleport(L.board.x, L.board.z, L.yaw); key('walk'); s.step(100); s.queued.add('action'); s.step(1); out.embarque = P.state; s.skierTick(1 / 60); out.epaule = s.CARRY.on;
       s.input.up = true; let t = 0; while (P.state === 'lift' && t++ < 60000) s.step(1); s.clear(); out.haut = P.state;
       // motoneige à pied, puis descente
-      s.teleport(plat.x, plat.z, 1); key('walk'); key('sled'); out.moto = [P.state, s.CARRY.g.visible]; key('sled'); s.skierTick(1 / 60); out.descendu = [P.state, vis().join() === v0.join()];
+      s.teleport(plat.x, plat.z, 1); key('walk'); key('sled'); out.moto = [P.state, s.CARRY.g.visible]; out.motoPied = JSON.stringify(auPied()) === JSON.stringify(pied); key('sled'); s.skierTick(1 / 60); out.descendu = [P.state, vis().join() === v0.join()];
       // chrono et retour
       key('walk'); key('respawn'); out.R = P.state;
       return out;
     });
     console.log(dev, JSON.stringify(r));
-    expect(r.etat).toBe('walk'); expect(r.porte).toEqual([true, true]); expect(r.piedsNus).toBe(true);
+    expect(r.etat).toBe('walk'); expect(r.porte).toEqual([true, true]); expect(r.piedsNus).toBe(true); expect(r.portees).toEqual([3, 3]); expect(r.motoPied).toBe(true);
     expect(r.retour).toEqual(['ski', true, 0]);
     expect(r.vite).toBe('ski'); expect(r.air).not.toBe('walk');
     expect(r.v[0]).toBeGreaterThan(1.62); expect(r.v[0]).toBeLessThan(1.98); expect(r.v[1]).toBeGreaterThan(3.6); expect(r.v[1]).toBeLessThan(4.4);

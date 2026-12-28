@@ -139,12 +139,12 @@ export function walkGround(S) {
 
 /* ---- skis sur l'épaule, bâtons dans la main gauche ---- */
 export const CARRY = { on: false, g: null, poles: null, grip: 0 };
-const isSki = (c, i) => i <= 2 || c.userData.ski;
+const isSki = (c) => c.userData.ski;
 function build(S) {
   const g = new THREE.Group(); g.name = 'skis-epaule';
   S.feet.forEach((f, k) => {
     const s = new THREE.Group(), sd = k ? -1 : 1; s.rotation.z = -sd * Math.PI / 2; s.position.set(sd * 0.004, 0, -0.3);   // semelles l'une contre l'autre, fixations derrière l'épaule
-    f.g.children.forEach((c, i) => { if (!isSki(c, i)) return; const m = c.clone(false); m.visible = true; s.add(m); });
+    f.g.children.forEach((c) => { if (!isSki(c)) return; const m = c.clone(false); m.visible = true; s.add(m); });
     g.add(s);
   });
   S.spine.add(g); CARRY.g = g;
@@ -156,7 +156,7 @@ export function carrySync() {
   const on = P.state === 'walk', S = skier; if (on === CARRY.on || !S) return;
   CARRY.on = on; if (on && !CARRY.g) build(S);
   CARRY.g.visible = CARRY.poles.visible = on; CARRY.right.pole.visible = !on && P.state !== 'sled';
-  S.feet.forEach((f) => f.g.children.forEach((c, i) => { if (isSki(c, i)) c.visible = !on && P.state !== 'sled'; }));
+  S.feet.forEach((f) => f.g.children.forEach((c) => { if (isSki(c)) c.visible = !on && P.state !== 'sled'; }));
   if (!on && P.state !== 'sled') S.arms.forEach((a) => { a.pole.visible = true; });
 }
 /** l'axe des skis passe par le dessus de l'épaule et par la main : la main reste posée dessus quoi que fasse le bras */

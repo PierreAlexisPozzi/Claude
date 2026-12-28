@@ -32,6 +32,8 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
   parallèle, est tenu test seul : 166 ms pour 300). Suite complète et vrai téléphone : non faits.
 - **Corrigé au contrôle** : pastille « À pied » qui débordait sur les petits téléphones (rangée dans « Plus ») ; marcheur coincé entre deux obstacles qui se
   chevauchent.
+- **Corrigé après retour du propriétaire** : butée et talonnière restaient aux chaussures (et boucles et col disparaissaient) : les pièces étaient triées par
+  position dans une liste que la fusion réordonne ; elles portent maintenant une marque. Même défaut corrigé en motoneige. Semelle ajoutée à la chaussure.
 - **Limites** : les skis portés traversent murs et passants, pas de saut à pied (B54) ; sur téléphone, les messages du centre cachent le marcheur comme
   le skieur (B18).
 - **Artefact** : non mis à jour, en attente de l'accord du propriétaire.

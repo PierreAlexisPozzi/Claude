@@ -77,7 +77,7 @@ export function toggleSled() {
   showTrick(near ? 'Motoneige' : 'Motoneige appelée', '↑ gaz · ↓ frein / marche arrière · V pour descendre');
 }
 
-export function skierSkis(on) { if (!skier) return; skier.feet.forEach(f => f.g.children.forEach((c, i) => { if (i <= 2 || c.userData.ski) c.visible = on; })); skier.arms.forEach(a => { a.pole.visible = on; }); }
+export function skierSkis(on) { if (!skier) return; skier.feet.forEach(f => f.g.children.forEach(c => { if (c.userData.ski) c.visible = on; })); skier.arms.forEach(a => { a.pole.visible = on; }); }
 
 export function stepSled(dt) {
   const speed = P.vel.length();
