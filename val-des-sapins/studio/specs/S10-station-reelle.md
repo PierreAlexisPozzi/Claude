@@ -1,7 +1,7 @@
 # S10-station-reelle : la station telle qu'elle est sur le terrain
 
 - **Backlog** : B50 (demande du propriétaire, 27/12/2026) · **Pilier** : P2, P5 · **Taille** : L, en 2 lots
-- **Statut** : lot 1 livré (27/12/2026) ; lot 1 bis (emplacements) en cours ; lot 2 (routes et parkings) à faire
+- **Statut** : lot 1 livré (27/12/2026) ; lot 1 bis livré (28/12/2026) ; lot 2 (routes et parkings) en cours, accord du propriétaire le 28/12/2026
 - **Mise en ligne** : accord du propriétaire (27/12/2026) pour mettre l'artefact à jour après **chaque lot**, une fois le lot contrôlé et la page jouée
 
 ## Problème joueur
@@ -233,3 +233,53 @@ interieurs, interieurs-chaleur, shops, commerces, robot, slalom, sorties, terrac
 contours plus récents que le laser (2 369 m² sur 55 652, 1 113 sur 58 401). Rejoués sur la version finale : station-reelle 9, boot 2, save 6,
 camera-sortie 3, robot 1, terraces 2, aime 1, interieurs 1, shops 1, lefrance 1, zone-lente 6, slalom 1, persos 1, patrol 1, telephone 1, mobile 1,
 gares 1, hud 4. Façade du Paquebot regardée de près : la neige rejoint proprement le pied des vitrines.
+
+## Lot 2 : routes et parkings (accord du propriétaire, 28/12/2026)
+
+**Problème joueur** : la station n'a aucune route. Les immeubles sont posés dans la neige, et l'on ne lit pas les villages comme sur le terrain.
+
+**Vérification des données faite avant de construire** (`review/vues/S10/routes-plan.jpg`, tracés IGN sur la photo aérienne)
+- `troncon_de_route` : environ 19 km de routes revêtues (« Route à 1 chaussée », « Rond-point ») dans la zone jouable, largeur de chaussée
+  comprise. Elles tombent juste sur la photo.
+- « Route empierrée », « Chemin » et « Sentier » : sous la neige l'hiver. **Ne pas les dessiner.**
+- `position_par_rapport_au_sol` : 1 (pont, 110 m) et -1 (tunnel, 100 m). Un tronçon en tunnel ne se voit pas. Un pont ne doit pas donner une route
+  peinte au fond de ce qu'il franchit.
+- `equipement_de_transport`, nature « Parking » : 12 contours seulement, **incomplets** (de grands parkings de la photo manquent). « Parking Aime
+  2000 » (-894, -848) est un **bâtiment**, déjà construit. Compléter avec OSM (`amenity=parking` en surface, licence ODbL déjà créditée) et contrôler
+  chaque parking de plus de 300 m² sur la photo et au laser (rien de haut dessus).
+
+### Attendu
+1. **Routes revêtues** : chaussée déneigée, sombre et humide, restes de neige tassée au centre et sur les bords. Largeur IGN. Bords francs vus de près,
+   pas de scintillement ni d'escalier de près comme de loin. Pas de marquage inventé.
+2. **Parkings** : neige tassée et salie, plus claire que la route ; on y lit l'entrée depuis la route.
+3. **Bourrelets de neige** de chasse-neige au bord des routes, bas (0,35 m au plus), interrompus aux carrefours, aux entrées de parking, devant les
+   portes et partout où une piste traverse.
+4. **Pistes prioritaires** : la chaussée s'efface en fondu sous la neige sur toute la largeur damée, plus 3 m, d'une piste, d'une ligne de téléski, d'un
+   embarquement ou d'une arrivée. Rien sous un bâtiment, une terrasse ou une gare.
+5. **Aspect seulement** : relief, glisse, vitesse, collisions, sons, chemins des personnages et zones lentes inchangés.
+6. **Arbres et rochers** : aucun sur une chaussée ou un parking ; retirés après coup (méthode S07), sans changer la forêt ailleurs. Lampadaires, piquets et
+   mobilier : déplacer ou masquer ceux qui tombent sur la chaussée seulement si cela ne change aucun tirage ; sinon les compter et le dire.
+7. **Mini-carte et carte** : routes en gris discret sous les pistes.
+8. Nuit, crépuscule, lampadaires, frontale : la chaussée s'éclaire comme la neige voisine, en plus sombre.
+
+### Moyens conseillés
+- Préparer hors ligne (`tools/`), fichier compact versionné, aucun téléchargement en jeu, aucun tirage du générateur partagé.
+- Peindre dans la matière du relief (`materials.ts`, `makeTerrainMaterial`), avec une texture de distance au bord, sur le modèle de la carte des
+  lampadaires (`tLamp`, `uLampBox`) : aucun appel de dessin en plus, pas de conflit de profondeur. Vérifier la limite de 16 textures sur téléphone ;
+  au besoin, réunir deux cartes dans une seule texture.
+- Bourrelets : maillages fusionnés par secteur, affichés de près, matière de neige existante.
+
+### Critères
+1. Sur au moins 300 points tirés le long des axes IGN revêtus : chaussée présente, à 1,5 m près, sur 95 % des points hors des exceptions du point 4.
+   Chaque exception est comptée avec sa raison.
+2. Au moins 90 % de la surface des parkings de plus de 300 m² visibles sur la photo est dessinée ; aucun sur un bâtiment. Liste dans un rapport.
+3. Aucun point de chaussée dans la zone damée d'une piste, plus 3 m, ni à moins de 6 m d'un embarquement ou d'une arrivée.
+4. Aucun arbre ni rocher sur une chaussée ou un parking ; ailleurs, forêt identique.
+5. Relief, pistes, remontées, chronos, portes, commerces, terrasses, obstacles et personnages : références inchangées.
+6. Coûts : au plus +8 appels par vue sur ordinateur et +3 sur téléphone (vues suivies) ; plafonds 1700 et 400 non aggravés ; chargement +0,5 s au plus ;
+   données ajoutées 150 Ko au plus ; temps d'image médian +5 % au plus.
+7. Captures avant et après, mêmes points de vue, regardées une à une : entrée de Plagne Centre, rond-point, Aime 2000 et ses parkings, Plagne Villages, Plagne
+   1800, Bellecôte, une piste qui traverse une route, à hauteur de skieur sur une route, une vue de nuit, une en 844 × 390. Plan de contrôle sur la photo.
+
+### Hors périmètre
+Voitures, navettes, panneaux, ponts et tunnels construits, glisse différente sur la route. À noter au backlog si utile.
