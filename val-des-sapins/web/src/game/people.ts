@@ -16,6 +16,7 @@ import { enterDoor } from './interiors';
 import { SMALL_LAYER, scene } from './render';
 import { H, normalAt } from './terrain';
 import { ASSET_DATA, PLAGNE } from './world-data';
+import { grounded } from './walk';
 
 export let PEOPLE, SHOP_ANCHORS, CUR_BLD, bldToWorld, FEMALE_PEOPLE, PROP_KINDS, markerTexCache, person;
 
@@ -153,7 +154,7 @@ export function peopleUpdate(n, dt, time) {
 }
 
 export function nearPerson(r = 5.5) {
-  if (P.state !== 'ski' || P.vel.length() > 7) return null;
+  if (!grounded() || P.vel.length() > 7) return null;
   let best = null, bd = r;
   for (const d of PEOPLE) { if (d.hidden || !d.n) continue; const dd = Math.hypot(d.n.x - P.pos.x, d.n.z - P.pos.z); if (dd < bd) { bd = dd; best = d; } }
   return best;

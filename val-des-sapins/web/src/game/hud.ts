@@ -20,6 +20,7 @@ import { ALT0 } from './terrain';
 import { touchHud } from './touch';
 import { PLAGNE } from './world-data';
 import { slowHud } from './patrol';
+import { grounded, offerWalk } from './walk';
 
 export let toasts, CMP_PX, CMP_HALF, cmpMk, cmpLiftT, cmpLift, lastVillage, trickTimer, hudAcc;
 
@@ -182,7 +183,7 @@ export function updateHud(dt) {
   document.body.classList.toggle('fast', (kmh > 45 && P.state !== 'lift') || P.state === 'air');
   updateLineHud();
   $('alt').textContent = fmt(P.pos.y + ALT0 - (P.state === 'lift' && P.lift.type !== 'tbar' ? 9 : 0));
-  const z = P.tunnel ? P.tunnel.piste.idx : P.state === 'ski' || P.state === 'crash' ? zoneAt(P.pos.x, P.pos.z) : P.zone;
+  const z = P.tunnel ? P.tunnel.piste.idx : P.state === 'ski' || P.state === 'crash' || P.state === 'walk' ? zoneAt(P.pos.x, P.pos.z) : P.zone;
   const dot = $('zDot'), zn = $('zName');
   $('snow').textContent = P.state === 'lift' ? '—' : P.state === 'air' ? 'En vol' : (SNOW[P.snow] || SNOW[0]).label;
   updateVillageBanner();
@@ -193,6 +194,7 @@ export function updateHud(dt) {
   const along = P.vel.x * Math.sin(P.yaw) + P.vel.z * Math.cos(P.yaw);
   if (P.state === 'lift') st = P.lift.type === 'tbar' ? 'Au téléski' : 'En remontée';
   else if (P.state === 'sled') st = 'Motoneige';
+  else if (P.state === 'walk') st = P.vel.length() > 2.4 ? 'Au pas de course' : 'À pied';
   else if (P.state === 'air') st = 'En l\'air';
   else if (P.state === 'rail') st = 'Grind';
   else if (P.state === 'crash') st = 'Chute';
@@ -210,8 +212,11 @@ export function updateHud(dt) {
   else if (door) { pr.innerHTML = '<span class="key">E</span> Entrer · ' + doorName(door); pr.hidden = false; prewarm(); }   // T16 : devant une porte
   else if (P.state === 'lift') { pr.innerHTML = '<span class="key">↑</span> Accélérer toute la remontée · <span class="key">E</span> Passer la montée'; pr.hidden = false; }
   else if (who && !dlgOpen) { pr.innerHTML = '<span class="key">E</span> Parler à ' + who.name + ' · ' + who.role + (who.markKind === '!' ? ' <b class="bang">!</b>' : who.markKind === '?' ? ' <b class="bang q">?</b>' : ''); pr.hidden = false; }
-  else if (L && P.state === 'ski') { const lk = lockOf(L); pr.innerHTML = lk ? '🔒 ' + L.code + ' ' + L.name + ' · ' + lk.goal.toLowerCase() : L.stopped ? '⏸ ' + L.code + ' ' + L.name + ' · arrêtée depuis le poste de contrôle' : '<span class="key">E</span> Monter · ' + L.code + ' ' + L.name; pr.hidden = false; }
+  else if (L && grounded()) { const lk = lockOf(L); pr.innerHTML = lk ? '🔒 ' + L.code + ' ' + L.name + ' · ' + lk.goal.toLowerCase() : L.stopped ? '⏸ ' + L.code + ' ' + L.name + ' · arrêtée depuis le poste de contrôle' : '<span class="key">E</span> Monter · ' + L.code + ' ' + L.name; pr.hidden = false; }
   else if (P.state === 'ski' && P.stillT > 5 && P.offPiste) { pr.innerHTML = '<span class="key">R</span> Bloqué ? Rejoindre la remontée la plus proche'; pr.hidden = false; }
+  // S11 : à l'arrêt, sans rien d'autre à faire : proposer de marcher (dans les fronts de neige) ou de rechausser
+  else if (offerWalk() && !dlgOpen) { pr.innerHTML = '<span class="key">K</span> Marcher, skis sur l\'épaule'; pr.hidden = false; }
+  else if (P.state === 'walk' && P.stillT > 1.5 && !dlgOpen && !IS_TOUCH) { pr.innerHTML = '<span class="key">K</span> Chausser les skis'; pr.hidden = false; }
   else pr.hidden = true;
   if (IS_TOUCH) touchHud(L, who, door);
   $('trick').classList.toggle('low', $('toasts').childElementCount > 0);   // a toast owns the band under the tracker on phones

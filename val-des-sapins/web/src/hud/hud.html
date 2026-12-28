@@ -36,6 +36,7 @@
       <span class="k"><span class="key">X</span></span><span>Demi-tour : skier en switch</span>
       <span class="k"><span class="key">E</span></span><span>Remontée · parler · passer la montée</span>
       <span class="k"><span class="key">J</span><span class="key">M</span></span><span>Carnet · plan des pistes</span>
+      <span class="k"><span class="key">K</span></span><span>Déchausser et marcher · rechausser</span>
       <span class="k"><span class="key">V</span><span class="key">R</span></span><span>Motoneige · retour à une remontée</span>
       <span class="k"><span class="key">C</span><span class="key">G</span><span class="key">N</span></span><span>Caméra · image · son</span>
     </div>
@@ -106,7 +107,7 @@
 <div id="touch" hidden>
   <div id="util">
     <button class="pill" data-u="journal" type="button">Carnet</button><button class="pill" data-u="sled" type="button">Moto</button><button class="pill" id="moreBtn" type="button" aria-expanded="false" aria-controls="more">Plus</button>
-    <div id="more" hidden><button class="pill" data-u="cam" type="button">Caméra</button><button class="pill" data-u="mute" id="tMute" type="button">Son : oui</button><button class="pill" data-u="qual" type="button">Image</button><button class="pill" data-u="respawn" type="button">Remontée</button><button class="pill" data-u="photo" type="button">Photo</button><button class="pill" data-u="hour" id="hourPill" type="button">Heure : Jour</button><button class="pill" data-u="lamp" id="lampPill" type="button">Frontale : non</button></div>
+    <div id="more" hidden><button class="pill" data-u="walk" type="button">À pied</button><button class="pill" data-u="cam" type="button">Caméra</button><button class="pill" data-u="mute" id="tMute" type="button">Son : oui</button><button class="pill" data-u="qual" type="button">Image</button><button class="pill" data-u="respawn" type="button">Remontée</button><button class="pill" data-u="photo" type="button">Photo</button><button class="pill" data-u="hour" id="hourPill" type="button">Heure : Jour</button><button class="pill" data-u="lamp" id="lampPill" type="button">Frontale : non</button></div>
   </div>
   <div id="joyZone" aria-label="Joystick : diriger, schuss, frein"><div id="joy"><i class="h u">Schuss</i><i class="h d">Frein</i><div id="joyK"></div></div></div>
   <div id="acts">
@@ -144,6 +145,7 @@
         <div><span class="ks"><span class="key">E</span></span>Monter dans la remontée</div>
         <div><span class="ks"><span class="key">P</span></span>Mode photo (Échap pour sortir)</div>
         <div><span class="ks"><span class="key">M</span></span>Plan, téléportation</div>
+        <div><span class="ks"><span class="key">K</span></span>Marcher, skis sur l'épaule</div>
         <div><span class="ks"><span class="key">V</span></span>Motoneige</div>
         <div><span class="ks"><span class="key">G</span></span>Qualité d'image</div>
         <div><span class="ks"><span class="key">U</span></span>Heure : jour, crépuscule, nuit</div>
@@ -155,6 +157,7 @@
         <li><b>En l'air</b> : joystick = vrilles · Saut maintenu + haut / bas = flips</li>
         <li><b>Grab</b> : maintenir · + bas en l'air = tail · + haut / bas au sol = press</li>
         <li><b>Bouton doré</b> : monter, parler, passer la montée, se débloquer</li>
+        <li><b>Plus → À pied</b> : à l'arrêt, marcher les skis sur l'épaule · <b>Skis</b> = rechausser</li>
         <li><b>Mini-carte</b> : toucher pour ouvrir le plan</li>
         <li><b>Plus</b> : heure (jour, crépuscule, nuit), lampe frontale, mode photo</li>
       </ul>

@@ -68,7 +68,7 @@ export function toggleSled() {
     showTrick('À skis', 'V pour reprendre la motoneige');
     return;
   }
-  if (P.state !== 'ski' && P.state !== 'crash') return;
+  if (P.state !== 'ski' && P.state !== 'crash' && P.state !== 'walk') return;
   const near = sled.parked && Math.hypot(sled.x - P.pos.x, sled.z - P.pos.z) < 25;
   if (!near) { sled.yaw = P.yaw; }                           // it drives up to you
   P.state = 'sled'; P.vel.set(0, 0, 0); P.yaw = near ? sled.yaw : P.yaw; P.air = null; P.press = null; P.charge = 0; sled.air = false;

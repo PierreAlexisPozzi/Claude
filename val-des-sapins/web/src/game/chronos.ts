@@ -73,7 +73,7 @@ export function chronoStep(dt) {
   // désarme la ligne ; remontée et motoneige désarment aussi.
   const jump = LAST !== null && Math.hypot(P.pos.x - LAST.x, P.pos.z - LAST.z) > TELE_JUMP;
   LAST = { x: P.pos.x, z: P.pos.z };
-  const ride = P.state === 'lift' || P.state === 'sled';
+  const ride = P.state === 'lift' || P.state === 'sled' || P.state === 'walk';
   if (ARMED) {
     const g = ARMED.line, q = lineSW(g), wMin = ARMED.wide ? g.serre.wMin : -g.hw;
     if (jump || ride || q.s < 0 || q.s > (ARMED.tight ? g.serre.band : ARM_BAND) || q.w < wMin || q.w > g.hw) ARMED = null;
@@ -111,7 +111,7 @@ export function chronoStep(dt) {
     return;
   }
   const p = chrono.p, S = p.samples;
-  if (P.state === 'lift' || P.state === 'sled') { chronoAbort(P.state === 'lift' ? 'Remontée prise' : 'Motoneige'); return; }
+  if (P.state === 'lift' || P.state === 'sled' || P.state === 'walk') { chronoAbort(P.state === 'lift' ? 'Remontée prise' : P.state === 'sled' ? 'Motoneige' : 'Skis déchaussés'); return; }
   chrono.t += dt;
   chronoTrack(dt);
   let bi = chrono.idx, bd = 1e9;

@@ -23,6 +23,7 @@ import { LAMPS } from './lamps';
 import { pbr } from './materials';
 import { scene } from './render';
 import { P } from './player';
+import { grounded } from './walk';
 
 export const DOORS: any[] = [];
 export const DOORS_STATS = { refused: {} as Record<string, number>, byType: {} as Record<string, number>, mesh: null as any };
@@ -266,7 +267,7 @@ export function buildDoors() {
 
 /** porte la plus proche du joueur, s'il est à l'arrêt ou presque devant son seuil (1,8 m) */
 export function nearDoor(r = 1.8) {
-  if (P.state !== 'ski' || P.vel.length() > 4) return null;
+  if (!grounded() || P.vel.length() > 4.2) return null;
   let best = null, bd = r;
   for (const d of DOORS) { const dd = Math.hypot(d.ax - P.pos.x, d.az - P.pos.z); if (dd < bd) { bd = dd; best = d; } }
   return best ? { door: best, dist: bd } : null;

@@ -20,6 +20,22 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
 - **Reste / limites** : …
 -->
 
+### S11-marche-skis-epaule · 2026-12-28
+- **Backlog** : B53 (demande du propriétaire)
+- **Fait** : à l'arrêt, K (« Marcher » ou « Plus → À pied » au doigt) déchausse ; on marche à 1,8 m/s, on court à 4 m/s avec Maj (« Courir »), skis sur
+  l'épaule droite, bâtons dans la main gauche. Portes, dialogues, missions et remontées marchent à pied. K ou « Skis » rechausse, en travers de la pente.
+  Empreintes, bruit de pas, caméra plus proche qui reste hors des façades.
+- **Contrôle** : cycle allégé (réalisation et relecture par le directeur). 9 critères sur 9 : 5 tests, ordinateur et téléphone ; 90 courses contre arbres,
+  façades et voitures sans chute ni traversée ; pied d'appui stable à 4 mm ; même nombre d'appels de dessin qu'à skis ; caméra jamais dans un bâtiment
+  sur 6 480 images. Non-régression rejouée verte : boot, hud, mobile, robot, anim,
+  camera-sortie, interieurs, patrol, zone-lente, voitures, ligne-armee, perf, save (le seuil de chargement de voitures, dépassé avec trois suites en
+  parallèle, est tenu test seul : 166 ms pour 300). Suite complète et vrai téléphone : non faits.
+- **Corrigé au contrôle** : pastille « À pied » qui débordait sur les petits téléphones (rangée dans « Plus ») ; marcheur coincé entre deux obstacles qui se
+  chevauchent.
+- **Limites** : les skis portés traversent murs et passants, pas de saut à pied (B54) ; sur téléphone, les messages du centre cachent le marcheur comme
+  le skieur (B18).
+- **Artefact** : non mis à jour, en attente de l'accord du propriétaire.
+
 ### S10-station-reelle, lot 3 · 2026-12-28
 - **Backlog** : B52 (demande du propriétaire)
 - **Fait** : 431 voitures garées sur ordinateur, 367 sur téléphone, sur 152 rangées levées sur la photo de l'IGN. Cinq silhouettes sans marque, huit couleurs, trois états

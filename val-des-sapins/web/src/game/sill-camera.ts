@@ -160,7 +160,7 @@ function place(s, k, want, leap = 0) {
 export function sillFrame(dt, snap, camPos, camLook) {
   const S = SILL, d = S.door;
   // une remontée, la motoneige, une chute, un tunnel ou une téléportation rendent la main aussitôt
-  if ((P.state !== 'ski' && P.state !== 'air') || P.tunnel || (snap && !S.fresh) || Math.hypot(P.pos.x - S.x, P.pos.z - S.z) > (S.fresh ? 1 : 5)) { S.on = false; return; }
+  if ((P.state !== 'ski' && P.state !== 'air' && P.state !== 'walk') || P.tunnel || (snap && !S.fresh) || Math.hypot(P.pos.x - S.x, P.pos.z - S.z) > (S.fresh ? 1 : 5)) { S.on = false; return; }
   S.x = P.pos.x; S.z = P.pos.z; nearby();
   if (S.fresh || S.out) S.out = !inAnyStation(P.pos.x, P.pos.z, 0);   // skieur dans l'enceinte d'une gare : seuls ses volumes bâtis comptent, jusqu'à la fin
   const ox = camPos.x - P.pos.x, oz = camPos.z - P.pos.z;
@@ -190,5 +190,31 @@ export function sillFrame(dt, snap, camPos, camLook) {
   last.copy(pos);
   const e = ease(S.s), f = 1.2 * Math.min(1, camera.aspect / 1.5);   // regard un peu devant le skieur : on voit où l'on va
   look.set(P.pos.x + d.nx * f, P.pos.y + 1, P.pos.z + d.nz * f).lerp(camLook, e);
+  camera.position.copy(pos); camera.lookAt(look);
+}
+
+/* S11 : à pied, on longe les façades. La vue normale (derrière le marcheur) est gardée tant qu'elle est libre ; sinon, la plus
+   proche d'elle parmi des vues plus près ou de côté, avec un amortissement. camPos et camLook ne sont pas modifiés. */
+export const WCAM = { on: false, a: 0, k: 1, x: 1e9, z: 1e9 };
+const WA = [0, 0.3, 0.6, 0.9, 1.2, 1.5], WK = [1, 0.78, 0.6, 0.46];
+export function walkFrame(dt, snap, camPos, camLook) {
+  const W = WCAM; if (P.tunnel) { W.on = false; return; }
+  if (!W.on || snap) { W.a = 0; W.k = 1; W.x = 1e9; }
+  if (Math.hypot(P.pos.x - W.x, P.pos.z - W.z) > 6) { W.x = P.pos.x; W.z = P.pos.z; nearby(); SILL.out = !inAnyStation(P.pos.x, P.pos.z, 0); }
+  const ox = camPos.x - P.pos.x, oz = camPos.z - P.pos.z, r = Math.hypot(ox, oz), n = Math.atan2(ox, oz), h = camPos.y - P.pos.y;
+  const at = (a, k) => { const x = P.pos.x + Math.sin(n + a) * r * k, z = P.pos.z + Math.cos(n + a) * r * k; pos.set(x, Math.max(H(x, z) + GROUND, P.pos.y + 1.6 + (h - 1.6) * k), z); return clear(pos.x, pos.y, pos.z, VIEW); };
+  let ba = 0, bk = 1;
+  if (!at(0, 1)) {
+    let best = 1e9; ba = W.a; bk = WK[3];
+    for (const a of WA) for (const g of a ? [1, -1] : [1]) for (const k of WK) {
+      const c = a * 0.8 + (1 - k) * 1.5 + Math.abs(a * g - W.a) * 0.45; if (c < best && at(a * g, k)) { best = c; ba = a * g; bk = k; }
+    }
+  }
+  const e = snap || !W.on ? 1 : 1 - Math.exp(-dt * (bk < W.k || ba !== 0 ? 7 : 2.5)); W.on = true;
+  W.a += (ba - W.a) * e; W.k += (bk - W.k) * e;
+  if (Math.abs(W.a) < 0.004 && W.k > 0.996) { W.a = 0; W.k = 1; return; }
+  let k = W.k; while (!at(W.a, k) && k > 0.3) k -= 0.06;   // en chemin entre deux vues : au ras du mur, plus près
+  if (k < W.k) W.k = Math.max(k, 0.3);
+  look.set(P.pos.x, P.pos.y + 1.1, P.pos.z).lerp(camLook, Math.max(0, 1 - Math.abs(W.a) / 0.9) * W.k);
   camera.position.copy(pos); camera.lookAt(look);
 }

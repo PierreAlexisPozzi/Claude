@@ -20,6 +20,7 @@ import { CAR_M, carHit, overCars } from './voitures';
 import { ALT0, H, HALF, TC, normalAt, obstacles, perlin, trees } from './terrain';
 import { skierSkis, sled, stepSled, toggleSled } from './vehicles';
 import { liftDrop } from './lifts';
+import { grounded, stepWalk, toggleWalk } from './walk';
 
 export let input, stick, jumpHold, queued, P, STEP, _n, _f, _l, _g, _t, events, FORCE, _cu, _ct;
 
@@ -101,6 +102,7 @@ export function stepSimCore(dt) {
     if (a === 'respawn') respawnNearestLift();
     else if (a === 'action') { if (P.state === 'lift') skipLift(); else tryAction(); }
     else if (a === 'sled') toggleSled();
+    else if (a === 'walk') toggleWalk();   // S11
     else if (a === 'revert' && P.state === 'ski' && P.revertT <= 0) { P.revertT = 0.32; P.revertDir = P.edge >= 0 ? 1 : -1; }
   }
   queued.clear();
@@ -112,6 +114,7 @@ export function stepSimCore(dt) {
     case 'crash': stepCrash(dt); break;
     case 'rail': stepRail(dt); break;
     case 'sled': stepSled(dt); break;
+    case 'walk': stepWalk(dt); break;   // S11 : à pied, skis sur l'épaule
   }
   P.prevJump = input.jump;
   if (!isFinite(P.pos.x + P.pos.y + P.pos.z + P.vel.x + P.vel.y + P.vel.z)) respawnNearestLift();
@@ -554,7 +557,7 @@ export function stepRail(dt) {
 }
 
 export function tryBoard() {
-  if (P.state !== 'ski') return;
+  if (!grounded()) return;
   const L = nearLift(12); if (!L) return;
   if (!liftsOpen()) { showTrick('Remontée fermée', 'Les remontées ouvrent à ' + fmtHour(NIGHT.open[0]) + ' et ferment à ' + fmtHour(NIGHT.open[1])); return; }   // T15a
   const lk = lockOf(L); if (lk) { showTrick('Remontée fermée', lk.goal); return; }
@@ -565,7 +568,7 @@ export function tryBoard() {
 }
 
 export function nearLift(r) {
-  if (P.state !== 'ski') return null;
+  if (!grounded()) return null;
   let best = null, bd = r;
   for (const L of LIFTS) { const d = Math.hypot(P.pos.x - L.board.x, P.pos.z - L.board.z); if (d < bd) { bd = d; best = L; } }
   return best && P.vel.length() < 9 ? best : null;

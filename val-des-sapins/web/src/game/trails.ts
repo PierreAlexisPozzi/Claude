@@ -9,6 +9,8 @@ import { P } from './player';
 import { SUN_DIR, camera, scene } from './render';
 import { H } from './terrain';
 import { sled } from './vehicles';
+import { onRoad } from './routes';
+import { gait } from './walk';
 
 export let TRAIL, trailUniforms, TRAIL_MAT, trailsMe, trailsOthers, myTracks;
 
@@ -77,9 +79,20 @@ export function trackStyle(snow, sp, skid, edge) {
   return { gap: 0.12, step: 0.45, w: Math.abs(edge) > 0.4 ? 0.12 : 0.15, shade: 0.95, style: TRAIL.GROOMED };   // groomed, park
 }
 
+/** S11 : une empreinte de chaussure à chaque pose du pied */
+function walkPrints(time) {
+  const w = P.walk, n = Math.floor(w.ph * 2); if (n === w.print) return; const first = w.print === undefined; w.print = n;
+  if (first || P.vel.length() < 0.3) return;
+  const sd = n % 2 ? -1 : 1, fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), a = gait(P.vel.length(), w.run).A, x = P.pos.x + fz * sd * 0.09 + fx * a, z = P.pos.z - fx * sd * 0.09 + fz * a, deep = w.soft;
+  if (!deep && onRoad(x, z)) return;   // chaussée : pas d'empreinte
+  // semelle et talon : deux creux, plus larges et plus profonds dans la neige molle
+  for (const [a0, a1, wd] of [[-0.16, -0.05, 0.11], [-0.02, 0.17, 0.13]]) trailQuad(trailsMe, x + fx * a0, z + fz * a0, x + fx * a1, z + fz * a1, deep ? wd * 1.5 : wd, deep ? 1 : 0.8, time, TRAIL.POWDER, 0, a1 - a0, null);
+}
+
 export function updateTrails(dt, time) {
   trailUniforms.uTime.value = time;
   if (!trailsMe) { trailsMe = makeTrailBuffer(9000); trailsOthers = makeTrailBuffer(22000); }
+  if (P.state === 'walk' && !P.tunnel) walkPrints(time);   // S11
   const onSnow = (P.state === 'ski' || P.state === 'sled' || P.state === 'crash') && !P.tunnel;
   if (!onSnow || (P.state === 'sled' && sled.air)) myTracks.lx = null;
   else {
