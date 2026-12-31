@@ -15,9 +15,12 @@ import { emit, emitCloud } from './particles';
 import { tryAction } from './people';
 import { LIFTS, PIPE, SKI, SN, SNOW, inPipe, nearKicker, pipeLocal, rails, snowAt, tunnelLocal, tunnels, zoneAt } from './pistes';
 import { RIDER, lockOf, riderEvent, riderStep } from './progression';
+import { ADDED, ADDED_M, addedHit } from './station-ajouts';
+import { CAR_M, carHit, overCars } from './voitures';
 import { ALT0, H, HALF, TC, normalAt, obstacles, perlin, trees } from './terrain';
 import { skierSkis, sled, stepSled, toggleSled } from './vehicles';
 import { liftDrop } from './lifts';
+import { grounded, stepWalk, toggleWalk } from './walk';
 
 export let input, stick, jumpHold, queued, P, STEP, _n, _f, _l, _g, _t, events, FORCE, _cu, _ct;
 
@@ -99,6 +102,7 @@ export function stepSimCore(dt) {
     if (a === 'respawn') respawnNearestLift();
     else if (a === 'action') { if (P.state === 'lift') skipLift(); else tryAction(); }
     else if (a === 'sled') toggleSled();
+    else if (a === 'walk') toggleWalk();   // S11
     else if (a === 'revert' && P.state === 'ski' && P.revertT <= 0) { P.revertT = 0.32; P.revertDir = P.edge >= 0 ? 1 : -1; }
   }
   queued.clear();
@@ -110,6 +114,7 @@ export function stepSimCore(dt) {
     case 'crash': stepCrash(dt); break;
     case 'rail': stepRail(dt); break;
     case 'sled': stepSled(dt); break;
+    case 'walk': stepWalk(dt); break;   // S11 : à pied, skis sur l'épaule
   }
   P.prevJump = input.jump;
   if (!isFinite(P.pos.x + P.pos.y + P.pos.z + P.vel.x + P.vel.y + P.vel.z)) respawnNearestLift();
@@ -489,6 +494,17 @@ export function collideObstacles() {
       const d = Math.hypot(ex, ez) || 1; P.pos.x = o.x + ex / d * o.r; P.pos.z = o.z + ez / d * o.r; P.vel.set(0, 0, 0); return true;
     }
   }
+  const a = ADDED.on && addedHit(P.pos.x, P.pos.z);   // S10 : contour des bâtiments ajoutés
+  if (a) {
+    P.lastHit = { kind: 'obstacle', x: P.pos.x, z: P.pos.z, r: ADDED_M };
+    if (sp > 7 && P.state !== 'crash') { P.vel.multiplyScalar(0.1); crash('Choc contre un chalet'); return true; }
+    P.pos.x = a.x; P.pos.z = a.z; P.vel.set(0, 0, 0); return true;
+  }
+  const v = !overCars(P.pos.x, P.pos.y, P.pos.z) && carHit(P.pos.x, P.pos.z);   // S10, lot 3 : voitures garées
+  if (v) {
+    P.lastHit = { kind: 'obstacle', x: P.pos.x, z: P.pos.z, r: CAR_M };
+    const dur = sp > 7 && P.state !== 'crash'; P.pos.x = v.x; P.pos.z = v.z; if (dur) { P.vel.multiplyScalar(0.1); crash('Choc contre une voiture'); } else P.vel.set(0, 0, 0); return true;
+  }
   return false;
 }
 
@@ -499,6 +515,8 @@ export function pushOutObstacles() {
     for (const i of l) { const r = 0.5 * trees.s[i] + 0.35, ex = P.pos.x - trees.x[i], ez = P.pos.z - trees.z[i], d = Math.hypot(ex, ez); if (d < r) { const k = d || 1; P.pos.x = trees.x[i] + ex / k * r; P.pos.z = trees.z[i] + ez / k * r; const vr = (P.vel.x * ex + P.vel.z * ez) / k; if (vr < 0) { P.vel.x -= vr * ex / k; P.vel.z -= vr * ez / k; } } }
   }
   for (const o of obstacles) { const ex = P.pos.x - o.x, ez = P.pos.z - o.z, d = Math.hypot(ex, ez); if (d < o.r) { const k = d || 1; P.pos.x = o.x + ex / k * o.r; P.pos.z = o.z + ez / k * o.r; P.vel.set(0, 0, 0); } }
+  const a = ADDED.on && addedHit(P.pos.x, P.pos.z); if (a) { P.pos.x = a.x; P.pos.z = a.z; P.vel.set(0, 0, 0); }   // S10
+  const v = !overCars(P.pos.x, P.pos.y, P.pos.z) && carHit(P.pos.x, P.pos.z); if (v) { P.pos.x = v.x; P.pos.z = v.z; P.vel.set(0, 0, 0); }   // S10, lot 3
 }
 
 export function checkRails() {
@@ -539,7 +557,7 @@ export function stepRail(dt) {
 }
 
 export function tryBoard() {
-  if (P.state !== 'ski') return;
+  if (!grounded()) return;
   const L = nearLift(12); if (!L) return;
   if (!liftsOpen()) { showTrick('Remontée fermée', 'Les remontées ouvrent à ' + fmtHour(NIGHT.open[0]) + ' et ferment à ' + fmtHour(NIGHT.open[1])); return; }   // T15a
   const lk = lockOf(L); if (lk) { showTrick('Remontée fermée', lk.goal); return; }
@@ -550,7 +568,7 @@ export function tryBoard() {
 }
 
 export function nearLift(r) {
-  if (P.state !== 'ski') return null;
+  if (!grounded()) return null;
   let best = null, bd = r;
   for (const L of LIFTS) { const d = Math.hypot(P.pos.x - L.board.x, P.pos.z - L.board.z); if (d < bd) { bd = d; best = L; } }
   return best && P.vel.length() < 9 ? best : null;

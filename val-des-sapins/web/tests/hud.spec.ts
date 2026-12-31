@@ -9,6 +9,11 @@ const SIZES = [
   { name: 'ordinateur 1000×560', w: 1000, h: 560, touch: false },
   { name: 'téléphone portrait 390×844', w: 390, h: 844, touch: true },
   { name: 'téléphone paysage 844×390', w: 844, h: 390, touch: true },
+  // S01 (revue) : petit téléphone en paysage, qui répond aussi à (max-width:760px). Pas de référence game.html à
+  // cette taille : seul le contrôle de chevauchement s'applique. Deux défauts y existaient avant S01 (mesurés sur le
+  // build du commit 575b9d2, mêmes boîtes) : la mini-carte touche le score, le bandeau de figure (44 % de la hauteur)
+  // descend sur le joystick. Ils sont notés, pas bloquants ici ; tout autre chevauchement l'est
+  { name: 'téléphone paysage 667×375', w: 667, h: 375, touch: true, noRef: true, known: ['miniWrap × score', 'trick × joyZone'] },
 ];
 
 interface Box { id: string; x: number; y: number; w: number; h: number }
@@ -94,6 +99,18 @@ async function survey(page: Page, target: Target, size: (typeof SIZES)[number]) 
     await page.evaluate(() => { const s = (window as any).__ski; s.talk('lucie'); s.dlgChoose(0); s.failMission('Contrôle du HUD'); }); await settle();
     shots['téléphone'] = await measure(page);
     await page.evaluate(() => (window as any).__ski.phoneOpen(false)); await settle();
+    // S01 : pastille de zone lente (approche, dans la zone, trop vite) sur le front de Plagne Villages (Mira), avec la
+    // mission et la vigilance affichées
+    for (const st of ['approche', 'dans la zone', 'trop vite']) {
+      await page.evaluate((st) => {
+        const s = (window as any).__ski, p = s.PISTES.find((q: any) => q.name === 'Mira'), S = p.samples;
+        let iz = 400; while (iz < S.length && !s.inSlowZone(S[iz].x, S[iz].z)) iz++;
+        const i = st === 'approche' ? iz - 7 : iz + 4, a = S[i], b = S[i + 2], yaw = Math.atan2(b.x - a.x, b.z - a.z), v = st === 'dans la zone' ? 0 : 12;
+        s.PATROL.frozen = true; s.teleport(a.x, a.z, yaw); s.clear(); s.slowReset(); s.setVel(Math.sin(yaw) * v, 0, Math.cos(yaw) * v); s.stepSim(s.STEP);
+      }, st);
+      await settle(); shots['zone lente · ' + st] = await measure(page);
+    }
+    await page.evaluate(() => { const s = (window as any).__ski, L = s.LIFTS[0]; s.teleport(L.board.x + 2, L.board.z, L.yaw); s.step(2); s.PATROL.frozen = false; });
   }
   // T7 : mode photo (absent de game.html) : le panneau tient dans l'écran
   if (target === 'web') {
@@ -117,7 +134,7 @@ for (const size of SIZES) {
       const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, hasTouch: size.touch, isMobile: size.touch, deviceScaleFactor: 1 });
       try { return await survey(await ctx.newPage(), target, size); } finally { await ctx.close(); }
     };
-    const [web, legacy] = await Promise.all([run('web'), reference('hud-' + size.w + 'x' + size.h, () => run('legacy'))]);
+    const [web, legacy] = await Promise.all([run('web'), (size as { noRef?: boolean }).noRef ? Promise.resolve(null) : reference('hud-' + size.w + 'x' + size.h, () => run('legacy'))]);
     const problemsOf = (shots: typeof web) => {
       const out: string[] = [];
       for (const [state, m] of Object.entries(shots)) {
@@ -126,14 +143,18 @@ for (const size of SIZES) {
       }
       return out;
     };
-    const problems = problemsOf(web), inherited = new Set(problemsOf(legacy));
+    const known = (size as { known?: string[] }).known || [], isKnown = (p: string) => known.some((k) => p.includes(' : ' + k + ' ('));
+    const all = problemsOf(web), inherited = new Set(legacy ? problemsOf(legacy) : []);
+    for (const p of all) if (isKnown(p)) test.info().annotations.push({ type: 'défaut antérieur à S01', description: p });
+    const problems = all.filter((p) => !isKnown(p));
     console.log(`${size.name} : ${Object.keys(web).length} états, ${problems.length} problème(s)`);
     problems.forEach((p) => console.log('  ' + p + (inherited.has(p) ? '  [hérité de game.html]' : '')));
     // mêmes boîtes que game.html pour tout ce qui est permanent ; les messages passagers (toasts, bannière de figure)
     // ont changé en T2 (la pile de toasts ne déborde plus) et restent couverts par le contrôle de chevauchement
-    const noToast = (x: typeof web) => Object.fromEntries(Object.entries(x).map(([k, m]) => [k, { ...m, boxes: m.boxes.filter((b) => b.id !== 'toast' && b.id !== 'trick') }]));
-    const shared = (x: typeof web) => Object.fromEntries(Object.entries(noToast(x)).filter(([k]) => k in legacy));   // états propres à la version web exclus
-    expect(shared(web)).toEqual(noToast(legacy));
+    // S01 : la pastille de zone lente (#slow) est passagère elle aussi (absente de game.html)
+    const noToast = (x: typeof web) => Object.fromEntries(Object.entries(x).map(([k, m]) => [k, { ...m, boxes: m.boxes.filter((b) => b.id !== 'toast' && b.id !== 'trick' && b.id !== 'slow') }]));
+    const shared = (x: typeof web) => Object.fromEntries(Object.entries(noToast(x)).filter(([k]) => legacy && k in legacy));   // états propres à la version web exclus
+    if (legacy) expect(shared(web)).toEqual(noToast(legacy));
     // T1 tolérait les défauts hérités de game.html ; à partir de T2, aucun chevauchement n'est admis
     const strict = trancheNum() >= 2;
     for (const p of problems) if (inherited.has(p) && !strict) test.info().annotations.push({ type: 'défaut hérité', description: p });

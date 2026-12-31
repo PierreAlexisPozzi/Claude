@@ -1,14 +1,16 @@
 /* Aime 2000 (T6, d'après les photos fournies : vue aérienne et vue du front de neige) : la neige arrive au
    rez-de-chaussée sur la façade côté pistes.
-   - Paquebot : pour chaque module et chacun de ses six paliers de commerces, neige au niveau du plancher du palier
-     (± TOL) entre 0,5 et 3 m de la façade, au milieu du palier ;
+   - Paquebot : pour chaque module et chacun de ses six paliers de commerces, entre 0,5 et 3 m de la façade, au milieu du
+     palier. Depuis S10 (lot 1 bis), la barre est à sa vraie place, sur la vraie pente (jusqu'à 6 m de dénivelé par module au
+     relevé laser) et le relief n'est plus aplani devant elle : le plancher est centré sur la neige (milieu de l'écart ± TOL),
+     et la neige ne s'en écarte jamais de plus de SLOPE ; devant la terrasse, elle reste à ± TOL partout ;
    - autres immeubles d'Aime 2000 qui ont un replat : neige au niveau du rez-de-chaussée (± TOL) devant au moins la moitié
      de la façade (le replat s'arrête là où le relief s'écarte de plus de 2,5 m : bout de façade en pente) ;
    - au moins une terrasse posée d'après les photos (son niveau est contrôlé par terraces.spec). */
 import { test, expect } from '@playwright/test';
 import { openGame } from './helpers';
 
-const TOL = Number(process.env.VDS_AIME_TOL ?? 0.35);
+const TOL = Number(process.env.VDS_AIME_TOL ?? 0.35), SLOPE = 1.2;
 
 test('Aime 2000 : neige au niveau du rez-de-chaussée côté pistes', async ({ page }) => {
   test.setTimeout(10 * 60_000);
@@ -26,7 +28,7 @@ test('Aime 2000 : neige au niveau du rez-de-chaussée côté pistes', async ({ p
     for (const b of s.BUILDINGS) {
       if (b.type !== 'paquebot' || !b.gfl) continue;
       const np = b.gfl.length;
-      b.gfl.forEach((y: number, k: number) => paq.push({ y, ...span(b, y, -b.w / 2 + (k + 0.25) * b.w / np, -b.w / 2 + (k + 0.75) * b.w / np, b.d / 2 + 0.5, b.d / 2 + 3) }));
+      b.gfl.forEach((y: number, k: number) => paq.push({ y, deck: !!b.terrace, ...span(b, y, -b.w / 2 + (k + 0.25) * b.w / np, -b.w / 2 + (k + 0.75) * b.w / np, b.d / 2 + 0.5, b.d / 2 + 3) }));
       if (b.terrace && b.terrace.src === 'photo') decks++;
     }
     for (const f of s.FRONTS) {
@@ -39,6 +41,11 @@ test('Aime 2000 : neige au niveau du rez-de-chaussée côté pistes', async ({ p
   console.log(JSON.stringify(r));
   expect(r.paq.length).toBeGreaterThanOrEqual(30);
   expect(r.decks).toBeGreaterThanOrEqual(1);
-  for (const p of r.paq) { expect(p.lo).toBeGreaterThan(-TOL); expect(p.hi).toBeLessThan(TOL); }
+  expect(r.paq.filter((p: any) => p.deck).length).toBeGreaterThanOrEqual(6);
+  for (const p of r.paq) {
+    const t = p.deck ? TOL : SLOPE;
+    expect(p.lo).toBeGreaterThan(-t); expect(p.hi).toBeLessThan(t);
+    expect(Math.abs(p.lo + p.hi) / 2).toBeLessThan(TOL);
+  }
   for (const f of r.fronts) expect(f.within).toBeGreaterThanOrEqual(0.5);
 });

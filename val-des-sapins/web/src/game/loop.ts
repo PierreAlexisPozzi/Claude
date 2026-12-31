@@ -44,9 +44,11 @@ export function frame(now) {
   timer.update(now); const dt0 = Math.min(0.1, timer.getDelta()), dt = PHOTO.open ? 0 : dt0;
   if (INSIDE.open) {   // T16 : dans un bâtiment, le monde est figé ; seule la pièce est rendue
     interiorFrame(dt0, mapOpen || dlgOpen || jnlOpen || shopOpen);
-    post.film.uniforms.uTime.value = clock + performance.now() * 0.001; post.composer.render(dt0);
-    if (running) { updateHud(dt0); sfx.update(); }
-    return;
+    if (INSIDE.open) {   // S08 : si l'on vient de sortir (E), image normale tout de suite, sinon la vue d'avant l'entrée passait à l'écran
+      post.film.uniforms.uTime.value = clock + performance.now() * 0.001; post.composer.render(dt0);
+      if (running) { updateHud(dt0); sfx.update(); }
+      return;
+    }
   }
   clock += dt;   // T7 : le mode photo fige le monde
   if (running && !mapOpen && !dlgOpen && !jnlOpen && !PHOTO.open) {

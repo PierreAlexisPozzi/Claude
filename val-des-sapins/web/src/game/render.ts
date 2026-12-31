@@ -270,13 +270,13 @@ post = (() => {
   const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.2, 0.5, 2.4);
   // a single NaN / Inf pixel (any shader, any GPU) would be smeared by the bloom's blur chain into large black
   // rectangles that come and go with the camera angle: clean the frame before the bloom and the AO blur see it
-  const clean = new ShaderPass({ uniforms: { tDiffuse: { value: null } },
+  const clean = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uMax: { value: 512 } },   // uMax : S06, plafond plus bas dans les pièces (le halo du feu ne voile pas l'image)
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uMax; varying vec2 vUv;
       bool bad(float v) { return isnan(v) || isinf(v) || !(v >= 0.0 || v < 0.0); }
       void main() { vec4 c = texture2D(tDiffuse, vUv);
         if (bad(c.r) || bad(c.g) || bad(c.b) || bad(c.a)) c = vec4(0.0, 0.0, 0.0, 1.0);
-        gl_FragColor = clamp(c, vec4(0.0), vec4(512.0)); }` });
+        gl_FragColor = clamp(c, vec4(0.0), vec4(uMax)); }` });
   const out = new OutputPass(), fxaa = new FXAAPass(), film = new ShaderPass(FilmShader), grade = new ShaderPass(GradeShader);
   for (const p of [render, n8, clean, bloom, grade, out, fxaa, film]) composer.addPass(p);
   composer.setPixelRatio(Q.pr); composer.setSize(w, h);

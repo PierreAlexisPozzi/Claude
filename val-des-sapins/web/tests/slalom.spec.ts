@@ -25,7 +25,8 @@ async function slalom(page: Page, target: Target) {
     // 2) droit dans la pente : portes manquées et pénalités
     s.teleport(S[2].x, S[2].z, Math.atan2(S[6].x - S[2].x, S[6].z - S[2].z)); s.clear(); t = 0; started = false;
     let m2 = 0;
-    for (let k = 0; k < 300; k++) s.stepSim(s.STEP);   // laisse passer le délai entre deux chronos
+    for (let k = 0; k < 800; k++) s.stepSim(s.STEP);   // laisse passer le délai entre deux chronos (6 s ; S02 : 300 pas ne suffisaient
+    // pas, le disque de départ d'avant S02 rattrapait le skieur après le délai, la ligne non)
     s.teleport(S[2].x, S[2].z, Math.atan2(S[6].x - S[2].x, S[6].z - S[2].z));
     while (t < 240) {
       const c = s.chrono; if (c) { started = true; m2 = c.miss; } else if (started) break;
@@ -44,5 +45,16 @@ test('slalom : portes, pénalités, fantôme — parité avec game.html', async 
   expect(web.gates).toBe(38);
   expect((web.clean as any).started).toBe(true);
   expect((web.straight as any).miss).toBeGreaterThan(5);
-  expect(web).toEqual(await reference('slalom', () => run('legacy')));
+  const ref = await reference('slalom', () => run('legacy'));
+  // S02 : le chrono part au franchissement de la ligne DÉPART et non plus dans le disque autour de S[3] : la descente
+  // propre est un peu plus courte (fiche studio/specs/S02-camera-depart.md, décision 6). Exception documentée :
+  // référence − 2 s ≤ clean.best ≤ référence, 38 portes sur 38 et 0 manquée ; tout le reste est identique.
+  const best = (web.clean as any).best, refBest = (ref.clean as any).best;
+  console.log('slalom, descente propre', best, 'référence', refBest);
+  expect(best).toBeGreaterThanOrEqual(refBest - 2);
+  expect(best).toBeLessThanOrEqual(refBest);
+  expect((web.clean as any).gates).toBe(38);
+  expect((web.clean as any).miss).toBe(0);
+  (web.clean as any).best = refBest;
+  expect(web).toEqual(ref);
 });

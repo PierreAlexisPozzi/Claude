@@ -10,6 +10,7 @@ import { CELL, HALF, N, VN, crudAt, gridH, groomW, heights, mulberry32, perlin, 
 import { farHeight } from './tunnels';
 import { BLEND } from './world-data';
 import { LAMP_U } from './lamp-uniforms';
+import { ROAD_U } from './route-uniforms';
 
 export let TEX, GRAIN_TEX, grainHook, metal, lambertVC, farGrid, SUN_H, SUN_HX, SUN_HZ, SUN_TAN, sunArr, groomDir, terrainMesh, terrainMat;
 
@@ -245,6 +246,7 @@ export function makeTerrainMaterial() {
     sh.uniforms.uPortal = { value: PM }; sh.uniforms.uPortalSize = { value: PS };
     sh.uniforms.uSunW = { value: SUN_DIR };
     Object.assign(sh.uniforms, LAMP_U);   // T15b : lumière des lampadaires sur la neige
+    Object.assign(sh.uniforms, ROAD_U);   // S10, lot 2 : routes et parkings
     Object.assign(sh.uniforms, { tNG: { value: TEX.groom }, tNP: { value: TEX.powder }, tNC: { value: TEX.crud }, tNR: { value: BLEND.tex.rock_normal || TEX.rockN }, tRA: { value: BLEND.tex.rock_albedo || TEX.rockA } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aSnow; attribute float aDir; attribute float aSun; attribute float aIce;\nvarying vec4 vSnow; varying float vDir; varying float vSun; varying float vIce; varying vec3 vWPos; varying vec3 vWNorm;')
@@ -253,7 +255,11 @@ export function makeTerrainMaterial() {
       .replace('#include <common>', `#include <common>
 uniform sampler2D tNG; uniform sampler2D tNP; uniform sampler2D tNC; uniform sampler2D tNR; uniform sampler2D tRA; uniform mat4 uPortal[6]; uniform vec4 uPortalSize[6];
 uniform sampler2D tLamp; uniform float uLampOn; uniform vec4 uLampBox; uniform vec3 uLampCol;
+uniform sampler2D tRoad; uniform vec4 uRoadBox;
 varying vec4 vSnow; varying float vDir; varying float vSun; varying float vIce; varying vec3 vWPos; varying vec3 vWNorm; uniform vec3 uSunW;
+// bruit doux, sans texture, calculé sur les seules routes (S10, lot 2)
+float rdH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float rdN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); i = mod(i, 289.0); return mix(mix(rdH(i), rdH(i + vec2(1.0, 0.0)), f.x), mix(rdH(i + vec2(0.0, 1.0)), rdH(i + 1.0), f.x), f.y); }
 vec3 tsN(sampler2D t, vec2 uv) { return texture2D(t, uv).xyz * 2.0 - 1.0; }`)
       .replace('#include <map_fragment>', `
   #ifndef NO_CUTOUT
@@ -272,8 +278,34 @@ vec3 tsN(sampler2D t, vec2 uv) { return texture2D(t, uv).xyz * 2.0 - 1.0; }`)
   float rMac = dot(texture2D(tRA, uvRs * 0.035 + 0.37).rgb, vec3(0.333)), rGul = dot(texture2D(tRA, vec2(uvRs.x * 0.08, uvRs.y * 0.011) + 0.71).rgb, vec3(0.333));
   rockA *= 0.55 + 1.3 * rMac;
   rockA = mix(rockA, vec3(0.8, 0.84, 0.9), clamp(smoothstep(0.3, 0.42, rGul) * 0.75 * (1.0 - rTop) + rTop * 0.3, 0.0, 0.85));
-  diffuseColor.rgb *= vec3(W.x * 0.97 + W.y * 1.0 + W.z * 0.93) + W.w * rockA;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = W.x * 0.6 + W.y * 0.84 + W.z * 0.74 + W.w * 0.72; roughnessFactor = mix(roughnessFactor, 0.16, clamp(vIce, 0.0, 1.0));')
+  vec3 snowV = diffuseColor.rgb;
+  diffuseColor.rgb *= vec3(W.x * 0.97 + W.y * 1.0 + W.z * 0.93) + W.w * rockA;
+  // S10, lot 2 : chaussée déneigée (rdC) et parking de neige tassée (rdP), d'après la carte des distances au bord (routes.ts).
+  // Part couverte d'un pixel = 0,5 + distance / largeur du pixel au sol : bord net de près, moyenne juste de loin.
+  float rdC = 0.0, rdP = 0.0, rdWet = 0.0;
+  { vec4 rd = texture2D(tRoad, (vWPos.xz + uRoadBox.xy) * uRoadBox.zw);
+    vec2 d = (rd.rg * 255.0 - 128.0) / 31.75, gx = dFdx(vWPos.xz), gy = dFdy(vWPos.xz), fd = fwidth(d);
+    if (rd.b > 0.0 && max(d.x, d.y) > -3.9) {
+      float gl = max(length(gx), length(gy)), px = max(abs(gx.x * gy.y - gx.y * gy.x) / max(gl, 1e-5), gl * 0.25), near = 1.0 - smoothstep(0.35, 1.6, px);
+      float n2 = rdN(vWPos.xz * 0.16) * 0.65 + rdN(vWPos.xz * 0.47 + 7.3) * 0.35, n1 = near > 0.0 ? mix(0.5, rdN(vWPos.xz * 1.9) * 0.55 + rdN(vWPos.xz * 6.1 + 3.1) * 0.45, near) : 0.5;
+      float fine = 1.0 - smoothstep(0.02, 0.07, px), n3 = fine > 0.0 ? mix(0.5, rdN(vWPos.xz * 23.0) * 0.5 + rdN(vWPos.xz * 57.0) * 0.5, fine) : 0.5;   // grain du bitume, à quelques mètres
+      vec2 drift = smoothstep(vec2(n2 * 0.5), vec2(n2 * 0.5 + 0.5), vec2(rd.b, min(1.0, rd.b * 2.0)));   // la neige damée gagne par langues ; fondu deux fois plus court sur un parking
+      vec2 w = clamp(max(fd, vec2(px * 1.3)), 0.05, 7.9), c = clamp(0.5 + (d + (n1 - 0.5) * vec2(0.3, 0.8) * near) / w, 0.0, 1.0) * drift;
+      rdC = c.x; rdP = c.y * (1.0 - c.x);
+      // chaussée : bitume humide, neige tassée au centre, entre les roues et le long des bords
+      float s = abs(rd.a * 255.0 - 128.0) / 21.17, hw = s + max(d.x, 0.0), lane = abs(s - hw * 0.5);
+      float mid = max(1.0 - smoothstep(0.0, 0.75, s), (1.0 - smoothstep(0.0, 0.6, lane)) * 0.45 * step(2.3, hw)) * (0.25 + 0.75 * smoothstep(0.3, 0.7, n2)), rim = 1.0 - smoothstep(0.0, 0.75, d.x);
+      float left = mix(0.14, clamp(mid * (0.25 + 0.5 * n1) + smoothstep(0.62, 0.82, rim * 0.6 + n1 * 0.45 + n3 * 0.1) * 0.8 + smoothstep(0.66, 0.78, n1 * 0.8 + n3 * 0.2) * 0.3, 0.0, 1.0), near);
+      rdWet = rdC * (1.0 - left) * (0.3 + 0.7 * smoothstep(0.35, 0.65, n2));
+      vec3 tar = vec3(0.082, 0.086, 0.094) * (0.3 + 0.35 * n1 + 0.3 * n2 + 0.9 * n3) * (1.0 - 0.25 * rdWet), pack = vec3(0.56, 0.57, 0.6) * (0.7 + 0.25 * n1 + 0.2 * n3);
+      // parking : neige tassée et salie, plus claire que la route, grise là où l'on roule
+      vec3 lot = mix(vec3(0.29, 0.285, 0.285), vec3(0.54, 0.535, 0.535), clamp(n1 * 0.45 + n2 * 0.5 + 0.35 * (1.0 - smoothstep(0.3, 2.6, d.y)), 0.0, 1.0)) * (0.8 + 0.4 * n3);
+      // neige projetée et salie au ras de la chaussée
+      float dirt = smoothstep(-1.5, -0.1, d.x) * (1.0 - rdC) * rd.b * 0.3 * (0.5 + n1);
+      diffuseColor.rgb = mix(diffuseColor.rgb, snowV * vec3(0.5, 0.49, 0.48), clamp(dirt, 0.0, 0.5));
+      diffuseColor.rgb = mix(mix(diffuseColor.rgb, snowV * lot, rdP), snowV * mix(tar, pack, left), rdC);
+    } }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = W.x * 0.6 + W.y * 0.84 + W.z * 0.74 + W.w * 0.72; roughnessFactor = mix(roughnessFactor, 0.16, clamp(vIce, 0.0, 1.0)); roughnessFactor = mix(mix(roughnessFactor, 0.72, rdP), mix(0.82, 0.5, rdWet), rdC);')
       .replace('#include <normal_fragment_maps>', `
   vec3 nW = normalize(vWNorm);
   vec3 Tx = normalize(vec3(1.0, 0.0, 0.0) - nW * nW.x), Tz = normalize(vec3(0.0, 0.0, 1.0) - nW * nW.z);
@@ -283,6 +315,7 @@ vec3 tsN(sampler2D t, vec2 uv) { return texture2D(t, uv).xyz * 2.0 - 1.0; }`)
   vec3 wN = (mG.x * Tgu + mG.y * Tgv + mG.z * nW) * W.x + (mO.x * Tx + mO.y * Tz + mO.z * nW);
   { vec3 a1 = rX ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), TR1 = normalize(a1 - nW * dot(a1, nW)), TR2 = normalize(vec3(0.0, 1.0, 0.0) - nW * nW.y + vec3(0.0, 0.0, 1e-4));
     vec3 mRs = tsN(tNR, uvRs); wN += (mRs.x * TR1 - mRs.y * TR2 + mRs.z * nW) * W.w * (1.0 - rTop); }
+  wN = mix(wN, nW * 2.0 + wN * 0.5, max(rdC, rdP * 0.6));   // S10, lot 2 : chaussée et parking plus lisses que la neige
   normal = normalize((viewMatrix * vec4(normalize(wN + nW * 0.001), 0.0)).xyz);`)
       // T15b : l'ensoleillement cuit (vSun) ne s'applique plus qu'au soleil ; la frontale (projecteur) éclaire la neige
       // telle quelle, et les lumières ponctuelles des lampadaires ne l'éclairent pas (la carte tLamp s'en charge)
@@ -297,14 +330,14 @@ vec3 tsN(sampler2D t, vec2 uv) { return texture2D(t, uv).xyz * 2.0 - 1.0; }`)
     vec3 vd = normalize(cameraPosition - vWPos);
     float tw = fract(hs * 57.31 + dot(vd, vec3(5.3, 7.1, 3.7)) * 2.0);
     float glint = smoothstep(0.986, 1.0, tw) * step(0.55, hs);
-    outgoingLight += vec3(glint) * vSun * (1.0 - W.w) * smoothstep(40.0, 4.0, length(cameraPosition - vWPos)) * 3.0;
+    outgoingLight += vec3(glint) * vSun * (1.0 - W.w) * (1.0 - max(rdC, rdP * 0.7)) * smoothstep(40.0, 4.0, length(cameraPosition - vWPos)) * 3.0;
     // T4 : paillettes de neige qui renvoient le soleil vers l'œil (facettes de givre orientées au hasard, 2,5 cm) ;
     // effacées quand une facette devient plus petite qu'un pixel (pas de fourmillement au loin)
     vec3 fc = floor(vWPos * 40.0); float h1 = fract(sin(dot(fc, vec3(41.3, 289.1, 97.7))) * 43758.5453);
     vec3 fn = normalize(nW + (vec3(h1, fract(h1 * 13.7), fract(h1 * 71.3)) - 0.5) * 0.9);
     float sp = pow(max(dot(reflect(-vd, fn), uSunW), 0.0), 600.0) * step(0.7, fract(h1 * 5.3));
     float px = length(fwidth(vWPos * 40.0));
-    outgoingLight += vec3(1.0, 0.97, 0.92) * sp * 14.0 * vSun * (1.0 - W.w) * (1.0 - smoothstep(0.35, 0.9, px)); }
+    outgoingLight += vec3(1.0, 0.97, 0.92) * sp * 14.0 * vSun * (1.0 - W.w) * (1.0 - max(rdC, rdP * 0.7)) * (1.0 - smoothstep(0.35, 0.9, px)); }
 #include <opaque_fragment>`);
   };
   return m;

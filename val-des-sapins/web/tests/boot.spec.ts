@@ -29,10 +29,12 @@ test('démarrage : état jouable, aucune erreur, contrat d\'identifiants', async
 });
 
 test('parité : état initial identique à game.html', async ({ browser }) => {
-  const snap = async (target: 'web' | 'legacy') => {
+  const snap = async (target: 'web' | 'legacy', atExit = false) => {
     const ctx = await browser.newContext({ viewport: { width: 1000, height: 560 } });
     const page = await ctx.newPage();
     await openGame(page, target);
+    // S02 : départ ramené sur l'ancien point (poulie, L.exit) pour comparer le reste à game.html au même endroit
+    if (atExit) await page.evaluate(() => { const k = (window as any).__ski, L = k.SPAWN_LIFT(); k.teleport(L.exit[0], L.exit[1], L.exitYaw); });
     await start(page);
     await pump(page, 4);
     const s = await page.evaluate(() => {
@@ -44,12 +46,27 @@ test('parité : état initial identique à game.html', async ({ browser }) => {
         pistes: k.PISTES.length, lifts: k.LIFTS.map((L: any) => L.name), buildings: k.BUILDINGS?.length ?? null,
         trees: k.trees?.length ?? null, people: k.PEOPLE.map((p: any) => p.id), missions: k.MISSIONS.map((m: any) => m.id),
         ri: k.renderInfo(), credits: document.getElementById('credits')!.textContent, facts: document.getElementById('facts')!.textContent,
+        // S02 : point de départ (absent de game.html)
+        spawn: k.SPAWN_LIFT ? (() => { const L = k.SPAWN_LIFT(); return { out: [L.out[0], L.out[1]], outYaw: L.outYaw }; })() : undefined,
       };
     });
     await ctx.close();
     return s;
   };
-  const [w, l] = [await snap('web'), await reference('etat-initial', () => snap('legacy'))];
+  const [w0, l] = [await snap('web'), await reference('etat-initial', () => snap('legacy'))];
+  // S02 : le joueur part du point d'arrivée du Télésiège Bécoin (L.out, T15c) et non plus de la poulie (L.exit, fiche
+  // studio/specs/S02-camera-depart.md, décision 1). La référence ne peut plus être réenregistrée (game.html retiré) :
+  // la position et le cap de départ sont vérifiés contre L.out et outYaw ; puis une seconde partie, ramenée au départ
+  // de game.html (L.exit, exitYaw), est comparée à l'identique (position et cap après 2 s, pistes, remontées,
+  // bâtiments, arbres, PNJ, missions, appels de dessin vus du même endroit).
+  const sp = w0.spawn!;
+  expect(Math.hypot(w0.pos[0] - sp.out[0], w0.pos[2] - sp.out[1])).toBeLessThan(0.5);
+  expect(Math.abs(w0.yaw - sp.outYaw)).toBeLessThan(0.01);
+  expect(w0.state).toBe('ski');
+  console.log('nouveau départ', JSON.stringify(w0.pos), w0.yaw, JSON.stringify(w0.ri));
+  expect(w0.ri.calls).toBeLessThan(l.ri.calls * 1.1);   // vue du nouveau départ : coût comparable
+  const w = await snap('web', true);
+  delete (w as any).spawn; delete (l as any).spawn;
   console.log('web', JSON.stringify(w.ri), 'legacy', JSON.stringify(l.ri));
   // à partir de T4 (regroupement des appels de dessin, nouveau rendu), seul le coût de rendu change : moins d'appels
   if (trancheNum() >= 4) { expect(w.ri.calls).toBeLessThan(l.ri.calls); w.ri = l.ri; }

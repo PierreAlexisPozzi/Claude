@@ -149,11 +149,14 @@ test('intérieurs : portes, pièces, entrée et sortie, poste de contrôle', asy
   const night = await page.evaluate(() => {
     const s = (window as any).__ski; s.setPlayHour(21); const d = s.DOORS.find((q: any) => q.type === 'chalet');
     s.teleport(d.ax, d.az, d.yaw + Math.PI); s.clear(); s.step(1); s.enterDoor(d);
-    const IS = s.INSIDE.IS, on = IS.pts.filter((l: any) => l.intensity > 0).length, rect = IS.rect.intensity; s.interiorTick(10);
+    const IS = s.INSIDE.IS, on = IS.pts.filter((l: any) => l.intensity > 0).length, rect = IS.rect.intensity, blue = IS.rect.color.b > 2 * IS.rect.color.r, cast = IS.pts.filter((l: any) => l.castShadow).length; s.interiorTick(10);
     const fire = s.INSIDE.room.fires.length; s.exitInterior(); s.setPlayHour(10);
-    return { on, rect, fire, programs: s.programs() };
+    return { on, rect, blue, cast, fire, programs: s.programs() };
   });
   console.log('nuit', JSON.stringify(night));
-  expect(night.on).toBe(3); expect(night.rect).toBe(0); expect(night.fire).toBe(1);
+  // S06 : le chalet a cinq lampes (le feu et quatre appoints) au lieu de trois, dont une seule porte des ombres (le feu) ;
+  // la fenêtre, éteinte avant S06, laisse entrer la nuit : une lueur bleue, faible (de jour, elle vaut plusieurs unités)
+  expect(night.on).toBe(5); expect(night.cast).toBe(1); expect(night.fire).toBe(1);
+  expect(night.blue).toBe(true); expect(night.rect).toBeGreaterThan(0); expect(night.rect).toBeLessThanOrEqual(0.5);
   await expectNoErrors(page);
 });

@@ -8,6 +8,7 @@ non commercial ; adaptation libre et non officielle du secteur Plagne Centre –
   établie ; elle reste dans l'historique git (commit `aca6934` et antérieurs). Ses résultats de référence sont figés
   dans `web/tests/baselines/`.
 - `review/plan_tranches.md` : le plan de travail en tranches livrables.
+- `studio/` : le studio d'agents IA (organisation, vision, backlog, journal, fiches, revues, QA) ; cycle lancé par la skill `/studio` (voir `studio/STUDIO.md`).
 
 ## Version web (`web/`)
 
@@ -30,6 +31,15 @@ npm test           # construit puis lance tous les tests Playwright (rendu logic
   accesseur `__set_x()`. Les modules portent encore `// @ts-nocheck` : le typage strict se fera module par module.
 - `src/hud/hud.html` et `hud.css` : le HUD, les écrans et les commandes tactiles, en HTML/CSS. Le contrat
   d'identifiants est inchangé (vérifié par test).
+- `src/game/station-ajouts.ts` (S10) : les bâtiments et les ailes qui manquaient, d'après les contours réels de l'IGN
+  (`public/assets/batiments_ajoutes.json`, préparé hors ligne par `tools/bdtopo_ajouts.py` à partir du relevé de
+  `web/tools/station-contraintes.mjs`). Construits après tout le reste : ni dans `BUILDINGS`, ni dans `obstacles`.
+- `src/game/routes.ts` + `route-uniforms.ts` (S10, lot 2) : routes revêtues et parkings (`public/assets/routes.json`, copie de
+  `../assets/routes.json`, préparé hors ligne par `tools/routes.py`), peints par le nuanceur du relief d'après une carte de
+  distances, et bourrelets de neige. Aspect seulement : `s.roadAt(x, z)` dit ce qui est peint.
+- `src/game/voitures.ts` + `voitures-modeles.ts` (S10, lot 3) : voitures garées sur les rangées levées sur la photo
+  (`public/assets/voitures.json`, copie de `../assets/voitures.json`, préparé hors ligne par `tools/voitures.py`) ;
+  silhouettes construites dans le code, un seul appel de dessin par passe, grille de collision à part (`s.carHit`).
 - `src/assets/` + `public/assets/` : assets en fichiers, produits par `npm run assets` (`tools/build-assets.mjs`)
   à partir des sorties brutes de `../assets/` :
   - modèles `.glb` compressés **meshopt** (EXT_meshopt_compression, sans perte) ;

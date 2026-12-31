@@ -117,18 +117,22 @@ class Slab {
 }
 
 export class InstancePool {
+  static cell(x, z, c) { return cellOf(x, z, c); }
+  /** S10 : une dalle existe-t-elle déjà pour cette pièce dans cette cellule ? (rien de plus à dessiner) */
+  has(src, cell) { return this.slabs.has(this.key(src, cell)); }
+  key(src, cell) { return [src.geometry.userData.atom || src.geometry.uuid, src.material.uuid, +src.castShadow, +src.receiveShadow, src.layers.mask, +!!src.instanceColor, cell].join('|'); }
   constructor(name, cell = CELL) { this.name = name; this.cell = cell; this.slabs = new Map(); }
   slab(src, cell) {
-    const atom = src.geometry.userData.atom || src.geometry.uuid;
-    const k = [atom, src.material.uuid, +src.castShadow, +src.receiveShadow, src.layers.mask, +!!src.instanceColor, cell].join('|');
+    const k = this.key(src, cell);
     let s = this.slabs.get(k); if (!s) this.slabs.set(k, s = new Slab(src, this.name + '@' + cell));
     return s;
   }
   /** Verse les InstancedMesh d'un groupe (et de ses descendants) dans la réserve. Le reste du groupe (maillages
    *  simples, panneaux…) reste dans le groupe, qui est ajouté à la scène s'il n'y est pas. */
-  add(group, shown = true) {
+  /** cell (S10) : cellule imposée, sinon celle du groupe */
+  add(group, shown = true, at = null) {
     group.updateMatrixWorld(true);
-    group.getWorldPosition(_v); const cell = cellOf(_v.x, _v.z, this.cell), h = { parts: [], rest: group, shown, pt: { x: _v.x, z: _v.z, r: group.userData.radius || 30, off: !shown } };
+    group.getWorldPosition(_v); const cell = at || cellOf(_v.x, _v.z, this.cell), h = { parts: [], rest: group, shown, pt: { x: _v.x, z: _v.z, r: group.userData.radius || 30, off: !shown } };
     const list = []; group.traverse(o => { if (o.isInstancedMesh && !o.isSkinnedMesh) list.push(o); });
     for (const m of list) {
       const n = m.count; if (!n) { m.parent.remove(m); continue; }
@@ -205,7 +209,8 @@ function depthMat() {
 
 /** Fusionne les coques de `blds` (chacun avec .grp, déjà dans la scène). Les groupes d'origine sont retirés de la
  *  scène (gardés en mémoire) ; renvoie le nombre de maillages créés. */
-export function mergeShells(blds) {
+/** join (S10, téléphone) : les coques ajoutées qui seraient seules dans leur maillage rejoignent le plus proche de même matière */
+export function mergeShells(blds, join = null) {
   const rows = Math.ceil(Math.max(1, blds.length) / HIDE_W);
   HIDE = new THREE.DataTexture(new Uint8Array(HIDE_W * rows * 4), HIDE_W, rows, THREE.RGBAFormat, THREE.UnsignedByteType);
   HIDE.needsUpdate = true;
@@ -227,6 +232,14 @@ export function mergeShells(blds) {
     }
     scene.remove(b.grp); b.grp.userData.merged = true;
   });
+  if (join) {
+    const base = (k) => { const q = k.split('#'); q[4] = ''; return q.join('#'); }, mid = (l) => { let x = 0, z = 0; for (const q of l.pts) { x += q.x; z += q.z; } return [x / l.pts.length, z / l.pts.length]; };
+    const all = [...buckets], keep = all.filter(([, l]) => l.pts.some((q) => !join(q.b)));
+    for (const [k, l] of all) if (l.pts.every((q) => join(q.b))) {
+      const m = mid(l); let to = null, bd = 1200; for (const [k2, l2] of keep) if (base(k2) === base(k)) { const n = mid(l2), d = Math.hypot(n[0] - m[0], n[1] - m[1]); if (d < bd) { bd = d; to = l2; } }
+      if (to) { to.geos.push(...l.geos); to.pts.push(...l.pts); buckets.delete(k); }
+    }
+  }
   let made = 0;
   for (const l of buckets.values()) {
     const g = mergeGeometries(l.geos, false); if (!g) throw new Error('batch : fusion des coques impossible');

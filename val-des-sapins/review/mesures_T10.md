@@ -8,7 +8,7 @@ station n'est repris).
 |---|---|
 | Collision avec un skieur (chute) | +1,6 |
 | Passage à moins de 3 m d'un skieur au-delà de 50 km/h | +0,6 (au plus toutes les 4 s) |
-| Plus de 32 km/h dans une station (front de neige, rues) | +0,5 (toutes les 2,5 s) |
+| Plus de 32 km/h en zone lente : à moins de 35 m d'un bâtiment de front de neige (commerce, terrasse ou gare, à moins de 350 m du nom d'un village ; S01) | +0,5 (toutes les 2,5 s, après 3 s de grâce à l'entrée) |
 | Motoneige à plus de 30 km/h à moins de 15 m d'un skieur | +0,5 (toutes les 2,5 s) |
 
 - **Indicateur** : 1 à 5 flocons, avec « Les pisteurs te surveillent » ou « Pisteurs à tes trousses ». Il prend la place

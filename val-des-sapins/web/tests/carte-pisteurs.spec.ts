@@ -69,9 +69,10 @@ test('pisteurs : vitesse sanctionnée en station seulement, fuite hors de vue', 
     const S = far.p.samples, a = S[far.i], b = S[far.i + 4], yaw = Math.atan2(b.x - a.x, b.z - a.z);
     s.teleport(a.x, a.z, yaw); s.clear(); s.setVel(Math.sin(yaw) * 15, 0, Math.cos(yaw) * 15); s.step(600);
     const heatPiste = s.VIG.heat;
-    // 2. en station, vite : infraction
-    const bd = s.BUILDINGS.find((q: any) => q.type === 'block'), sx = bd.x + Math.sin(bd.rot) * (bd.d / 2 + 15), sz = bd.z + Math.cos(bd.rot) * (bd.d / 2 + 15);
-    s.teleport(sx, sz, bd.rot); s.clear(); let heatStation = 0; for (let k = 0; k < 20 && !heatStation; k++) { s.setVel(Math.cos(bd.rot) * 12, 0, -Math.sin(bd.rot) * 12); s.step(6); heatStation = s.VIG.heat; }
+    // 2. en station, vite : infraction. S01 : la zone lente se limite aux fronts de neige (bâtiment commerçant d'un
+    // village) et la sanction attend 3 s de grâce après l'entrée : immeuble de front de neige, 4 s (80 × 6 pas de 1/120 s) au lieu de 1
+    const fr = s.slowFronts(), bd = fr.find((q: any) => q.type === 'block') || fr[0], sx = bd.x + Math.sin(bd.rot) * (bd.d / 2 + 15), sz = bd.z + Math.cos(bd.rot) * (bd.d / 2 + 15);
+    s.teleport(sx, sz, bd.rot); s.clear(); let heatStation = 0; for (let k = 0; k < 80 && !heatStation; k++) { s.setVel(Math.cos(bd.rot) * 12, 0, -Math.sin(bd.rot) * 12); s.step(6); heatStation = s.VIG.heat; }
     s.VIG.heat = 0; s.infraction(0, '');
     // 3. poursuite, puis on file à 450 m à découvert : le pisteur va où il nous a vus, ne nous rattrape pas, abandonne
     const p0 = { x: a.x, z: a.z }; s.teleport(p0.x, p0.z, 0); s.clear(); s.input.down = true; s.infraction(2.3, 'test');

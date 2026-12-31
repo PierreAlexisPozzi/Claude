@@ -19,6 +19,31 @@ import { PLAGNE } from './world-data';
 
 export let RIDER_LEVELS, LIFT_LEVEL, TIERS, CHRONO_REF, MEDAL_K, chronoPistes, medalTimes, DEFIS, STATS0, RIDER, R_KEY, riderDirty, riderSaveT, levelName, liftLocked, fmtUnit, fmtTime, TRACK_TTL, trackT, simT, LINE, cellFresh, rLastY, rLastX, rLastZ;
 
+/* S02 : indice de l'échantillon de la ligne de départ de chaque piste chronométrée (3 par défaut). Java part de S[9],
+   après l'épingle du haut : la ligne est franchie naturellement depuis le point de départ du jeu (Télésiège Bécoin,
+   L.out) et rien ne la déclenche vers Pavane ni en s'orientant sur place. Temps de référence recalé en conséquence
+   (65 → 61 s, CHRONO_REF). */
+export const CHRONO_K0 = { 'Java': 9 };
+export function chronoK0(p) { return CHRONO_K0[p.name] ?? 3; }
+/* S02, décision du directeur après réalisation : axe de la ligne de départ (cap, en radians) imposé quand S[k0] → S[k0+3]
+   ne convient pas. Puy du Fou tourne à angle droit autour de S[3] : l'axe S[3] → S[6] (cap −1,338) faisait 29° avec
+   l'approche tout droit depuis S[1] (cap −0,831) et 54° avec le skieur qui suit la piste (cap −0,395), refusé. L'axe
+   retenu est leur direction moyenne (−0,613) ; la ligne passe toujours par S[3]. */
+export const CHRONO_U = { 'Puy du Fou': -0.613 };
+/* S04 : cap de lancement (degrés), angle maximal entre la vitesse horizontale et l'axe u de la ligne pour que le
+   chrono d'une ligne armée parte (l'armement reste à 45°). 30° par défaut ; 20° pour Java, dont la ligne est longée en
+   biais (23° à 44°) par le skieur qui va du départ du jeu vers la Grande Pente. */
+export const CHRONO_CAP = { 'Java': 20 };
+export function chronoCap(p) { return CHRONO_CAP[p.name] ?? 30; }
+/* S05 : départ serré, en coupant l'intérieur du virage (côté w < 0 de la ligne) pour rejoindre la piste plus bas. Depuis
+   le départ du jeu, viser S[14] à S[16] de Java passe la ligne à w = −9,8 à −11,9 m et garde 19° à 26° de biais jusqu'à
+   s = 14 à 24 m, puis se remet dans l'axe ; un trajet vers la Grande Pente garde son biais (12,4° au moins jusqu'à 28 m).
+   wMin : bord intérieur de la ligne pour ces départs (au lieu de −hw) ; band : profondeur de la bande (m, au lieu de 12) ;
+   cap : cap de lancement strict (degrés) là où les règles de S04 ne s'appliquent pas ; wBiais : un franchissement en biais
+   à l'intérieur de cette limite n'a droit qu'au cap strict. Les autres pistes n'ont pas de départ serré. */
+export const CHRONO_SERRE = { 'Java': { wMin: -12.5, wBiais: -9.5, band: 28, cap: 8 } };
+export function chronoSerre(p) { return CHRONO_SERRE[p.name] ?? null; }
+
 export function __set_riderDirty(v) { return (riderDirty = v); }
 
 export function saveRider() { riderDirty = false; try { const { allOpen, ...keep } = RIDER; STORE.setItem(R_KEY, JSON.stringify(keep)); } catch (e) { /* storage blocked */ } settleLive(); }   // T9 : gains versés à chaque sauvegarde du carnet
@@ -164,7 +189,7 @@ CHRONO_REF = { 'Le Couloir': 88, 'La Grande Combe': 82, 'Le Balcon': 51, 'Le Mur
 if (PLAGNE) {   // the same rules on the real runs; times measured with the same test bot
   for (const k in LIFT_LEVEL) delete LIFT_LEVEL[k]; Object.assign(LIFT_LEVEL, { 'Téléski Dromadaire': 2, 'Télésiège Colorado': 3 });   // Dromadaire: the snowpark lift
   for (const k in CHRONO_REF) delete CHRONO_REF[k];
-  Object.assign(CHRONO_REF, { 'Stade de slalom Jean-Luc Crétier': 79, 'Grande Pente': 72, 'Java': 65, 'Gavotte': 185, 'Puy du Fou': 105, 'Mont Saint-Sauveur': 155, 'Émile Allais': 60, 'Crête-Côte': 48, 'École Aime 2000': 58, 'Snowpark': 38 });
+  Object.assign(CHRONO_REF, { 'Stade de slalom Jean-Luc Crétier': 79, 'Grande Pente': 72, 'Java': 61, 'Gavotte': 185, 'Puy du Fou': 105, 'Mont Saint-Sauveur': 155, 'Émile Allais': 60, 'Crête-Côte': 48, 'École Aime 2000': 58, 'Snowpark': 38 });
 }
 MEDAL_K = [1.5, 1.2, 1.0];
 chronoPistes = () => PISTES.filter(p => CHRONO_REF[p.name] && p.samples);

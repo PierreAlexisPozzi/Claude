@@ -7,13 +7,18 @@ import { cannons } from './cannons';
 import { IS_TOUCH, clamp, colorCanvasTex, lerp, smoothstep } from './core';
 import { makeLabel } from './furniture';
 import { detailMat, lambertVC, mergeParts, pbr } from './materials';
-import { BLEND, PLAGNE } from './world-data';
+import { ASSET_DATA, BLEND, PLAGNE } from './world-data';
 import { JACKETS } from './npcs';
 import { LIFTS, PISTES, ZN, ZR, clearGrid, pisteHeading, rasterSeg, tunnelLocal, tunnels, zoneAt } from './pistes';
 import { MAX_ANISO, scene } from './render';
 import { CELL, HALF, VN, gridH, heights, mulberry32, obstacles, rnd } from './terrain';
 
-export let DECKS, VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID;
+export let DECKS, VILLAGES, FLOOR, BAY, facadeTex, buildMats, snowRoofMat, plinthMat, WOOD, WOOD_D, SNOWC, CONC, STONEC, toWorld, P_, baseMats, STYLE, villageLabels, PAL, CUR_PAL, TERRACE_FOLK, CUR_FLOOR, TERRACES, CUR_PAQ, LE_FRANCE, SOCLES, SHOPS_TAKEN, REJECTED, CUR_FOOT, SLID, LATE_CHALETS;
+/* S10, lot 1 bis : places, orientations, dimensions et altitudes de toit calées sur le relevé laser de l'IGN (assets/batiments_cales.json,
+   tools/batiments_laser.py). CALE : le fichier, ou null (fichier absent : placement d'avant) ; CUR_ROOF : altitude du toit réel du
+   bâtiment en cours, dont le jeu tire le nombre d'étages. */
+export let CALE = null, CUR_ROOF = null;
+const levels = (top, base, min) => Math.max(min, Math.round((CUR_ROOF - top - base) / FLOOR));
 
 
 export function makeFacade(kind) {
@@ -216,11 +221,12 @@ export function footprintWhy(x, z, rot, w, d, maxDrop = 6, shop = false, liftIns
   return null;
 }
 
-export function claim(x, z, rot, w, d) {
+export function claim(x, z, rot, w, d, clear = true) {
   // collision: a row of circles along the long side, plus tree clearance
   const long = w >= d, L = long ? w : d, D = long ? d : w, r = D / 2 + 0.6;
   for (let u = -L / 2 + D / 2; u <= L / 2 - D / 2 + 0.01; u += Math.max(1, D / 2)) { const [px, pz] = long ? toWorld(x, z, rot, u, 0) : toWorld(x, z, rot, 0, u); obstacles.push({ x: px, z: pz, r }); }
   if (L <= D) obstacles.push({ x, z, r });
+  if (!clear) return;   // S07
   for (let u = -w / 2; u <= w / 2; u += 4) for (let v = -d / 2; v <= d / 2; v += 4) { const [px, pz] = toWorld(x, z, rot, u, v); rasterSeg(ZR, ZN - 1, px, pz, px, pz, 9, (ix, iz) => { clearGrid[iz * ZN + ix] = 1; }); }
 }
 
@@ -280,9 +286,11 @@ export function attachShops(b) {
   });
 }
 
-export function startGroup(x, z, rot, w, d) {
+export function startGroup(x, z, rot, w, d, low = 0) {
   // T5 ter : un immeuble à terrasse a son rez-de-chaussée au niveau de la neige du front de neige (CUR_FLOOR)
-  const top = CUR_FLOOR != null ? CUR_FLOOR : groundMax(x, z, w, d, rot) + 0.3, y0 = Math.min(groundMin(x, z, w, d, rot), top - 0.3);
+  let top = CUR_FLOOR != null ? CUR_FLOOR : groundMax(x, z, w, d, rot) + 0.3;
+  if (CUR_ROOF != null && CUR_FLOOR == null && top + low > CUR_ROOF + 1) top = Math.max(groundMin(x, z, w, d, rot) + 0.3, CUR_ROOF + 1 - low);   // S10 : bâtiment bas dans la pente, côté amont enterré comme en vrai
+  const y0 = Math.min(groundMin(x, z, w, d, rot), top - 0.3);
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = rot;
   // the foundation down the slope: stone under the procedural chalets; in La Plagne the facade material runs down to
   // the ground (board-formed concrete under the slabs and towers, cream render under the wood residences)
@@ -294,8 +302,9 @@ export function startGroup(x, z, rot, w, d) {
 
 /* photo 2: wood-clad residence on a stone arcade, balconies on every floor, cross gables */
 export function bldWoodRes(x, z, rot, w, d) {
-  const pal = CUR_PAL, floors = 3 + (rnd() < 0.5 ? 1 : 0) + (w > 30 ? 1 : 0) + (pal ? 1 : 0), gf = 3.4;
-  const { grp, top, y0 } = startGroup(x, z, rot, w, d), parts = [], rails = [];
+  const pal = CUR_PAL; let floors = 3 + (rnd() < 0.5 ? 1 : 0) + (w > 30 ? 1 : 0) + (pal ? 1 : 0); const gf = 3.4, rise = 0.55 * (d / 2 + 0.9);
+  const { grp, top, y0 } = startGroup(x, z, rot, w, d, gf + FLOOR + rise), parts = [], rails = [];
+  if (CUR_ROOF != null) floors = levels(top, gf + rise, 1);
   BUILDINGS.push({ type: 'woodres', x, z, rot, w, d, top, y0, floors, grp, detail: null, pal });
   attachShops(BUILDINGS[BUILDINGS.length - 1]);
   facadeMesh(grp, pal ? pal.ground : 'arcade', w, gf, d, 0, top + gf / 2, 0, 3.4);
@@ -318,10 +327,21 @@ export function bldWoodRes(x, z, rot, w, d) {
   finish(grp, parts, rails);
 }
 
+/** B45 : balcons en saillie d'un bâtiment, mêmes cotes que bldWoodRes, bldStoneChalet, bldPlSlab et leurs versions
+ *  détaillées : { faces [nu, nv], y (dessus de la première dalle), n (étages), k (part de la façade), out (saillie) }, ou null.
+ *  Les étages du Paquebot sont en retrait : rien ne dépasse de son emprise. */
+export function balconiesOf(b) {
+  if (b.type === 'woodres') return { faces: [[0, 1], [0, -1]], y: b.top + 3.4, n: b.floors, k: 0.92, out: 1.4 };
+  if (b.type === 'chalet') return { faces: [[0, 1]], y: b.top + b.sf * FLOOR, n: b.wf, k: 0.85, out: 1.35 };
+  if (b.pal && (b.type === 'block' || b.type === 'tower')) return { faces: b.pal.tower ? [[0, 1], [0, -1], [1, 0], [-1, 0]] : [[0, 1], [0, -1]], y: b.top + b.gf, n: b.floors - 1, k: 1, out: b.pal.tower ? 1.0 : 1.3 };
+  return null;
+}
+
 /* photo 3: stone ground floors, timber upper floors, carved balconies, heavy snow */
 export function bldStoneChalet(x, z, rot, w, d, small) {
-  const sf = small ? 1 : 2, wf = small ? 1 : 2;
-  const { grp, top, y0 } = startGroup(x, z, rot, w, d), parts = [], rails = [];
+  let sf = small ? 1 : 2, wf = small ? 1 : 2; const rise = 0.6 * (d / 2 + 0.9);
+  const { grp, top, y0 } = startGroup(x, z, rot, w, d, 2 * FLOOR + rise), parts = [], rails = [];
+  if (CUR_ROOF != null) { const n = levels(top, rise, 2); sf = n > 3 ? 2 : 1; wf = n - sf; }
   BUILDINGS.push({ type: 'chalet', x, z, rot, w, d, top, y0, sf, wf, grp, detail: null });
   facadeMesh(grp, 'stone', w, sf * FLOOR, d, 0, top + sf * FLOOR / 2, 0);
   facadeMesh(grp, 'chaletwood', w - 0.2, wf * FLOOR, d - 0.2, 0, top + sf * FLOOR + wf * FLOOR / 2, 0);
@@ -414,8 +434,8 @@ export function facadeMerged(grp, kind, boxes) {
 
 // slab or tower: ground floor (shops on the snow front), loggia floors with slabs, timber parapets and fins, flat roof
 export function bldPlSlab(x, z, rot, w, d) {
-  const pal = CUR_PAL, floors = pal.floors, gf = 3.4, type = pal.tower ? 'tower' : 'block';
-  const { grp, top, y0 } = startGroup(x, z, rot, w, d), parts = [];
+  const pal = CUR_PAL, gf = 3.4, type = pal.tower ? 'tower' : 'block';
+  const { grp, top, y0 } = startGroup(x, z, rot, w, d, gf + FLOOR + 0.9), parts = [], floors = CUR_ROOF != null && !pal.bridge ? 1 + levels(top, gf + 0.9, 1) : pal.floors;
   BUILDINGS.push({ type, x, z, rot, w, d, top, y0, floors, grp, detail: null, pal, gf });
   const ent = BUILDINGS[BUILDINGS.length - 1];
   if (pal.bridge) ent.shopList = []; else attachShops(ent);   // T6 : commerces d'après OSM (sinon : logements)
@@ -500,6 +520,7 @@ export function bldLeFrance(x, z, rot, w, d) {
     boxP(parts, L + 0.1, 0.6, D + 0.1, a, y + 3.6, v, '#f0efe9');                     // bandeau blanc
     boxP(parts, L - 0.2, 0.35, D - 0.2, a, y + 4.05, v, SNOWC);
     claim(...at(a, v), rot, L, D);
+    { const [cx, cz] = at(a, v); SOCLES.push({ x: cx, z: cz, rot, w: L, d: D, nv: sd, b: B2 }); }   // B45 : hors de l'emprise de l'aile ; connu des portes et de la caméra de seuil
   }
   { const B0 = wings[0], u = e0 + 3.5, yt = B0.top + B0.gf + (B0.floors - 1) * FLOOR;
     boxP(parts, 7, yt - B0.top + 1.5, 9, u, (B0.top + yt + 1.5) / 2, -sd * (d / 2 - 2), '#8a5a35');
@@ -509,15 +530,17 @@ export function bldLeFrance(x, z, rot, w, d) {
 
 // the Paquebot des neiges: modules along its length, the roofline in three waves, every floor stepped back on both faces
 export function bldPlPaquebot(x, z, rot, w, d) {
-  const pal = CUR_PAL, n = Math.max(3, Math.round(w / 20)), mw = w / n, step = 1.15, Q = CUR_PAQ;
+  const pal = CUR_PAL, Q = CUR_PAQ, C = Q && Q.cale, n = C ? C.length : Math.max(3, Math.round(w / 20));
   for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n, floors = Math.round(7 + 6 * (0.5 + 0.5 * Math.cos(2 * Math.PI * 3 * (t - 1 / 6))));
-    const u = -w / 2 + (i + 0.5) * mw, [mx, mz] = toWorld(x, z, rot, u, 0);
+    let mw = w / n, step = 1.15; const t = (i + 0.5) / n; let floors = Math.round(7 + 6 * (0.5 + 0.5 * Math.cos(2 * Math.PI * 3 * (t - 1 / 6))));
+    const u = -w / 2 + (i + 0.5) * mw; let [mx, mz] = toWorld(x, z, rot, u, 0);
+    if (C) { [mx, mz, rot, mw, d] = C[i]; CUR_ROOF = C[i][5]; }   // S10 : la barre réelle, coudée
     // T6 : rez-de-chaussée par paliers au niveau de la neige (gfl : six paliers par module) ; top = le plus bas, et le
     // premier étage au-dessus du plus haut
     const gfl = Q && Q.gfl[i], gf = gfl ? 3.4 + Math.max(...gfl) - Math.min(...gfl) : 3.4;
     if (gfl) CUR_FLOOR = Math.min(...gfl);
     const { grp, top, y0 } = startGroup(mx, mz, rot, mw, d), parts = [], boxes = [];
+    if (C) { floors = levels(top, gf + 0.5, 3); step = Math.min(1.15, Math.max(0.35, (d - 10) / 2 / floors)); CUR_ROOF = null; }   // gradins répartis sur la profondeur réelle
     BUILDINGS.push({ type: 'paquebot', x: mx, z: mz, rot, w: mw, d, top, y0, floors, grp, detail: null, pal, step, gf, gfl: gfl || null });
     const ent = BUILDINGS[BUILDINGS.length - 1]; attachShops(ent);
     const gk = !ent.shopList || ent.shopList.length ? 'shops' : pal.facade;   // T6 : rez-de-chaussée de logements sans commerce
@@ -543,18 +566,36 @@ export function bldPlPaquebot(x, z, rot, w, d) {
 // La Plagne: every surveyed building (largest first) as the closest of the game's building types, where it does
 // not sit on a run or a lift line; the high-rise stations (Plagne Centre, Aime 2000) get blocks, towers and the
 // long stepped "paquebot", the later villages wood-clad residences and chalets
+/* S07 : les chalets sont les plus petits, donc les derniers de la liste ; la limite du téléphone (90) les écartait tous.
+   Sur téléphone, la boucle continue donc jusqu'au rang 150, comme sur ordinateur, mais au-delà de 90 seuls les chalets
+   sont construits. Les autres bâtiments sont comptés : leur emprise et leurs commerces sont réservés le temps de la
+   boucle (le verdict d'emplacement des chalets suivants est alors celui de l'ordinateur), puis rendus à la fin.
+   Deux de ces chalets portent un commerce d'OSM sur ordinateur, dont un avec terrasse : sur téléphone ils restent de
+   simples chalets, sinon des commerçants déménageraient et les clients des autres terrasses seraient repartagés. */
+const CAP = 150, CAP_TOUCH = 90;
+/* le chalet de rang 151, seul dans son secteur, ne partage ses matières avec aucun voisin : la vue face à sa porte passait
+   de 377 à 414 appels de dessin, au-delà du plafond de 400. Il reste propre à l'ordinateur. */
+const LATE_SKIP = [188, -1216];
 export function buildPlagneBuildings() {
   const hamlets = PLAGNE.places.filter(q => q.kind !== 'peak');
   for (const q of hamlets) villageLabels.push({ name: q.name, x: q.x, z: q.z });
-  const list = PLAGNE.buildings.slice().sort((a, b) => b.w * b.d - a.w * a.d), cap = IS_TOUCH ? 90 : 150;   // ~5 draw calls each: keep the dense stations affordable
-  let placed = 0;
+  const list = PLAGNE.buildings.slice().sort((a, b) => b.w * b.d - a.w * a.d), full = IS_TOUCH ? CAP_TOUCH : CAP;   // ~5 draw calls each: keep the dense stations affordable
+  let placed = 0, built = 0;
+  const rel = globalThis.__releve; if (rel) Object.assign(rel, { h: heights.slice(), c: clearGrid.slice() });   // S10 bis : relevé de la station d'origine (tools/station-origine.mjs)
+  CALE = !rel && ASSET_DATA['batiments_cales.json'] || null;
+  if (CALE) {   // relief et zones sans arbres de la station d'origine, tels quels : relief, pistes et forêt ne bougent pas
+    for (const [i, h] of CALE.relief.concat(IS_TOUCH ? CALE.reliefTel : CALE.reliefOrdi)) heights[i] = h;
+    for (const L of [CALE.semis, IS_TOUCH ? CALE.semisTel : CALE.semisOrdi]) for (let k = 0, i = 0; k < L.length; k += 2) { i += L[k]; for (let e = i + L[k + 1]; i < e; i++) clearGrid[i] = 1; }
+  }
+  const heldObst = new Set(), heldShops = [];   // S07 : réservations des bâtiments comptés sans être construits
   for (const b of list) {
-    if (placed >= cap) break;
+    if (placed >= CAP) break;
     let w = b.w, d = b.d, rot = b.rot;
     if (d > w) { [w, d] = [d, w]; rot -= Math.PI / 2; }
+    const foot = { x: b.x, z: b.z, rot, w, d };
     const town = hamlets.reduce((m, q) => Math.hypot(q.x - b.x, q.z - b.z) < Math.hypot(m.x - b.x, m.z - b.z) ? q : m, hamlets[0]).name;
     const modern = /Centre|Aime/.test(town), area = w * d, nm = b.name || '', hsh = (hashSeed(b.x, b.z, 3) % 1000) / 1000;
-    let spec, pal = null;
+    let spec, pal = null, chalet = false;
     if (b.kind === 'construction' || /dameuse|Parking/i.test(nm) && area > 2000) continue;
     if (/Paquebot/i.test(nm)) { pal = PAL.aime; spec = { b: bldPlPaquebot, w: Math.min(w, 205), d: clamp(d, 30, 40) }; }
     else if (/Le France/i.test(nm)) { pal = { ...PAL.france, floors: Math.max(2, Math.round((b.h || 29) / FLOOR)), tower: false }; spec = { b: bldLeFrance, w: Math.min(w, 102), d: clamp(d, 16, 20) }; }   // 28,8 m (BD TOPO) : 10 niveaux, comme sur les photos
@@ -572,11 +613,22 @@ export function buildPlagneBuildings() {
     // bas, au lieu de chalets de pierre au milieu de la station
     else if (modern && area > 90 && b.levels > 0) { pal = { ...(/Aime/.test(town) ? PAL.aime : PAL.centre), floors: Math.max(2, Math.min(b.levels, 4)), tower: false }; spec = { b: bldPlSlab, w: clamp(w, 10, 40), d: clamp(d, 8, 14) }; }
     else if (area > 160) { pal = PAL.village; spec = { b: bldWoodRes, w: clamp(w, 18, 46), d: clamp(d, 11, 15) }; }
-    else spec = { b: (x, z, r, ww, dd) => bldStoneChalet(x, z, r, ww, dd, area < 110), w: clamp(w, 9, 16), d: clamp(d, 8, 11) };
+    else { chalet = true; spec = { b: (x, z, r, ww, dd) => bldStoneChalet(x, z, r, ww, dd, area < 110), w: clamp(w, 9, 16), d: clamp(d, 8, 11) }; }
     // the landmarks stand where they are, whatever runs past them; everything else keeps off runs and lift lines
     const landmark = spec.b === bldPlPaquebot || spec.b === bldLeFrance || /Club Med/i.test(nm);
-    let bx = b.x, bz = b.z, stationIn = null;
-    if (landmark) {   // where a lift line runs into it (the gondola arrives at the end of the Paquebot), keep the longest clear stretch
+    let bx = b.x, bz = b.z, stationIn = null, roof = null;
+    const cal = CALE && spec.b !== bldLeFrance ? CALE.bat[b.id] : undefined;
+    if (CALE && spec.b !== bldLeFrance) {   // S10 : place calée sur le laser ; absent : refusé comme avant ; 0 : aucun volume réel
+      if (cal === undefined) continue;
+      const over = placed >= full;
+      if (cal === 0) { if (spec.b === bldWoodRes && !over) rnd(); placed++; continue; }   // le tirage du générateur partagé reste à sa place
+      if (spec.b !== bldPlPaquebot) {
+        const inF = (px, pz) => { const c = Math.cos(rot), sn = Math.sin(rot), fx = px - b.x, fz = pz - b.z; return Math.abs(fx * c - fz * sn) < w / 2 + 20 && Math.abs(fx * sn + fz * c) < d / 2 + 20; };
+        if (shopsNear(b.x, b.z, rot, w, d)) stationIn = LIFTS.find(L => L.B && (inF(L.B.x, L.B.z) || inF(L.T.x, L.T.z))) || null;
+        [bx, bz, rot, spec.w, spec.d, roof] = cal;
+        if (modern && area > 220 && pal && pal !== PAL.village) { const tower = Math.max(spec.w, spec.d) < 28 && Math.min(spec.w, spec.d) >= 12 && roof - groundMax(bx, bz, spec.w, spec.d, rot) > 25; if (tower !== !!pal.tower && !/Club Med/i.test(nm)) pal = { ...pal, ...(tower && /Centre/.test(town) ? PAL.tower : {}), tower }; }
+      } else pal = { ...pal };
+    } else if (landmark) {   // where a lift line runs into it (the gondola arrives at the end of the Paquebot), keep the longest clear stretch
       const cols = []; for (let u = -spec.w / 2; u <= spec.w / 2; u += 4) cols.push([u, landmarkOK(...toWorld(b.x, b.z, rot, u, 0), rot, 4, spec.d)]);
       let best = null, cur = null; for (const [u, ok] of cols) { if (ok) { cur = cur ? [cur[0], u] : [u, u]; if (!best || cur[1] - cur[0] > best[1] - best[0]) best = cur.slice(); } else cur = null; }
       if (!best || best[1] - best[0] < 40) { console.info('La Plagne: landmark not placed', nm); continue; }
@@ -602,18 +654,30 @@ export function buildPlagneBuildings() {
       }
       if (why) { REJECTED.push({ x: b.x, z: b.z, w: spec.w, d: spec.d, name: nm, kind: b.kind, why, rank: list.indexOf(b), tried }); continue; }
     }
-    if (spec.b !== bldLeFrance) claim(bx, bz, rot, spec.w, spec.d);   // Le France : seules ses ailes font obstacle (bldLeFrance)
+    let lateShops = null; const late = placed >= full;   // S07 : au-delà de la limite du téléphone
+    if (cal && spec.b !== bldPlPaquebot && !late && Math.hypot(bx - b.x, bz - b.z) + Math.abs(spec.w - w) > 0.5) LATE_CHALETS.push({ x: bx, z: bz, rot, w: spec.w, d: spec.d });   // S10 : arbres et rochers retirés à la nouvelle place, sans toucher au semis
+    if (late) {
+      const o0 = obstacles.length, s0 = new Set(SHOPS_TAKEN);
+      const B = { x: bx, z: bz, rot, w: spec.w, d: spec.d } as any;
+      CUR_FOOT = foot; attachShops(B); CUR_FOOT = null; lateShops = B.shopList;
+      for (const i of SHOPS_TAKEN) if (!s0.has(i)) heldShops.push(i);
+      if (!chalet || Math.hypot(bx - LATE_SKIP[0], bz - LATE_SKIP[1]) < 5) { claim(bx, bz, rot, spec.w, spec.d, false); for (let i = o0; i < obstacles.length; i++) heldObst.add(obstacles[i]); placed++; continue; }
+      LATE_CHALETS.push({ x: bx, z: bz, rot, w: spec.w, d: spec.d });   // arbres et rochers retirés après leur placement (vegetation.ts) : la forêt ne change pas ailleurs
+    }
+    if (cal && spec.b === bldPlPaquebot) for (const q of cal) { claim(q[0], q[1], q[2], q[3] + 4, q[4], false); LATE_CHALETS.push({ x: q[0], z: q[1], rot: q[2], w: q[3], d: q[4] }); }
+    else if (spec.b !== bldLeFrance) claim(bx, bz, rot, spec.w, spec.d, !late && !cal);   // Le France : seules ses ailes font obstacle (bldLeFrance)
     // T5 ter : la façade avant (v > 0 : galerie, commerces, terrasse) est tournée vers le front de neige
-    if (frontSide(bx, bz, rot, spec.w, spec.d) < 0) rot += Math.PI;
+    if (!(cal && spec.b === bldPlPaquebot) && frontSide(bx, bz, rot, spec.w, spec.d) < 0) rot += Math.PI;
     const tp = spec.b === bldPlPaquebot || spec.b === bldLeFrance ? null : planTerrace(bx, bz, rot, spec.w, spec.d, isPC(pal));
     // T6 : Aime 2000 d'après les photos fournies — front de neige du Paquebot, replat au pied des autres immeubles
-    const paq = spec.b === bldPlPaquebot ? planPaquebot(bx, bz, rot, spec.w, spec.d) : null;
+    const paq = spec.b === bldPlPaquebot ? cal ? planPaquebotCale(cal) : planPaquebot(bx, bz, rot, spec.w, spec.d) : null;
     const fr = !tp && !paq && /Aime/.test(town) && pal && pal !== PAL.village && frontScore(bx, bz, rot, spec.w, spec.d, 1) <= 60 ? planFront(bx, bz, rot, spec.w, spec.d) : null;
     if (fr) {
       const g0 = groundMax(bx, bz, spec.w, spec.d, rot) + 0.3;
       CUR_FLOOR = fr.L;
       if (pal.floors) pal = { ...pal, floors: Math.max(2, pal.floors + Math.round((g0 - fr.L) / FLOOR)) };
     }
+    if (tp && late) TERRACES.pop();   // S07 : la neige est aplanie comme sur ordinateur (même altitude), sans la terrasse
     if (tp) {
       const g0 = groundMax(bx, bz, spec.w, spec.d, rot) + 0.3;
       flattenRect(bx, bz, rot, tp.uc - tp.W / 2 - 1, tp.uc + tp.W / 2 + 1, spec.d / 2 - 1.5, spec.d / 2 + tp.g + tp.D + 1, tp.L);
@@ -622,10 +686,12 @@ export function buildPlagneBuildings() {
       if (pal && pal !== PAL.village && pal.floors) pal = { ...pal, floors: Math.max(2, pal.floors + Math.round((g0 - tp.L) / FLOOR)) };
     }
     const n0 = BUILDINGS.length;
-    CUR_FOOT = { x: b.x, z: b.z, rot, w, d };   // emprise IGN : les commerces qu'elle contient vont à cet immeuble
+    CUR_FOOT = foot;   // emprise IGN : les commerces qu'elle contient vont à cet immeuble
     const o0 = obstacles.length;
-    CUR_PAL = pal; CUR_PAQ = paq; spec.b(bx, bz, rot, spec.w, spec.d); CUR_PAL = null; CUR_FLOOR = null; CUR_PAQ = null; placed++;
-    for (let i = n0; i < BUILDINGS.length; i++) if (!BUILDINGS[i].shopList) attachShops(BUILDINGS[i]);   // chalets et autres : vitrines OSM ou logements
+    CUR_PAL = pal; CUR_PAQ = paq; CUR_ROOF = CALE && spec.b === bldLeFrance ? CALE.france : roof; spec.b(bx, bz, rot, spec.w, spec.d); CUR_ROOF = null; CUR_PAL = null; CUR_FLOOR = null; CUR_PAQ = null; placed++; built++;
+    for (let i = n0; i < BUILDINGS.length; i++) if (late) Object.assign(BUILDINGS[i], { shopList: [], late: true, noShops: CALE && lateShops });   // S10 : noShops, place des vitrines de l'ordinateur laissée libre, même porte (doors.ts)
+      else if (!BUILDINGS[i].shopList) attachShops(BUILDINGS[i]);   // chalets et autres : vitrines OSM ou logements
+    for (let i = n0; i < BUILDINGS.length; i++) BUILDINGS[i].src = b.id;
     CUR_FOOT = null;
     if (stationIn) {   // la gare reste accessible : pas d'obstacle de cet immeuble autour de la gare, de l'embarquement et de l'arrivée
       const pts = [stationIn.board, stationIn.exit && { x: stationIn.exit[0], z: stationIn.exit[1] }].filter(Boolean);
@@ -634,13 +700,16 @@ export function buildPlagneBuildings() {
     }
     // T6 : pas de sapins au cœur ni sur le front de neige de Plagne Centre : 25 m autour des immeubles, 45 m devant leur
     // façade avant
-    if (/Centre/.test(town)) for (let i = n0; i < BUILDINGS.length; i++) { const B = BUILDINGS[i]; clearRect(B.x, B.z, B.rot, -B.w / 2 - 25, B.w / 2 + 25, -B.d / 2 - 25, B.d / 2 + 45); }
-    if (tp && BUILDINGS.length > n0) BUILDINGS[BUILDINGS.length - 1].terrace = tp;
+    if (/Centre/.test(town) && !CALE) for (let i = n0; i < BUILDINGS.length; i++) { const B = BUILDINGS[i]; clearRect(B.x, B.z, B.rot, -B.w / 2 - 25, B.w / 2 + 25, -B.d / 2 - 25, B.d / 2 + 45); }
+    if (tp && BUILDINGS.length > n0) BUILDINGS[BUILDINGS.length - 1][late ? 'noTerrace' : 'terrace'] = tp;   // S07 : noTerrace, place gardée libre pour la porte (doors.ts)
     if (paq) for (const t of paq.decks) if (BUILDINGS[n0 + t.k]) BUILDINGS[n0 + t.k].terrace = t;
     if (fr && BUILDINGS.length > n0) { const b = BUILDINGS[BUILDINGS.length - 1]; FRONTS.push({ x: b.x, z: b.z, rot: b.rot, w: b.w, d: b.d, L: fr.L, top: b.top, ok: fr.ok }); }
   }
-  console.info('La Plagne: ' + placed + ' buildings of ' + list.length);
+  for (let i = obstacles.length - 1; i >= 0 && heldObst.size; i--) if (heldObst.delete(obstacles[i])) obstacles.splice(i, 1);
+  for (const i of heldShops) SHOPS_TAKEN.delete(i);
+  console.info('La Plagne: ' + built + ' buildings of ' + list.length);
   buildTerraces();
+  if (rel) { rel.relief = []; heights.forEach((h, i) => { if (h !== rel.h[i]) rel.relief.push([i, h]); }); rel.semis = []; clearGrid.forEach((c, i) => { if (c !== rel.c[i]) rel.semis.push(i); }); rel.h = rel.c = null; }
 }
 
 /* ---------------- T5 ter : front de neige, terrasses d'après OpenStreetMap ----------------
@@ -674,6 +743,7 @@ export function planTerrace(x, z, rot, w, d, pc) {
   const W = clamp(w * 0.55, 10, 20), D = 8, g = pc ? GALLERY.depth + 0.4 : 0.6;
   const uc = clamp(vs.reduce((m, [, u]) => m + u, 0) / vs.length, -w / 2 + W / 2, w / 2 - W / 2);
   const at = (u, v) => [x + u * ca + v * sa, z - u * sa + v * ca];
+  if (CALE) { const t = flatSpot(at, w, d, W, D, uc, g) || (W > 12 && flatSpot(at, w, d, 12, D, uc, g)) || flatSpot(at, w, d, 10, D, uc, g) || flatSpot(at, w, d, 10, 6, uc, g); if (!t) { TERRACES.why['pente'] = (TERRACES.why['pente'] || 0) + 1; return null; } Object.assign(t, { venues: vs.length, outdoor: vs.some(([q]) => q.outdoor) ? 1 : 0, src: 'osm' }); TERRACES.push(t); return t; }
   let L = 0, n = 0, lo = 1e9, hi = -1e9;
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) { const [px, pz] = at(uc - W / 2 + i * W / 4, d / 2 + g + j * D / 2), h = gridH(px, pz); L += h; n++; lo = Math.min(lo, h); hi = Math.max(hi, h); }
   L /= n;
@@ -682,6 +752,21 @@ export function planTerrace(x, z, rot, w, d, pc) {
   const z0 = zoneWhy(at, uc, W, D, d, g); if (z0) return why(z0);
   const t = { uc, W, D, g, L: Math.round(L * 100) / 100, venues: vs.length, outdoor: vs.some(([q]) => q.outdoor) ? 1 : 0, src: 'osm' };
   TERRACES.push(t); return t;
+}
+/** S10 : le relief ne bouge plus ; la terrasse va, devant la façade avant, là où la neige est à plat (à 13 cm près, 3 m autour),
+ *  au plus près du point voulu ; null s'il n'y a pas de place. */
+function flatSpot(at, w, d, W, D, uc, g0, reach = 9) {
+  let best = null; const u0 = Math.min(0, W / 4 - w / 2), u1 = Math.max(0, w / 2 - W / 4), us = [clamp(uc, u0, u1)];   // d'abord juste devant la vitrine
+  for (let u = u0; u <= u1 + 1e-6; u += 0.5) us.push(u);
+  for (const u of us) for (let g = g0; g <= g0 + reach; g += 0.5) {
+    let lo = 1e9, hi = -1e9;
+    for (let a = -W / 2 - 3; a <= W / 2 + 3 + 1e-6 && hi - lo < 0.29; a += (W + 6) / 12) for (let v = d / 2 + g - 3; v <= d / 2 + g + D + 3 + 1e-6; v += (D + 6) / 10) { const h = gridH(...at(u + a, v)); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    const c = Math.abs(u - uc) + 2 * (g - g0); if (hi - lo >= 0.29 || (best && best.c <= c)) continue;
+    if (zoneWhy(at, u, W - 14, D - 6, d, g)) continue;
+    best = { c, uc: u, W, D, g, L: (lo + hi) / 2 };
+  }
+  if (best) delete best.c;
+  return best;
 }
 /** Zone aplanie pour de bon autour d'une terrasse (terrasse + 9 m) : ni bord de carte, ni piste, ni remontée, ni autre
  *  immeuble (dans le raccord, de 9 à 15 m, ces endroits-là sont simplement laissés tels quels : flattenRect). */
@@ -698,6 +783,7 @@ function zoneWhy(at, uc, W, D, d, g) {
 /** Aplanit la neige à L dans un rectangle de la façade (repère u, v), pleinement jusqu'à 9 m autour (les sommets de la
  *  grille de 6,25 m qui portent les triangles), raccord en douceur jusqu'à 15 m. */
 export function flattenRect(x, z, rot, u0, u1, v0, v1, L) {
+  if (CALE) return;   // S10 : relief de la station d'origine, déjà en place
   const ca = Math.cos(rot), sa = Math.sin(rot), R = Math.hypot(u1 - u0, v1 - v0) / 2 + 16;
   const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, cx = x + cu * ca + cv * sa, cz = z - cu * sa + cv * ca;
   const i0 = Math.max(0, Math.floor((cx - R + HALF) / CELL)), i1 = Math.min(VN - 1, Math.ceil((cx + R + HALF) / CELL));
@@ -726,6 +812,7 @@ export function flattenRect(x, z, rot, u0, u1, v0, v1, L) {
 export let FRONTS = [];
 /** Met la neige au niveau prof(u) dans la bande [u0,u1]×[v0,v1] du repère de la façade, raccord sur `blend` m. */
 export function fillBand(x, z, rot, u0, u1, v0, v1, prof, blend = 6, keep = Infinity) {
+  if (CALE) return null;
   const ca = Math.cos(rot), sa = Math.sin(rot), R = Math.hypot(u1 - u0, v1 - v0) / 2 + blend + CELL;
   const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, cx = x + cu * ca + cv * sa, cz = z - cu * sa + cv * ca;
   const i0 = Math.max(0, Math.floor((cx - R + HALF) / CELL)), i1 = Math.min(VN - 1, Math.ceil((cx + R + HALF) / CELL));
@@ -794,6 +881,22 @@ export function planPaquebot(x, z, rot, w, d) {
   }
   return P;
 }
+/** S10 : le Paquebot calé sur la barre réelle : mêmes règles, tranche par tranche, sur le relief déjà en place */
+function planPaquebotCale(C) {
+  const np = 6, P = { n: C.length, np, gfl: [], decks: [], cale: C };
+  for (const [x, z, rot, w, d] of C) {
+    const at = (u, v) => toWorld(x, z, rot, u, v), row = [];
+    for (let s = 0; s < np; s++) { const u0 = -w / 2 + s * w / np, du = w / np, m = meanH(at, u0 + du / 4, u0 + du * 3 / 4, d / 2 + 0.6, d / 2 + 2.6, du / 4); row.push(Math.round((m.lo + m.hi) * 50) / 100); }
+    P.gfl.push(row);
+  }
+  for (const q of [{ W: 12, D: 10, ks: [0, 1, 2] }, { W: 12, D: 8, ks: [3, 2, 4, 5] }]) for (const k of q.ks) {
+    if (P.decks.some(t => t.k === k)) continue;
+    const [x, z, rot, w, d] = C[k], t = flatSpot((u, v) => toWorld(x, z, rot, u, v), w, d, q.W, q.D, 0, 0.6, 3), lo = Math.min(...P.gfl[k]); if (!t || Math.abs(lo - t.L) > 0.3) continue;
+    P.gfl[k] = P.gfl[k].map(y => Math.max(t.L, Math.abs(y - t.L) < 0.3 ? t.L : y));   // rez-de-chaussée au niveau de la terrasse
+    Object.assign(t, { venues: 0, outdoor: 1, src: 'photo', k }); TERRACES.push(t); P.decks.push(t); break;
+  }
+  return P;
+}
 /** Autres immeubles d'Aime 2000 : rez-de-chaussée au niveau de la neige médiane devant la façade avant (étages ajoutés
  *  si le sol descend côté front de neige), replat de neige devant elle là où l'écart ne dépasse pas 2,5 m (au-delà, le
  *  relief est laissé : bout de façade en pente). null si moins de 60 % de la façade peut être mis à niveau, ou si une
@@ -803,6 +906,11 @@ export function planFront(x, z, rot, w, d) {
   const hs = [];
   for (let u = -w / 2 + 1; u <= w / 2 - 1 + 1e-6; u += 2) for (let v = d / 2 + 3; v <= d / 2 + 9; v += 2) hs.push(gridH(...at(u, v)));
   hs.sort((a, b) => a - b);
+  if (CALE) {   // S10 : relief en place ; le rez-de-chaussée se met au niveau de neige le plus répandu au pied de la façade, s'il y en a un
+    const f = []; for (let u = -w / 2 + 1; u <= w / 2 - 1; u += 1) for (let v = d / 2 + 0.5; v <= d / 2 + 4; v += 0.5) f.push(gridH(...at(u, v)));
+    f.sort((a, b) => a - b); let n = 0, k = 0; for (let i = 0, j = 0; j < f.length; j++) { while (f[j] - f[i] > 0.66) i++; if (j - i + 1 > n) { n = j - i + 1; k = (f[i] + f[j]) / 2; } }
+    return n / f.length >= 0.52 ? { L: k, ok: Math.round(n / f.length * 100) / 100 } : why('pente');
+  }
   const L = Math.round(hs[hs.length >> 1] * 100) / 100, ok = hs.filter(h => Math.abs(h - L) <= 2.5).length / hs.length;
   if (ok < 0.6) return why('pente');
   for (let u = -w / 2 - 2; u <= w / 2 + 2; u += 2) for (let v = d / 2 - 1; v <= d / 2 + 8; v += 2) {
@@ -822,7 +930,7 @@ export function buildTerraces() {
     const t = b.terrace; if (!t) continue;
     const [cx, cz] = toWorld(b.x, b.z, b.rot, t.uc, b.d / 2 + t.g + t.D / 2);
     buildDeck(cx, cz, b.rot, t.W, t.D, t.L, hashSeed(cx, cz, 41), true, share);
-    claim(cx, cz, b.rot, t.W, t.D); t.cx = cx; t.cz = cz; t.rot = b.rot; t.floor = b.top; n++;
+    claim(cx, cz, b.rot, t.W, t.D, !CALE); if (CALE) LATE_CHALETS.push({ x: cx, z: cz, rot: b.rot, w: t.W, d: t.D }); t.cx = cx; t.cz = cz; t.rot = b.rot; t.floor = b.top; n++;
   }
   console.info('La Plagne: ' + n + ' terraces (OSM venues, photos), ' + TERRACE_FOLK.length + ' people on them');
 }
@@ -1031,5 +1139,5 @@ CUR_PAL = null;
    the bar or the parapet, with a mulled wine, a beer, a glass of red or a cone of chips. */
 TERRACE_FOLK = [];
 CUR_FLOOR = null;
-DECKS = []; TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = [];
+DECKS = []; TERRACES = Object.assign([], { cap: IS_TOUCH ? 10 : 20, why: {}, cand: 0 }); FRONTS = Object.assign([], { why: {} }); CUR_PAQ = null; LE_FRANCE = null; SOCLES = []; SHOPS_TAKEN = new Set(); REJECTED = []; CUR_FOOT = null; SLID = []; LATE_CHALETS = [];
 }

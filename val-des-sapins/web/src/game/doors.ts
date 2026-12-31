@@ -9,19 +9,21 @@
    - Remontées : la cabine d'exploitation de chaque gare (aval et amont) est un poste de contrôle ; les télécabines, une
      salle de commande dans la halle.
    Une porte n'est gardée que si son seuil (1,2 m devant elle) est libre (ni bâtiment, ni terrasse, ni obstacle, ni pente
-   de plus de 35°), à plus de 4 m de tout point d'embarquement et de 3 m des arrivées : E y monte toujours dans la
+   de plus de 35°, ni socle vitré, ni balcon à hauteur du skieur), à plus de 4 m de tout point d'embarquement et de 3 m des arrivées : E y monte toujours dans la
    remontée. Les refus sont comptés par raison (DOORS_STATS). Aucun tirage du générateur partagé ; rien n'est modifié dans
    les grilles du jeu. Portes dessinées en un seul maillage instancié. */
 import * as THREE from 'three';
 import { BUILDINGS, hashSeed } from './assembly';
-import { DECKS, FLOOR } from './buildings';
+import { nearestCannon } from './cannons';
+import { CALE, DECKS, FLOOR, SOCLES, balconiesOf } from './buildings';
 import { LIFTS } from './pistes';
 import { H, gridH, mulberry32, obstacles } from './terrain';
-import { stationStyle } from './fauna';
+import { FUNI, stationStyle } from './fauna';
 import { LAMPS } from './lamps';
 import { pbr } from './materials';
 import { scene } from './render';
 import { P } from './player';
+import { grounded } from './walk';
 
 export const DOORS: any[] = [];
 export const DOORS_STATS = { refused: {} as Record<string, number>, byType: {} as Record<string, number>, mesh: null as any };
@@ -52,26 +54,52 @@ function sillWhy(x, z, self, lift) {
   }
   for (const d of DOORS) if (Math.hypot(d.ax - x, d.az - z) < 2.5) return 'voisine';
   const e = 0.75, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e);
-  return gx * gx + gz * gz > 0.49 ? 'pente' : null;
+  return gx * gx + gz * gz > 0.49 ? 'pente' : hiddenBy(x, z);
 }
 
+/** B45 : volumes hors de l'emprise des bâtiments où le skieur serait caché : socle vitré au pied d'une aile, et, quand la
+ *  neige monte jusqu'aux étages, dalle ou garde-corps d'un balcon (largeur de la porte comprise) */
+function hiddenBy(x, z) {
+  for (const s of SOCLES) if (rect(x, z, s.x, s.z, s.rot, s.w, s.d, 0.5)) return 'socle';
+  const g = H(x, z);
+  for (const b of BUILDINGS) {
+    if (Math.abs(b.x - x) > 120 || Math.abs(b.z - z) > 120) continue;
+    const B = balconiesOf(b); if (!B) continue;
+    let hit = false; for (let f = 0; f < B.n; f++) { const y = B.y + f * FLOOR; if (g + 1.8 > y - 0.25 && g + 0.1 < y + 1.25) hit = true; }   // solives, neige sur la lisse
+    if (!hit) continue;
+    for (const [nu, nv] of B.faces) {
+      const L = nu ? b.d : b.w, D = (nu ? b.w : b.d) / 2 + B.out / 2, [cx, cz] = loc(b.x, b.z, b.rot, nu * D, nv * D);
+      if (rect(x, z, cx, cz, b.rot, nu ? B.out + 0.6 : L * B.k + 1.7, nu ? L * B.k + 1.7 : B.out + 0.6, 0)) return 'garde-corps';
+    }
+  }
+  return null;
+}
+
+/** S10 : un bâtiment recalé garde ses pièces d'avant (graine de sa porte d'origine, de même genre et de même rang) */
+function seedOf(d) {
+  if (!CALE?.logis || d.bld == null) return null;
+  const src = BUILDINGS[d.bld].src; let n = 0; for (let i = 0; i < d.bld; i++) if (BUILDINGS[i].src === src) n++;
+  return CALE.logis[n ? src + '#' + n : src]?.[d.type]?.[DOORS.filter((q) => q.bld === d.bld && q.type === d.type).length];
+}
 function addDoor(o) {
   const d = Object.assign({ id: DOORS.length, w: 1.0, h: 2.15, floor: 0 }, o);
   d.yaw = Math.atan2(d.nx, d.nz);
   d.ax = d.x + d.nx * 1.2; d.az = d.z + d.nz * 1.2;
-  d.seed = hashSeed(d.x, d.z, 16);
+  d.seed = o.seed ?? seedOf(d) ?? hashSeed(d.x, d.z, 16);
   DOORS.push(d); DOORS_STATS.byType[d.type] = (DOORS_STATS.byType[d.type] || 0) + 1;
   return d;
 }
 
 /** une porte sur la face (nu, nv) d'un bâtiment, aux abscisses proposées ; renvoie la porte ou null */
-function tryFace(b, nu, nv, us, mk) {
+function tryFace(b, nu, nv, us, mk, mild = false) {
   for (const u of us) {
     const fu = nu ? nu * b.w / 2 : u, fv = nv ? nv * b.d / 2 : u;
     const [x, z] = loc(b.x, b.z, b.rot, fu, fv), [nx, nz] = dirW(b.rot, nu, nv);
-    if (b.shopList && b.shopList.some((q) => Math.hypot(q.x - x, q.z - z) < 3.2)) { refuse('commerce'); continue; }
+    if ((b.noShops || b.shopList || []).some((q) => Math.hypot(q.x - x, q.z - z) < 3.2)) { refuse('commerce'); continue; }
+    if (b.noTerrace && nv === 1 && Math.abs(u - b.noTerrace.uc) < b.noTerrace.W / 2 + 0.6) { refuse('terrasse'); continue; }   // S07 : terrasse omise sur téléphone, même porte que sur ordinateur
     const sx = x + nx * 1.2, sz = z + nz * 1.2, why = sillWhy(sx, sz, b, null);
     if (why) { refuse(why); continue; }
+    if (mild && H(sx, sz) - H(sx + nx * 6, sz + nz * 6) > 3.8) { refuse('abord raide'); continue; }   // S10 : on n'y monterait pas à ski
     const g = Math.min(H(x + nx * 0.3, z + nz * 0.3), H(sx, sz));
     if (g > b.top + 2.5) { refuse('enneigée'); continue; }
     const o = mk(g); if (!o) continue;
@@ -90,8 +118,11 @@ function buildingDoors() {
     if (b.bridge || (b.pal && b.pal.bridge)) continue;
     if (b.type === 'chalet') {
       const r = mulberry32(hashSeed(b.x, b.z, 21));
-      const d = tryFace(b, 0, 1, [0, b.w * 0.25, -b.w * 0.25], () => ({ kind: 'chalet', type: 'chalet', name: 'Chalet', col: ['#6a4428', '#5a3a22', '#7a5232', '#4f3422'][Math.floor(r() * 4)] }))
-        || tryFace(b, 0, -1, [0, b.w * 0.25], () => ({ kind: 'chalet', type: 'chalet', name: 'Chalet', col: '#5a3a22' }));
+      const col = ['#6a4428', '#5a3a22', '#7a5232', '#4f3422'], mk = (c) => ({ kind: 'chalet', type: 'chalet', name: 'Chalet', col: c });
+      // S10 : après l'avant et l'arrière, les pignons (neige au niveau du balcon) ; d'abord là où l'on monte à ski
+      const faces = (mild) => tryFace(b, 0, 1, [0, b.w * 0.25, -b.w * 0.25], () => mk(col[Math.floor(r() * 4)]), mild) || tryFace(b, 0, -1, [0, b.w * 0.25], () => mk('#5a3a22'), mild)
+        || [1, -1].reduce((q, nu) => q || tryFace(b, nu, 0, [0, b.d * 0.25, -b.d * 0.25, b.d * 0.35, -b.d * 0.35], () => mk('#5a3a22'), mild), null);
+      const d = (CALE && faces(true)) || faces(false);
       if (!d) refuse('chalet sans seuil');
       continue;
     }
@@ -112,6 +143,22 @@ function buildingDoors() {
   }
 }
 
+/** B45 : la place prévue d'un commerce est cachée : la porte s'ouvre dans la face avant du socle, qui est la vraie façade à
+ *  cet endroit, ou se décale le long de la façade du commerce ; la place libre la plus proche, porte entière sur le mur */
+function shopAside(b, q, why) {
+  const S = why === 'socle' && SOCLES.find((s) => s.b === b), F = S || b, n = S ? [0, S.nv] : [[0, 1], [0, -1], [1, 0], [-1, 0]][q.face];
+  const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = q.x - F.x, dz = q.z - F.z, E = (n[0] ? F.d : F.w) / 2 - 0.9, D = (n[0] ? F.w : F.d) / 2 + 0.08;   // même saillie que les autres vitrines
+  const u0 = Math.max(-E, Math.min(E, n[0] ? dx * s + dz * c : dx * c - dz * s)), us = [-E, E], [nx, nz] = dirW(b.rot, n[0], n[1]);
+  for (let u = u0; u < E; u += 0.5) us.push(u);
+  for (let u = u0 - 0.5; u > -E; u -= 0.5) us.push(u);
+  for (const u of us.sort((a, e) => Math.abs(a - u0) - Math.abs(e - u0))) {
+    const [x, z] = loc(F.x, F.z, b.rot, n[0] ? n[0] * D : u, n[0] ? u : n[1] * D);
+    const sx = x + nx * 1.2, sz = z + nz * 1.2;
+    if (nearestCannon(sx, sz) > 3 && !sillWhy(sx, sz, b, null)) return { x, z, nx, nz };   // ni canon à neige juste devant (dessiné, mais absent des obstacles)
+  }
+  return null;
+}
+
 /** commerces : la porte vitrée de chaque vitrine */
 function shopDoors() {
   for (const b of BUILDINGS) if (b.shopList) for (const q of b.shopList) {
@@ -119,9 +166,12 @@ function shopDoors() {
     for (const du of [0, 1.6, -1.6, 2.6, -2.6]) {
       const tx = -q.nz, tz = q.nx, x = q.x + tx * du - q.nx * 0.26, z = q.z + tz * du - q.nz * 0.26;   // q est à 0,3 m devant la façade
       const sx = x + q.nx * 1.2, sz = z + q.nz * 1.2, why = sillWhy(sx, sz, b, null);
-      if (why) { refuse('commerce · ' + why); continue; }
-      const g = Math.min(H(x + q.nx * 0.3, z + q.nz * 0.3), H(sx, sz));
-      addDoor({ kind: 'shop', type: shopType(q.k), q, x: x + q.nx * 0.04, z: z + q.nz * 0.04, y: g, nx: q.nx, nz: q.nz, w: 1.7, h: 2.3, col: '#26313c', bld: BUILDINGS.indexOf(b) });
+      const aside = /socle|garde-corps/.test(why || '') ? shopAside(b, q, why) : null;
+      if (why) refuse('commerce · ' + why);
+      if (why && !aside) continue;
+      const at = aside || { x: x + q.nx * 0.04, z: z + q.nz * 0.04, nx: q.nx, nz: q.nz };
+      const g = aside ? Math.min(H(at.x + at.nx * 0.3, at.z + at.nz * 0.3), H(at.x + at.nx * 1.2, at.z + at.nz * 1.2)) : Math.min(H(x + q.nx * 0.3, z + q.nz * 0.3), H(sx, sz));
+      addDoor({ kind: 'shop', type: shopType(q.k), q, ...at, y: g, seed: CALE?.graines?.[q.i] ?? hashSeed(x + q.nx * 0.04, z + q.nz * 0.04, 16), w: 1.7, h: 2.3, col: '#26313c', bld: BUILDINGS.indexOf(b) });
       done = true; break;
     }
     if (!done) refuse('commerce sans seuil');
@@ -129,14 +179,14 @@ function shopDoors() {
 }
 
 /* cabine d'exploitation de chaque style de gare, dans le repère de la gare (x en travers, z le long de la ligne) */
-function cabinOf(L, top) {
+export function cabinOf(L, top) {
   const back = top ? 1 : -1, off = L.off, st = stationStyle(L), s = st === 'funiplagne' && top ? 'gondola' : st;
   if (s === 'omega') return { cx: -(off + 4.2), cz: back * -3, w: 2.6, d: 2.2, kind: 'control' };
   if (s === 'tsd') return { cx: -(off + 4.4), cz: back * -2.5, w: 2.6, d: 2.2, kind: 'control' };
   if (s === 'tsf') return { cx: -(off + 3.4), cz: back * 1.2, w: 2.6, d: 2.2, kind: 'control' };
   if (s === 'tbar') return { cx: -(off + 2.5), cz: back * -1, w: 2.4, d: 2.4, kind: 'control' };
   if (s === 'gondola') { const W = 2 * off + 5, z0 = back * 4.5, z1 = -back * 13; return { cx: 0, cz: (z0 + z1) / 2, w: W, d: Math.abs(z1 - z0), kind: 'hall', camIn: [-W / 2 + 1.6, (z0 + z1) / 2] }; }
-  if (s === 'funiplagne') { const W = 2 * off + 14, z0 = back * 8, z1 = -back * 22; return { cx: 0, cz: (z0 + z1) / 2, w: W, d: Math.abs(z1 - z0), kind: 'hall', fz: (z0 + z1) / 2 + back * 4, camIn: [-W / 2 + 2.4, (z0 + z1) / 2 + back * 4] }; }
+  if (s === 'funiplagne') { const F = FUNI; return { cx: (F.x0 + F.x1) / 2, cz: (F.porch + F.z1) / 2, w: F.x1 - F.x0, d: F.z1 - F.porch, kind: 'hall', fz: 3, camIn: [-(F.x1 - F.x0) / 2 + 2.4, 3] }; }   // S10 : plan réel
   return null;
 }
 
@@ -217,7 +267,7 @@ export function buildDoors() {
 
 /** porte la plus proche du joueur, s'il est à l'arrêt ou presque devant son seuil (1,8 m) */
 export function nearDoor(r = 1.8) {
-  if (P.state !== 'ski' || P.vel.length() > 4) return null;
+  if (!grounded() || P.vel.length() > 4.2) return null;
   let best = null, bd = r;
   for (const d of DOORS) { const dd = Math.hypot(d.ax - P.pos.x, d.az - P.pos.z); if (dd < bd) { bd = dd; best = d; } }
   return best ? { door: best, dist: bd } : null;

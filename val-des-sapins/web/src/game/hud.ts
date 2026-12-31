@@ -11,7 +11,7 @@ import { chasers, drawMini, mapOpen } from './maps';
 import { missionById, missionStep, missionTargets } from './missions';
 import { nearPerson } from './people';
 import { doorName, nearDoor } from './doors';
-import { INSIDE, actLabel, prewarm } from './interiors';
+import { DOOR_WAIT, INSIDE, actLabel, prewarm } from './interiors';
 import { LIFTS, PISTES, SNOW, tunnels, zoneAt } from './pistes';
 import { P, input, nearLift, pressName } from './player';
 import { LINE, RIDER, fmtTime, levelProgress, lockOf, medalTimes, riderLevel } from './progression';
@@ -19,6 +19,8 @@ import { camera } from './render';
 import { ALT0 } from './terrain';
 import { touchHud } from './touch';
 import { PLAGNE } from './world-data';
+import { slowHud } from './patrol';
+import { grounded, offerWalk } from './walk';
 
 export let toasts, CMP_PX, CMP_HALF, cmpMk, cmpLiftT, cmpLift, lastVillage, trickTimer, hudAcc;
 
@@ -64,7 +66,7 @@ export function updateTrackerHud() {
 
 export function toast(title, sub, kind) {
   const box = $('toasts'); if (!box) return;
-  const el = document.createElement('div'); el.className = 'toast ' + (kind || '');
+  const el = document.createElement('div'); el.className = 'toast ' + (kind || '') + (INSIDE.open ? ' in' : '');   // S06 : « in » : arrivé dans une pièce, montré tout de suite
   el.innerHTML = '<b></b><span></span>'; el.firstChild.textContent = title; el.lastChild.textContent = sub || '';
   box.prepend(el); toasts.push({ el, t: 5.5 });
   while (box.children.length > 4) box.lastChild.remove();
@@ -81,7 +83,8 @@ export function fitToasts() {
   for (const el of box.children) { el.classList.remove('clip'); if (!clip && el.getBoundingClientRect().bottom > lim) clip = true; if (clip) el.classList.add('clip'); }
 }
 
-export function updateToasts(dt) { for (let i = toasts.length - 1; i >= 0; i--) { const q = toasts[i]; q.t -= dt; if (q.t < 0.4) q.el.classList.add('out'); if (q.t <= 0) { q.el.remove(); toasts.splice(i, 1); fitToasts(); } } }
+// S06 : dans une pièce, les messages du dehors sont masqués et leur compte à rebours s'arrête
+export function updateToasts(dt) { for (let i = toasts.length - 1; i >= 0; i--) { const q = toasts[i]; if (INSIDE.open && !q.el.classList.contains('in')) continue; q.t -= dt; if (q.t < 0.4) q.el.classList.add('out'); if (q.t <= 0) { q.el.remove(); toasts.splice(i, 1); fitToasts(); } } }
 
 
 /* ---------------- HUD ---------------- */
@@ -138,6 +141,7 @@ export function updateCompass(dt) {
 }
 
 export function updateVillageBanner() {
+  if (INSIDE.open) return;   // S06 : le nom du lieu n'est pas remplacé par celui du village
   let near = null, sub = ''; for (const v of villageLabels) if (Math.hypot(v.x - P.pos.x, v.z - P.pos.z) < 110) { near = v.name; sub = v.sub || 'Vous traversez le village'; break; }
   if (near && near !== lastVillage && P.state !== 'lift') showTrick(near, sub);
   if (near) lastVillage = near;
@@ -161,9 +165,12 @@ export function fillFacts() {
   }
 }
 
-export function showTrick(t, s) { $('trickT').textContent = t; $('trickS').textContent = s || ''; $('trick').classList.add('show'); trickTimer = 2.4; }
+export function showTrick(t, s, time = 2.4) { $('trickT').textContent = t; $('trickS').textContent = s || ''; $('trick').classList.add('show'); trickTimer = time; }
+/** S06 : efface la bannière tout de suite (sortie d'un bâtiment) */
+export function hideTrick() { $('trick').classList.remove('show'); $('trickT').textContent = $('trickS').textContent = ''; trickTimer = 0; }
 
 export function updateHud(dt) {
+  slowHud(INSIDE.open);   // S01 : pas de pastille de zone lente à l'intérieur
   if (trickTimer > 0) { trickTimer -= dt; if (trickTimer <= 0) $('trick').classList.remove('show'); }
   if (splitT > 0 && (__set_splitT(splitT - (dt))) <= 0) $('chS').textContent = '';
   updateToasts(dt);
@@ -176,7 +183,7 @@ export function updateHud(dt) {
   document.body.classList.toggle('fast', (kmh > 45 && P.state !== 'lift') || P.state === 'air');
   updateLineHud();
   $('alt').textContent = fmt(P.pos.y + ALT0 - (P.state === 'lift' && P.lift.type !== 'tbar' ? 9 : 0));
-  const z = P.tunnel ? P.tunnel.piste.idx : P.state === 'ski' || P.state === 'crash' ? zoneAt(P.pos.x, P.pos.z) : P.zone;
+  const z = P.tunnel ? P.tunnel.piste.idx : P.state === 'ski' || P.state === 'crash' || P.state === 'walk' ? zoneAt(P.pos.x, P.pos.z) : P.zone;
   const dot = $('zDot'), zn = $('zName');
   $('snow').textContent = P.state === 'lift' ? '—' : P.state === 'air' ? 'En vol' : (SNOW[P.snow] || SNOW[0]).label;
   updateVillageBanner();
@@ -187,6 +194,7 @@ export function updateHud(dt) {
   const along = P.vel.x * Math.sin(P.yaw) + P.vel.z * Math.cos(P.yaw);
   if (P.state === 'lift') st = P.lift.type === 'tbar' ? 'Au téléski' : 'En remontée';
   else if (P.state === 'sled') st = 'Motoneige';
+  else if (P.state === 'walk') st = P.vel.length() > 2.4 ? 'Au pas de course' : 'À pied';
   else if (P.state === 'air') st = 'En l\'air';
   else if (P.state === 'rail') st = 'Grind';
   else if (P.state === 'crash') st = 'Chute';
@@ -200,12 +208,15 @@ export function updateHud(dt) {
   $('pts').textContent = fmt(P.score);
   const pr = $('prompt');
   const L = nearLift(12), who = nearPerson(), dr = INSIDE.open ? null : nearDoor(), door = dr && (!who || dr.dist < Math.hypot(who.n.x - P.pos.x, who.n.z - P.pos.z)) ? dr.door : null;
-  if (INSIDE.open) { const a = INSIDE.near; pr.innerHTML = a ? '<span class="key">E</span> ' + actLabel(a) : IS_TOUCH ? 'Joystick : marcher · glisser : regarder' : '<span class="key">↑↓←→</span> Marcher · <span class="key">Échap</span> Sortir'; pr.hidden = false; }   // T16 : à l'intérieur
+  if (INSIDE.open) { const a = INSIDE.near; pr.innerHTML = a ? '<span class="key">E</span> ' + actLabel(a) : IS_TOUCH ? 'Joystick : marcher · glisser : regarder' : '<span class="key">↑↓←→</span> Marcher' + (INSIDE.t < DOOR_WAIT ? '' : ' · <span class="key">Échap</span> Sortir'); pr.hidden = false; }   // T16 : à l'intérieur
   else if (door) { pr.innerHTML = '<span class="key">E</span> Entrer · ' + doorName(door); pr.hidden = false; prewarm(); }   // T16 : devant une porte
   else if (P.state === 'lift') { pr.innerHTML = '<span class="key">↑</span> Accélérer toute la remontée · <span class="key">E</span> Passer la montée'; pr.hidden = false; }
   else if (who && !dlgOpen) { pr.innerHTML = '<span class="key">E</span> Parler à ' + who.name + ' · ' + who.role + (who.markKind === '!' ? ' <b class="bang">!</b>' : who.markKind === '?' ? ' <b class="bang q">?</b>' : ''); pr.hidden = false; }
-  else if (L && P.state === 'ski') { const lk = lockOf(L); pr.innerHTML = lk ? '🔒 ' + L.code + ' ' + L.name + ' · ' + lk.goal.toLowerCase() : L.stopped ? '⏸ ' + L.code + ' ' + L.name + ' · arrêtée depuis le poste de contrôle' : '<span class="key">E</span> Monter · ' + L.code + ' ' + L.name; pr.hidden = false; }
+  else if (L && grounded()) { const lk = lockOf(L); pr.innerHTML = lk ? '🔒 ' + L.code + ' ' + L.name + ' · ' + lk.goal.toLowerCase() : L.stopped ? '⏸ ' + L.code + ' ' + L.name + ' · arrêtée depuis le poste de contrôle' : '<span class="key">E</span> Monter · ' + L.code + ' ' + L.name; pr.hidden = false; }
   else if (P.state === 'ski' && P.stillT > 5 && P.offPiste) { pr.innerHTML = '<span class="key">R</span> Bloqué ? Rejoindre la remontée la plus proche'; pr.hidden = false; }
+  // S11 : à l'arrêt, sans rien d'autre à faire : proposer de marcher (dans les fronts de neige) ou de rechausser
+  else if (offerWalk() && !dlgOpen) { pr.innerHTML = '<span class="key">K</span> Marcher, skis sur l\'épaule'; pr.hidden = false; }
+  else if (P.state === 'walk' && P.stillT > 1.5 && !dlgOpen && !IS_TOUCH) { pr.innerHTML = '<span class="key">K</span> Chausser les skis'; pr.hidden = false; }
   else pr.hidden = true;
   if (IS_TOUCH) touchHud(L, who, door);
   $('trick').classList.toggle('low', $('toasts').childElementCount > 0);   // a toast owns the band under the tracker on phones
@@ -220,7 +231,8 @@ export function stackHud() {
   const vis = el => !el.hidden && el.getClientRects().length > 0, box = el => el.getBoundingClientRect();
   const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 8;
   const tb = $('toasts'), trk = $('trick'), placed = [];
-  for (const id of ['chrono', 'line']) { const e = $(id); if (vis(e)) placed.push(box(e)); }
+  if (INSIDE.open) { trk.style.top = tb.style.top = tb.style.visibility = ''; return; }   // S06 : dans une pièce, le nom du lieu garde son coin (hud.css)
+  for (const id of ['slow', 'chrono', 'line']) { const e = $(id); if (e && vis(e)) placed.push(box(e)); }   // S01 : la pastille de zone lente, sous la plaque de vitesse
   const push = (el, from) => {
     el.style.top = ''; if (!vis(el)) return null;
     let r = box(el); if (el === trk) { const t = el.querySelector('.t').getBoundingClientRect(), u = el.querySelector('.s').getBoundingClientRect(); r = { left: Math.min(t.left, u.width ? u.left : 1e9), right: Math.max(t.right, u.right), top: r.top, bottom: r.bottom }; }

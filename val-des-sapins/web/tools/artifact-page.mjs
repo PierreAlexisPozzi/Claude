@@ -8,6 +8,8 @@ import path from 'node:path';
 
 const dist = path.resolve(process.argv[2] || 'dist');
 const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+// texte de recherche de l'artefact (règle de l'hébergeur) : ce qu'est la page, sans nom de lieu ni de personne
+const SEARCH = '<meta name="claude:search" content="Jeu de ski 3D en monde ouvert, jouable au clavier ou au doigt. On descend les pistes d\'une station de montagne enneigée, on prend les remontées, on visite chalets et commerces, on suit des missions et on évite les pisteurs, de jour comme de nuit. Simulation de ski, open world ski game.">';
 const page = html
   .replace(/<!doctype html>/i, '')
   .replace(/<\/?html[^>]*>/gi, '')
@@ -16,6 +18,7 @@ const page = html
   .replace(/<meta charset="utf-8">\s*/i, '')
   .replace(/<meta name="viewport"[^>]*>\s*/i, '')
   .replace(/(src|href)="\.\//g, '$1="')
+  .replace(/(<title>[^<]*<\/title>)/i, `$1\n${SEARCH}`)
   .replace(/\n{2,}/g, '\n')
   .trim() + '\n';
 fs.writeFileSync(path.join(dist, 'artifact.html'), page);

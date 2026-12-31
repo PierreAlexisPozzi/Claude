@@ -7,6 +7,7 @@ import { _q } from './lifts';
 import { SN, tunnelLocal } from './pistes';
 import { P, _t } from './player';
 import { SUN_DIR, camera, renderer, scene } from './render';
+import { SILL, WCAM, sillFrame, walkFrame } from './sill-camera';
 import { H, mulberry32 } from './terrain';
 
 export let photoCam, camMode, camSnap, camDir, camPos, camLook, _cd, feel, dust;
@@ -33,7 +34,7 @@ export function updateCamera(dt, snap) {
   if (P.state === 'lift') {
     const L = P.lift; _cd.copy(L.dir);
     if (L.type !== 'tbar') target.y -= 2;
-  } else if (P.state === 'sled') {
+  } else if (P.state === 'sled' || P.state === 'walk') {
     _cd.set(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   } else {
     const vh = Math.hypot(P.vel.x, P.vel.z);
@@ -45,11 +46,11 @@ export function updateCamera(dt, snap) {
     camPos.copy(target).y += P.state === 'lift' && P.lift.type !== 'tbar' ? -0.4 : 1.55;
     camPos.addScaledVector(camDir, 0.25);
     camLook.copy(camPos).addScaledVector(camDir, 10); camLook.y -= 2.2;
-    camera.position.copy(camPos); camera.lookAt(camLook); return;
+    camera.position.copy(camPos); camera.lookAt(camLook); SILL.on = false; return;
   }
   // T6 : sur écran tactile (petit écran), 35 % de recul et de hauteur en plus pour mieux voir le terrain autour du skieur
   const far = IS_TOUCH && camMode !== 1 ? 1.35 : 1;
-  const dist = (camMode === 1 ? 15 : P.state === 'lift' ? 10 : P.state === 'sled' ? 7.5 : 6.6) * far, hgt = (camMode === 1 ? 6.5 : P.state === 'lift' ? 3.5 : P.state === 'sled' ? 3 : 2.5) * far;
+  const dist = (camMode === 1 ? 15 : P.state === 'lift' ? 10 : P.state === 'sled' ? 7.5 : P.state === 'walk' ? 4.6 : 6.6) * far, hgt = (camMode === 1 ? 6.5 : P.state === 'lift' ? 3.5 : P.state === 'sled' ? 3 : P.state === 'walk' ? 2.2 : 2.5) * far;
   _q.copy(target).addScaledVector(camDir, -dist); _q.y += hgt;
   if (P.state === 'lift') _q.addScaledVector(P.lift.side, P.lift.type === 'tbar' ? 4 : 3);   // look past the hanger
   const kp = snap ? 1 : 1 - Math.exp(-dt * 7);
@@ -57,6 +58,8 @@ export function updateCamera(dt, snap) {
   clampCamera(camPos);
   camLook.copy(target).addScaledVector(camDir, 4); camLook.y += 1.0;
   camera.position.copy(camPos); camera.lookAt(camLook);
+  if (P.state === 'walk' && !SILL.on) walkFrame(dt, snap, camPos, camLook); else WCAM.on = false;   // S11 : à pied, hors des murs
+  if (SILL.on) sillFrame(dt, snap, camPos, camLook);   // S08 : à la sortie d'un bâtiment seulement
 }
 
 export function cameraFeel(dt) {

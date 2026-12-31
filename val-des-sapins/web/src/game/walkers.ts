@@ -14,6 +14,7 @@ import { clamp } from './core';
 import { JACKETS, npcMesh, npcs } from './npcs';
 import { pbr } from './materials';
 import { SMALL_LAYER, scene } from './render';
+import { ADDED, addedHit } from './station-ajouts';
 import { H, mulberry32, obstacles } from './terrain';
 
 export const PED_N = 10, WAITER_MAX = 12, GRID_X = 0.7;   // marge de plus sur la grille des trajets (cases de 1 m) : en marche, le piéton reste hors des zones interdites
@@ -40,6 +41,7 @@ const inRect = (px: number, pz: number, x: number, z: number, rot: number, w: nu
 export function blockedAt(x: number, z: number, extra = 0) {
   for (const b of BUILDINGS) if (Math.abs(b.x - x) < 80 && Math.abs(b.z - z) < 80 && inRect(x, z, b.x, b.z, b.rot, b.w, b.d, 0.6 + extra)) return true;
   for (const t of DECKS) if (inRect(x, z, t.cx, t.cz, t.rot, t.W, t.D, 0.4 + extra)) return true;
+  if (ADDED.on && addedHit(x, z, 0.6 + extra)) return true;   // S10 : bâtiments ajoutés (après le calcul des trajets, qui passent au large)
   if (!OBS_GRID) obsIndex();
   const a = OBS_GRID!.get(okey(Math.floor(x / OBS_C), Math.floor(z / OBS_C)));
   if (a) for (const o of a) { const dx = x - o.x, dz = z - o.z, r = o.r + 0.35 + extra; if (dx * dx + dz * dz < r * r) return true; }
@@ -101,6 +103,7 @@ export function routeVillage(ax: number, az: number, bx: number, bz: number) {
     let b = gx * gx + gz * gz > 0.36;   // 31° sur la grille (35° en marche) : marge pour la pente comme pour le reste
     for (let k = 0; !b && k < blds.length; k++) { const q = blds[k]; b = inRect(x, z, q.x, q.z, q.rot, q.w, q.d, 0.6 + GRID_X); }
     for (let k = 0; !b && k < decks.length; k++) { const t = decks[k]; b = inRect(x, z, t.cx, t.cz, t.rot, t.W, t.D, 0.4 + GRID_X); }
+    if (!b && ADDED.on) b = !!addedHit(x, z, 0.6 + GRID_X);   // S10
     if (!b) { const a = OBS_GRID!.get(okey(Math.floor(x / OBS_C), Math.floor(z / OBS_C))); if (a) for (const o of a) { const dx = x - o.x, dz = z - o.z, r = o.r + 0.35 + GRID_X; if (dx * dx + dz * dz < r * r) { b = true; break; } } }
     blocked[iz * nx + ix] = b ? 1 : 0;
   }

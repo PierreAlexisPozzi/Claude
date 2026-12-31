@@ -13,6 +13,9 @@ import { SMALL_LAYER, TREE_LAYER, scene } from './render';
 import { POOLS, setShellHidden } from './batch';
 import { updateLabels } from './furniture';
 import { H, HALF, gridH, minimapImg, mulberry32, obstacles, trees } from './terrain';
+import { updateNearAdded } from './station-ajouts';
+import { updateNearRoads } from './routes';
+import { tickCars, updateNearCars } from './voitures';
 import { BLEND } from './world-data';
 
 export const ABORDS = { n: 0 };
@@ -400,10 +403,13 @@ export function assembleBuilding(b) {
 export function updateNearBuildings(cam, budgetMs) {
   const t0 = performance.now();
   // in a dense station only the nearest ones are assembled (each is dozens of meshes)
-  const lim = IS_TOUCH ? 8 : 12, d2 = BUILDINGS.map(b => Math.hypot(b.x - cam.x, b.z - cam.z)), cut = d2.length > lim ? d2.slice().sort((a, c) => a - c)[lim - 1] : Infinity;
+  let lim = IS_TOUCH ? 8 : 12;
+  const d2 = BUILDINGS.map(b => { const d = Math.hypot(b.x - cam.x, b.z - cam.z); return b.late && d > NEAR.lateR + 15 ? 1e5 : d; });
+  if (BUILDINGS.some((b, i) => b.late && d2[i] < NEAR.lateR + 15)) lim -= NEAR.lateCost;   // S07
+  const cut = d2.length > lim ? d2.slice().sort((a, c) => a - c)[lim - 1] : Infinity;
   for (let i = 0; i < BUILDINGS.length; i++) {
     const b = BUILDINGS[i], dd = d2[i] <= cut ? d2[i] : Math.max(d2[i], NEAR.buildR + 71);
-    if (!b.detail && dd < NEAR.buildR && performance.now() - t0 < budgetMs) {
+    if (!b.detail && dd < (b.late ? NEAR.lateR : NEAR.buildR) && performance.now() - t0 < budgetMs) {
       // T4 : les atomes du bâtiment vont dans la réserve partagée (batch.ts) au lieu d'un groupe par bâtiment
       b.detail = assembleBuilding(b); b.dh = POOLS.detail.add(b.detail);
       setShellHidden(b, true);                     // the assembled version has its own masonry plinth
@@ -415,8 +421,9 @@ export function updateNearBuildings(cam, budgetMs) {
 }
 
 export function updateNear(cam, dt) {
+  tickCars(Math.min(20, Math.max(2, dt * 150)));   // 15 % du temps d'image
   NEAR.acc = (NEAR.acc || 0) + dt; if (NEAR.acc < 0.15) return; NEAR.acc = 0;
-  updateNearTrees(cam, 3); updateNearRocks(cam); updateNearTowers(cam); updateNearBuildings(cam, 6); updateFurniture(cam); updateLabels(cam);
+  updateNearTrees(cam, 3); updateNearRocks(cam); updateNearTowers(cam); updateNearBuildings(cam, 6); updateNearAdded(cam); updateNearRoads(cam); updateNearCars(cam); updateFurniture(cam); updateLabels(cam);
 }
 
 /** T5 : typologie Plagne Centre (barres et tours en béton brun rouille) : palettes pc_rust et pc_tower. */
@@ -729,7 +736,7 @@ export function furnitureAt(kind, x, z, rot, extra) {
   const g = A.toGroup(6);
   if (kind === 'mapboard' && minimapImg) { const t = colorCanvasTex(minimapImg); const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.35), pbr({ map: t })); pl.position.set(x + n.x * 0.02, y + 1.55, z + n.z * 0.02); pl.rotation.y = rot; g.add(pl); }
   g.children.forEach(m => { m.geometry.boundingSphere = new THREE.Sphere(new V3(x, y, z), 6); });
-  g.userData.c = new V3(x, 0, z); scene.add(g); FURN.push(g);
+  g.userData.c = new V3(x, 0, z); g.userData.top = /mapboard|sign|lamp/.test(kind) ? 4.3 : 1.6; scene.add(g); FURN.push(g);   // S08 : hauteur, pour la caméra de seuil
 }
 
 export function buildFurniture() {
@@ -789,7 +796,7 @@ export function plagneCentreStreet() {
 
 export function updateFurniture(cam) {
   for (const g of FURN) { if (!g.userData.small) { g.traverse(o => o.layers.set(SMALL_LAYER)); g.userData.small = true; } }
-  for (const g of FURN) { const on = Math.hypot(g.userData.c.x - cam.x, g.userData.c.z - cam.z) < 320; if (g.userData.h) POOLS.furniture.show(g.userData.h, on); else g.visible = on; }
+  for (const g of FURN) { const on = !g.userData.gone && Math.hypot(g.userData.c.x - cam.x, g.userData.c.z - cam.z) < 320; if (g.userData.h) POOLS.furniture.show(g.userData.h, on); else g.visible = on; }
 }
 
 
@@ -887,7 +894,10 @@ _ay = new V3(0, 1, 0);
 _ac = new THREE.Color();
 
 /* near firs: a moving set of 48 m chunks around the camera swaps the far cones for assembled trees */
-NEAR = { treeR: IS_TOUCH ? 70 : 130, buildR: IS_TOUCH ? 110 : 230, chunk: 48, protos: null, chunks: new Map(), grid: null, budget: 0 };
+// lateR (S07) : les chalets ajoutés sur téléphone ne sont détaillés (~100 000 triangles chacun) que de près, et ne prennent
+// pas de loin la place d'un des 8 bâtiments détaillés ; lateCost : près d'un chalet détaillé, autant de bâtiments éloignés
+// restent en version simple, pour compenser ses appels de dessin
+NEAR = { treeR: IS_TOUCH ? 70 : 130, buildR: IS_TOUCH ? 110 : 230, lateR: 35, lateCost: 2, chunk: 48, protos: null, chunks: new Map(), grid: null, budget: 0 };
 
 /* ---- buildings assembled from stones, logs, boards, balusters, shutters, snow ---- */
 BUILDINGS = [];

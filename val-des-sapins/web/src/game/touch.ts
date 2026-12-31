@@ -13,9 +13,11 @@ import { P, __set_jumpHold, input, jumpHold, queued, stick } from './player';
 import { lockOf } from './progression';
 import { cycleHour } from './hours';
 import { toggleHeadlamp } from './lamps';
-import { INSIDE } from './interiors';
+import { DOOR_WAIT, INSIDE } from './interiors';
+import { grounded, offerWalk } from './walk';
 
 export let vib, joyZone, joy, joyK, bJump, bGrab, bCtx, JOY_R, joyC, grabHeld, ctxAct, jDownT, jTapT, jTimer, jDouble, jId;
+let btnWalk = false;
 
 
 export function stickApply(dx, dy) {
@@ -59,15 +61,22 @@ export function touchHud(L, who, door = null) {
   const off = dlgOpen || mapOpen || jnlOpen, tc = $('touch');
   if (off !== tc.classList.contains('off')) { tc.classList.toggle('off', off); if (off) touchRelease(); }
   let lab = null; ctxAct = 'action';
-  if (INSIDE.open) { const a = INSIDE.near; lab = a ? (a.exit ? 'Sortir' : a.key === 'console' ? (a.label().startsWith('Arrêter') ? 'Arrêter' : 'Relancer') : a.key === 'talk' ? 'Appeler' : 'Faire') : 'Sortir'; }   // T16
+  if (INSIDE.open) { const a = INSIDE.near; lab = a ? (a.exit ? 'Sortir' : a.key === 'console' ? (a.label().startsWith('Arrêter') ? 'Arrêter' : 'Relancer') : a.key === 'talk' ? 'Appeler' : 'Faire') : INSIDE.t < DOOR_WAIT ? null : 'Sortir'; }   // T16 ; S06 : pas de sortie dans la foulée de l'entrée
   else if (door) lab = 'Entrer';   // T16
   else if (P.state === 'lift') lab = 'Passer';
   else if (who && !dlgOpen) lab = 'Parler';
-  else if (L && P.state === 'ski' && !lockOf(L)) lab = 'Monter';
+  else if (L && grounded() && !lockOf(L)) lab = 'Monter';
   else if ((P.state === 'ski' && P.stillT > 5 && P.offPiste) || P.state === 'crash') { lab = 'Rejoindre'; ctxAct = 'respawn'; }
+  else if (offerWalk()) { lab = 'Marcher'; ctxAct = 'walk'; }   // S11
   if (!lab) ctxAct = null;
   bCtx.hidden = !lab; if (lab && bCtx.firstChild.textContent !== lab) bCtx.firstChild.textContent = lab;
   $('util').querySelector('[data-u="sled"]').classList.toggle('on', P.state === 'sled');
+  const walk = P.state === 'walk'; $('util').querySelector('[data-u="walk"]').classList.toggle('on', walk);
+  if (walk !== btnWalk) {   // S11 : à pied, Grab devient « Courir » et Saut « Skis »
+    btnWalk = walk; const set = (b, t, u) => { b.children[0].textContent = t; b.children[1].textContent = u; };
+    set(bGrab, walk ? 'Courir' : 'Grab', walk ? 'maintenir' : '+ bas : tail'); set(bJump, walk ? 'Skis' : 'Saut', walk ? 'chausser' : '2× : switch');
+    const h = joy.querySelectorAll('.h'); h[0].textContent = walk ? 'Marcher' : 'Schuss'; h[1].textContent = walk ? 'Reculer' : 'Frein';
+  }
 }
 
 // park the shortcut pills just under the speed panel, whatever its height
@@ -110,7 +119,8 @@ jTimer = 0;
 jDouble = false;
 jId = null;
 bJump.addEventListener('pointerdown', e => {
-  e.preventDefault(); jId = e.pointerId; try { bJump.setPointerCapture(e.pointerId); } catch (_) { /* old browsers */ }
+  e.preventDefault(); if (P.state === 'walk') { queued.add('walk'); vib(10); return; }   // S11 : rechausser
+  jId = e.pointerId; try { bJump.setPointerCapture(e.pointerId); } catch (_) { /* old browsers */ }
   bJump.classList.add('on'); const now = performance.now();
   if (jTimer && now - jTapT < 280) {   // second tap: no jump, switch instead
     clearTimeout(jTimer); jTimer = 0; jDouble = true;
@@ -132,7 +142,7 @@ $('prompt').addEventListener('click', () => { if (IS_TOUCH && ctxAct) queued.add
 document.querySelectorAll('#util [data-u]').forEach(b => b.addEventListener('click', () => {
   const u = b.dataset.u;
   if (INSIDE.open && u !== 'journal' && u !== 'qual' && u !== 'mute') return;   // T16 : à l'intérieur, ni motoneige, ni photo, ni heure
-  if (u === 'journal') toggleJournal(); else if (u === 'sled') queued.add('sled'); else if (u === 'respawn') queued.add('respawn');
+  if (u === 'journal') toggleJournal(); else if (u === 'sled') queued.add('sled'); else if (u === 'walk') { $('more').hidden = true; $('moreBtn').classList.remove('on'); $('moreBtn').setAttribute('aria-expanded', 'false'); queued.add('walk'); } else if (u === 'respawn') queued.add('respawn');
   else if (u === 'cam') __set_camMode((camMode + 1) % 3); else if (u === 'qual') cycleQuality();
   else if (u === 'photo') { $('more').hidden = true; togglePhoto(true); }   // T7
   else if (u === 'hour') cycleHour();   // T15b : jour, crépuscule, nuit

@@ -14,8 +14,9 @@ import { RIDER, levelName, lockOf, riderLevel } from './progression';
 import { canvas } from './render';
 import { HALF, WORLD, __set_minimapImg, gridH, minimapImg, obstacles, trees } from './terrain';
 import { PLAGNE } from './world-data';
-import { PATROL } from './patrol';
+import { PATROL, SLOW, slowHatch } from './patrol';
 import { INSIDE } from './interiors';
+import { drawRoads } from './routes';
 
 export let mini, mctx, mapOpen;
 
@@ -40,6 +41,7 @@ export function buildMapImage() {
   g.putImageData(img, 0, 0);
   const tp = (x, z) => [(x + HALF) / WORLD * S, (z + HALF) / WORLD * S];
   g.lineCap = 'round'; g.lineJoin = 'round';
+  drawRoads(g, tp, S);   // S10, lot 2 : routes en gris, sous les pistes
   if (PLAGNE && PLAGNE.areas) for (const a of PLAGNE.areas) {   // groomed areas, under the run lines
     g.beginPath(); a.poly.forEach(([x, z], i) => { const [px, py] = tp(x, z); i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath();
     g.fillStyle = (LEVELS[a.lvl] || LEVELS.bleue).c + '55'; g.fill();
@@ -50,6 +52,7 @@ export function buildMapImage() {
     g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = Math.max(4, p.w / WORLD * S + 3); g.stroke();
     g.strokeStyle = p.color; g.lineWidth = Math.max(2.5, p.w / WORLD * S); g.stroke();
   });
+  { const t0 = performance.now(); slowHatch(g, S); SLOW.hatchMs = performance.now() - t0; }   // S01 : zones lentes hachurées, une fois au chargement
   LIFTS.forEach(L => {
     const [ax, ay] = tp(L.B.x, L.B.z), [bx, by] = tp(L.T.x, L.T.z);
     g.strokeStyle = '#11161d'; g.lineWidth = 2; g.setLineDash(L.type === 'tbar' ? [4, 3] : []); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]);

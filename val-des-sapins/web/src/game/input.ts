@@ -46,7 +46,7 @@ window.addEventListener('keydown', e => {
   if (k) { input[k] = true; e.preventDefault(); }
   if (e.repeat) return;
   const key = e.key === 'Enter' || e.key === 'Escape' ? e.key : (e.key || '').toLowerCase();
-  if (INSIDE.open && 'mpulcvrxt'.includes(key) && key.length === 1) return;   // T16 : à l'intérieur, ni plan, photo, heure, lampe, caméra, motoneige, retour ni téléphone
+  if (INSIDE.open && 'mpulcvrxtk'.includes(key) && key.length === 1) return;   // T16 : à l'intérieur, ni plan, photo, heure, lampe, caméra, motoneige, retour ni téléphone
   switch (key) {
     case 'x': queued.add('revert'); break;
     case 'e': case 'Enter': queued.add('action'); break;
@@ -61,6 +61,7 @@ window.addEventListener('keydown', e => {
     case 'l': { const on = toggleHeadlamp(); showTrick(on ? 'Lampe frontale allumée' : 'Lampe frontale éteinte', on ? 'L pour l\'éteindre' : ''); break; }   // T15b
     case 'h': helpTouched = true; toggleHelp(); break;
     case 'v': queued.add('sled'); break;
+    case 'k': queued.add('walk'); break;   // S11 : déchausser et marcher, rechausser
     case 'g': cycleQuality(); break;
     case 'n': $('muteBtn').textContent = 'Son : ' + (sfx.toggle() ? 'oui' : 'non'); break;
   }

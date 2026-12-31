@@ -14,6 +14,8 @@ import { emit } from './particles';
 import { P, _f, _g, _l, _n, _t, clampWorld, groundBasis, groundN, groundY, input, steerIn, updateTunnel } from './player';
 import { riderEvent } from './progression';
 import { scene } from './render';
+import { ADDED, ADDED_M, addedHit } from './station-ajouts';
+import { CAR_M, carHit, overCars } from './voitures';
 import { H, HALF, TC, normalAt, obstacles, trees } from './terrain';
 import { BLEND } from './world-data';
 
@@ -66,7 +68,7 @@ export function toggleSled() {
     showTrick('À skis', 'V pour reprendre la motoneige');
     return;
   }
-  if (P.state !== 'ski' && P.state !== 'crash') return;
+  if (P.state !== 'ski' && P.state !== 'crash' && P.state !== 'walk') return;
   const near = sled.parked && Math.hypot(sled.x - P.pos.x, sled.z - P.pos.z) < 25;
   if (!near) { sled.yaw = P.yaw; }                           // it drives up to you
   P.state = 'sled'; P.vel.set(0, 0, 0); P.yaw = near ? sled.yaw : P.yaw; P.air = null; P.press = null; P.charge = 0; sled.air = false;
@@ -75,7 +77,7 @@ export function toggleSled() {
   showTrick(near ? 'Motoneige' : 'Motoneige appelée', '↑ gaz · ↓ frein / marche arrière · V pour descendre');
 }
 
-export function skierSkis(on) { if (!skier) return; skier.feet.forEach(f => f.g.children.forEach((c, i) => { if (i <= 2 || c.userData.ski) c.visible = on; })); skier.arms.forEach(a => { a.pole.visible = on; }); }
+export function skierSkis(on) { if (!skier) return; skier.feet.forEach(f => f.g.children.forEach(c => { if (c.userData.ski) c.visible = on; })); skier.arms.forEach(a => { a.pole.visible = on; }); }
 
 export function stepSled(dt) {
   const speed = P.vel.length();
@@ -129,6 +131,8 @@ export function sledCollide() {
   const cx = Math.floor((P.pos.x + HALF) / TC), cz = Math.floor((P.pos.z + HALF) / TC);
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const l = trees.grid.get(cx + dx + (cz + dz) * 1000); if (l) for (const i of l) if (push(trees.x[i], trees.z[i], 0.45 * trees.s[i] + R)) return; }
   for (const o of obstacles) if (push(o.x, o.z, o.r + R * 0.6)) return;
+  { const m = ADDED_M + R * 0.6, a = ADDED.on && addedHit(P.pos.x, P.pos.z, m); if (a && push(a.x - a.nx * m, a.z - a.nz * m, m)) return; if (a) { P.pos.x = a.x; P.pos.z = a.z; P.vel.multiplyScalar(0.3); return; } }   // S10 : contour des bâtiments ajoutés
+  { const a = !overCars(P.pos.x, P.pos.y, P.pos.z) && carHit(P.pos.x, P.pos.z, CAR_M + R * 0.6); if (a) { P.pos.x = a.x; P.pos.z = a.z; const vr = P.vel.x * a.nx + P.vel.z * a.nz; if (vr < 0) { P.vel.x -= vr * a.nx * 1.3; P.vel.z -= vr * a.nz * 1.3; } if (sp > 9) { P.vel.multiplyScalar(0.3); showTrick('Choc !', 'Attention aux obstacles'); sfx.land(1); } return; } }   // S10, lot 3 : voitures garées
   const n = npcHit(1.6); if (n && sp > 2) { push(n.x, n.z, 1.6); showTrick('Attention aux skieurs !', 'Roulez au pas sur les pistes'); }
 }
 

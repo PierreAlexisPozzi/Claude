@@ -14,6 +14,7 @@ import { P, _f, _l, _n, _t, groundBasis, input, steerIn } from './player';
 import { H } from './terrain';
 import { TUN_LIGHT, tunnelHue } from './tunnels';
 import { sled } from './vehicles';
+import { carryPose, carrySync, walkGround, walkPose, walkSound } from './walk';
 
 /* T11 : pieds sur le relief (IK), bassin compensé, couche « regard » additive, transitions entre états */
 export const ANIM = { ik: true, w: 0, gaps: [0, 0, 0, 0], lowered: 0, look: 0, state: '', trans: 0, off: null, last: null, lastPos: null, raw: null, probe: false, common: 0, layers: true };   // layers : couches additives et transitions (tests : false = avant T11)
@@ -26,7 +27,7 @@ export function resetTarget(T) {
 }
 
 export function blendPose(dt) {
-  const kb = ease(10, dt), kf = ease(18, dt), ka = ease(9, dt), kr = plant.t < 0.6 && P.state === 'ski' ? ease(20, dt) : kb;   // the rise of a turn is quick
+  const kb = ease(10, dt), kf = ease(P.state === 'walk' ? 45 : 18, dt), ka = ease(9, dt), kr = plant.t < 0.6 && P.state === 'ski' ? ease(20, dt) : kb;   // the rise of a turn is quick
   for (const k of ['pelH', 'pelX', 'pelZ', 'pelRoll', 'pelPitch', 'pelYaw', 'spPitch', 'spRoll', 'spYaw', 'headP', 'baseYaw', 'sink']) pose[k] += (tgt[k] - pose[k]) * (k === 'pelH' || k === 'spPitch' ? kr : kb);
   for (const f of ['fL', 'fR']) for (const k in pose[f]) pose[f][k] += (tgt[f][k] - pose[f][k]) * kf;
   for (const a of ['aL', 'aR']) for (const k in pose[a]) pose[a][k] += (tgt[a][k] - pose[a][k]) * ka;
@@ -63,6 +64,7 @@ export function updateSkier(dt, time) {
   if (P.state === 'crash' && RAG.lastState !== 'crash') ragdollStart(S);
   else if (P.state !== 'crash' && RAG.active) ragdollStop(S);
   RAG.lastState = P.state;
+  carrySync();   // S11 : skis aux pieds ou sur l'épaule
   S.root.visible = !(P.state === 'lift' && P.lift && P.lift.type === 'gondola');
   resetTarget(T);
   let rate = 14;
@@ -154,6 +156,9 @@ export function updateSkier(dt, time) {
     T.pelH = 0.42; T.pelZ = -0.4; T.pelPitch = 0.12; T.spPitch = 0.3 + sled.engine * 0.15; T.headP = -0.32; T.spRoll = st * 0.25; T.pelX = st * 0.08;
     T.fL.x = 0.36; T.fR.x = -0.36; T.fL.z = T.fR.z = 0.05;
     for (const a of [T.aL, T.aR]) { a.p = -1.1; a.e = -0.45; a.o = 0.3; a.pole = 0; }
+  } else if (P.state === 'walk') {   // S11 : debout, d'aplomb, skis sur l'épaule
+    _quat.setFromAxisAngle(AX_Y, P.yaw); _rootP.copy(P.pos); _rootP.y += 0.95; rate = 16;
+    susp.ys = P.pos.y; susp.vs = 0; walkPose(T, time); walkSound();
   } else if (P.state === 'crash') {
     rate = 8;
     crashRot += dt * Math.max(0, P.crashT - 0.6) * 9;
@@ -217,6 +222,7 @@ export function updateSkier(dt, time) {
   S.spine.rotation.set(pose.spPitch, pose.spYaw, pose.spRoll); S.head.rotation.x = pose.headP;
   S.arms.forEach(A => { const q = A.sd > 0 ? pose.aL : pose.aR; A.sh.rotation.set(q.p, 0, A.sd * q.o); A.el.rotation.x = q.e; A.pole.rotation.x = q.pole - q.p - q.e - pose.spPitch - pose.pelPitch; A.pole.rotation.z = -A.sd * q.o * 0.6; });
   layerLook(S, dt);                // T11 : couche additive, la tête regarde dans le virage
+  if (P.state === 'walk') { ANIM.w = 0; walkGround(S); carryPose(S); } else   // S11
   footGround(S, dt);               // T11 : pieds posés sur le relief réel, bassin compensé si une jambe ne peut pas l'atteindre
   S.legs.forEach(solveLeg);
   if (RAG.active) { ragdollDrive(S, dt); ANIM.last.copy(S.root.position); } else ragdollBlend(dt);   // T13
