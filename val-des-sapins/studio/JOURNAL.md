@@ -36,7 +36,7 @@ Un bloc par cycle livré, le plus récent en haut. Le directeur l'écrit à l'é
   position dans une liste que la fusion réordonne ; elles portent maintenant une marque. Même défaut corrigé en motoneige. Semelle ajoutée à la chaussure.
 - **Limites** : les skis portés traversent murs et passants, pas de saut à pied (B54) ; sur téléphone, les messages du centre cachent le marcheur comme
   le skieur (B18).
-- **Artefact** : non mis à jour, en attente de l'accord du propriétaire.
+- **Artefact** : mis à jour (version 78), page jouée avant envoi.
 
 ### S10-station-reelle, lot 3 · 2026-12-28
 - **Backlog** : B52 (demande du propriétaire)
